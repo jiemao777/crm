@@ -145,7 +145,9 @@ export function AgentThreadWithHistory({
 			loadThread(
 				conversation?.sessionId ?? "",
 				headers,
-				archivedEvents((archive.data ?? []) as readonly unknown[]),
+				archivedEvents(
+					(archive.data as unknown as readonly unknown[] | undefined) ?? [],
+				),
 				signal,
 			),
 	});
@@ -166,7 +168,12 @@ export function AgentThreadWithHistory({
 	const state: ThreadState | undefined =
 		availability.data === true && !availability.isError
 			? thread.data
-			: { status: "offline", events: archivedEvents((archive.data ?? []) as readonly unknown[]) };
+			: {
+					status: "offline",
+					events: archivedEvents(
+						(archive.data as unknown as readonly unknown[] | undefined) ?? [],
+					),
+				};
 
 	return (
 		<AgentThread

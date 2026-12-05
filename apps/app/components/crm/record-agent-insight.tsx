@@ -52,7 +52,9 @@ export function RecordAgentInsight({
 			loadThread(
 				conversation?.sessionId ?? "",
 				{ [`x-crm-${record.kind}`]: record.id },
-				archivedEvents((archive.data ?? []) as readonly unknown[]),
+				archivedEvents(
+					(archive.data as unknown as readonly unknown[] | undefined) ?? [],
+				),
 				signal,
 			),
 	});
