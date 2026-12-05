@@ -1,12 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { CloseReasonDialog } from "@/components/crm/stage-change";
 import { DetailSheet } from "@/components/detail-sheet";
-import { CompanySheet } from "./company-sheet";
-import { ContactSheet } from "./contact-sheet";
-import { DealSheet } from "./deal-sheet";
 import { type RecordRef, recordKey, useRecordStack } from "./record-stack";
+
+const CompanySheet = dynamic(() =>
+	import("./company-sheet").then((module) => module.CompanySheet),
+);
+const ContactSheet = dynamic(() =>
+	import("./contact-sheet").then((module) => module.ContactSheet),
+);
+const DealSheet = dynamic(() =>
+	import("./deal-sheet").then((module) => module.DealSheet),
+);
 
 export function RecordSheetHost() {
 	const { stack, top, closeAll } = useRecordStack();
@@ -19,6 +27,7 @@ export function RecordSheetHost() {
 	return (
 		<>
 			<DetailSheet
+				size={shown?.kind === "company" ? "customer" : "workspace"}
 				open={stack.length > 0}
 				onOpenChange={(next) => {
 					if (!next) closeAll();

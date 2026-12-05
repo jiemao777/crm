@@ -7,6 +7,9 @@ import {
 } from "@nestjs/common";
 import { requireWorkspaceRole } from "../crm/access";
 import { InjectDatabase } from "../database/database.constants";
+import { mailSendingEnabled } from "../mail/mail-runtime";
+import { safeSyncReason } from "../mail/sync-safety";
+import { MailAccountsService } from "../mail-accounts/mail-accounts.service";
 import { ZohoCredentialsService } from "../zoho/zoho-credentials.service";
 import { ZohoMailService } from "../zoho/zoho-mail.service";
 
@@ -23,6 +26,7 @@ export type ZohoStatus = {
 	status: GoogleSyncStatus | null;
 	lastSyncedAt: string | null;
 	lastError: string | null;
+	retryAfter: string | null;
 	autoCreate: boolean;
 };
 
@@ -34,6 +38,7 @@ export class ZohoConnectionService {
 		@InjectDatabase() private readonly db: Db,
 		private readonly credentials: ZohoCredentialsService,
 		private readonly mail: ZohoMailService,
+		private readonly accounts?: MailAccountsService,
 	) {}
 
 	async status(userId: string): Promise<ZohoStatus> {
@@ -42,11 +47,21 @@ export class ZohoConnectionService {
 			where: { userId },
 			include: { folders: { select: { kind: true, path: true } } },
 		});
+		const account = mailbox
+			? await this.db.mailboxAccount.findUnique({
+					where: { legacyZohoMailboxId: mailbox.id },
+					select: { enabled: true },
+				})
+			: null;
 
 		return {
 			configured: this.credentials.isConfigured(),
-			connected: mailbox !== null,
-			canSend: mailbox !== null && this.credentials.isConfigured(),
+			connected: mailbox !== null && (account?.enabled ?? true),
+			canSend:
+				mailbox !== null &&
+				(account?.enabled ?? true) &&
+				this.credentials.isConfigured() &&
+				mailSendingEnabled(),
 			email: mailbox?.email ?? null,
 			host: mailbox?.host ?? null,
 			port: mailbox?.port ?? null,
@@ -57,7 +72,8 @@ export class ZohoConnectionService {
 				})) ?? [],
 			status: mailbox?.status ?? null,
 			lastSyncedAt: mailbox?.lastSyncedAt?.toISOString() ?? null,
-			lastError: mailbox?.lastError ?? null,
+			lastError: mailbox?.lastError ? safeSyncReason(mailbox.lastError) : null,
+			retryAfter: mailbox?.retryAfter?.toISOString() ?? null,
 			autoCreate: mailbox?.autoCreate ?? false,
 		};
 	}
@@ -147,11 +163,20 @@ export class ZohoConnectionService {
 		]);
 
 		this.logger.log({ message: "Zoho Mail connected", userId, email, host });
+		if (this.accounts) await this.accounts.recordLegacyConnection(userId);
 		return this.status(userId);
 	}
 
 	async disconnect(userId: string): Promise<{ disconnected: boolean }> {
 		await requireWorkspaceRole(this.db, userId);
+		await this.db.mailboxAccount.updateMany({
+			where: { userId, legacyZohoMailboxId: { not: null } },
+			data: {
+				enabled: false,
+				encryptedPassword: null,
+				version: { increment: 1 },
+			},
+		});
 		const result = await this.db.zohoMailbox.deleteMany({ where: { userId } });
 		this.logger.log({ message: "Zoho Mail disconnected", userId });
 		return { disconnected: result.count > 0 };

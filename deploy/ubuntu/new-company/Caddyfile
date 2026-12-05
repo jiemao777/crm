@@ -1,0 +1,19 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+https://{$CRM_IP}:8443 {
+	tls internal
+	@private path /internal /internal/*
+	respond @private 403
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+	handle /.well-known/workflow/* {
+		reverse_proxy assistant:2000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

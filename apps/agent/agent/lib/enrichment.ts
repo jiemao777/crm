@@ -1,4 +1,5 @@
-import { db, EnrichmentStatus } from "@crm/db";
+import { db, EnrichmentStatus, type Prisma } from "@crm/db";
+import { taskAccessAllowed } from "./access";
 import type { TaskSubject } from "./tasks";
 
 export async function markRunning(subject: TaskSubject): Promise<void> {
@@ -13,11 +14,31 @@ export async function settle(
 	await write(subject, status, error ?? null, true);
 }
 
+export async function settlePendingTask(
+	subject: TaskSubject,
+	status: EnrichmentStatus,
+	error?: string,
+): Promise<boolean> {
+	return db.$transaction(async (tx) => {
+		await tx.$queryRaw`SELECT id FROM "agentTask" WHERE id=${subject.id} FOR UPDATE`;
+		if (
+			!(await taskAccessAllowed(
+				{ id: subject.id, userId: null },
+				tx as typeof db,
+			))
+		)
+			return false;
+		await write(subject, status, error ?? null, true, tx);
+		return true;
+	});
+}
+
 async function write(
 	subject: TaskSubject,
 	status: EnrichmentStatus,
 	error: string | null,
 	onlyIfRunning: boolean,
+	database: Prisma.TransactionClient = db,
 ): Promise<void> {
 	const data = {
 		enrichmentStatus: status,
@@ -30,14 +51,14 @@ async function write(
 		: {};
 
 	if (subject.contactId) {
-		await db.contact.updateMany({
+		await database.contact.updateMany({
 			where: { id: subject.contactId, ...guard },
 			data,
 		});
 	}
 
 	if (subject.companyId) {
-		await db.company.updateMany({
+		await database.company.updateMany({
 			where: { id: subject.companyId, ...guard },
 			data,
 		});

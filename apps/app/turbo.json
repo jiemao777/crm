@@ -2,16 +2,18 @@
 	"$schema": "https://turborepo.dev/schema.json",
 	"extends": ["//"],
 	"tasks": {
+		"check-types": {
+			"dependsOn": ["$TURBO_EXTENDS$", "api#trpc:generate"]
+		},
 		"build": {
 			"dependsOn": ["^build"],
 			"inputs": ["$TURBO_DEFAULT$", ".env*"],
 			"outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
-			"env": ["NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_AUTH_URL"],
+			"env": ["NEXT_PUBLIC_API_URL"],
 			"passThroughEnv": [
 				"AGENT_BRIDGE_SECRET",
 				"AGENT_URL",
 				"AUTH_COOKIE_DOMAIN",
-				"AUTH_TRUSTED_ORIGINS",
 				"BETTER_AUTH_SECRET",
 				"BETTER_AUTH_URL",
 				"DATABASE_URL",
@@ -25,13 +27,11 @@
 				"AGENT_BRIDGE_SECRET",
 				"AGENT_URL",
 				"AUTH_COOKIE_DOMAIN",
-				"AUTH_TRUSTED_ORIGINS",
 				"BETTER_AUTH_SECRET",
 				"BETTER_AUTH_URL",
 				"DATABASE_URL",
 				"IS_MARKETING",
-				"NEXT_PUBLIC_API_URL",
-				"NEXT_PUBLIC_AUTH_URL"
+				"NEXT_PUBLIC_API_URL"
 			]
 		}
 	}

@@ -1,0 +1,21 @@
+[Unit]
+Description=AIcrm LAN HTTPS proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cs
+Group=cs
+WorkingDirectory=/opt/aicrm/current
+Environment=XDG_DATA_HOME=/opt/aicrm/data
+Environment=XDG_CONFIG_HOME=/opt/aicrm/runtime/settings
+ExecStart=/opt/aicrm/runtime/caddy/caddy run --config /opt/aicrm/current/deploy/ubuntu/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

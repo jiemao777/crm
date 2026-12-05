@@ -1,5 +1,6 @@
 import "@crm/env/load";
 
+import { createHash, randomUUID } from "node:crypto";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGateway } from "@ai-sdk/gateway";
 import { createGoogle } from "@ai-sdk/google";
@@ -21,9 +22,35 @@ export type ResolvedAgentModel = {
 	modelContextWindowTokens: number;
 };
 
+const OPEN_CODE_GO_BASE =
+	/^https:\/\/opencode\.ai\/(?:zen\/go\/v1|inference\/go\/(?:(?:openai|anthropic)\/v1|google\/v1beta))\/?$/;
+
+function openCodeGoOptions(baseUrl: string | null, sessionId?: string) {
+	if (!baseUrl || !OPEN_CODE_GO_BASE.test(baseUrl)) return undefined;
+	const id = createHash("sha256")
+		.update(sessionId ?? randomUUID())
+		.digest("hex")
+		.slice(0, 32);
+	return {
+		headers: { "x-opencode-session": `ses_${id}` },
+		fetch: new Proxy(fetch, {
+			apply(target, receiver, [input, init]: Parameters<typeof fetch>) {
+				const headers = new Headers(
+					init?.headers ??
+						(input instanceof Request ? input.headers : undefined),
+				);
+				headers.set("user-agent", "AIcrm-Agent/1.0");
+				return Reflect.apply(target, receiver, [input, { ...init, headers }]);
+			},
+		}),
+	};
+}
+
 export function modelForProvider(
 	config: AgentProviderRuntimeConfig,
+	sessionId?: string,
 ): LanguageModel {
+	const goOptions = openCodeGoOptions(config.baseUrl, sessionId);
 	if (config.protocol === "gateway") {
 		return createGateway({
 			apiKey: requireApiKey(config),
@@ -35,6 +62,7 @@ export function modelForProvider(
 		return createAnthropic({
 			apiKey: requireApiKey(config),
 			...(config.baseUrl ? { baseURL: config.baseUrl } : {}),
+			...goOptions,
 			name: `crm.${config.kind}`,
 		}).messages(config.modelId);
 	}
@@ -43,6 +71,7 @@ export function modelForProvider(
 		return createGoogle({
 			apiKey: requireApiKey(config),
 			...(config.baseUrl ? { baseURL: config.baseUrl } : {}),
+			...goOptions,
 			name: `crm.${config.kind}`,
 		}).chat(config.modelId);
 	}
@@ -50,6 +79,7 @@ export function modelForProvider(
 	const openai = createOpenAI({
 		apiKey: config.apiKey ?? "local",
 		...(config.baseUrl ? { baseURL: config.baseUrl } : {}),
+		...goOptions,
 		name: `crm.${config.kind}`,
 	});
 	return config.protocol === "openai-responses"
@@ -67,8 +97,9 @@ export type ModelProviderVerification =
 export async function verifyModelProvider(
 	config: AgentProviderRuntimeConfig,
 ): Promise<ModelProviderVerification> {
+	const sessionId = randomUUID();
 	try {
-		return verdict(await probeProvider(config, true));
+		return verdict(await probeProvider(config, true, sessionId));
 	} catch (error) {
 		const status = statusCodeOf(error);
 		console.error(
@@ -82,7 +113,7 @@ export async function verifyModelProvider(
 		}
 		if (status === 400 && toolChoiceUnsupported(error)) {
 			try {
-				return verdict(await probeProvider(config, false));
+				return verdict(await probeProvider(config, false, sessionId));
 			} catch (retryError) {
 				const retryStatus = statusCodeOf(retryError);
 				console.error(
@@ -103,9 +134,10 @@ export async function verifyModelProvider(
 async function probeProvider(
 	config: AgentProviderRuntimeConfig,
 	forceToolCall: boolean,
+	sessionId: string,
 ) {
 	return generateText({
-		model: modelForProvider(config),
+		model: modelForProvider(config, sessionId),
 		prompt: forceToolCall
 			? "Call provider_test once."
 			: "Call the provider_test tool once, then stop.",
@@ -147,7 +179,9 @@ function describeVerificationError(error: unknown, status: number | null) {
 	return status ? `status ${status}: ${scrubbed}` : scrubbed;
 }
 
-export async function configuredAgentModel(): Promise<ResolvedAgentModel | null> {
+export async function configuredAgentModel(
+	sessionId?: string,
+): Promise<ResolvedAgentModel | null> {
 	try {
 		const provider = await readActiveAgentProvider(db);
 		if (!provider) return null;
@@ -168,14 +202,17 @@ export async function configuredAgentModel(): Promise<ResolvedAgentModel | null>
 		}
 
 		return {
-			model: modelForProvider({
-				kind: provider.kind,
-				protocol: provider.protocol,
-				baseUrl: provider.baseUrl,
-				apiKey,
-				modelId: provider.modelId,
-				contextWindowTokens: provider.contextWindowTokens,
-			}),
+			model: modelForProvider(
+				{
+					kind: provider.kind,
+					protocol: provider.protocol,
+					baseUrl: provider.baseUrl,
+					apiKey,
+					modelId: provider.modelId,
+					contextWindowTokens: provider.contextWindowTokens,
+				},
+				sessionId,
+			),
 			modelContextWindowTokens: provider.contextWindowTokens,
 		};
 	} catch (error) {

@@ -70,6 +70,47 @@ function DashboardRow({
 	);
 }
 
+function WorkbenchColumns({
+	items,
+	className,
+}: {
+	items: Array<{
+		key: string;
+		column: "left" | "right";
+		children: React.ReactNode;
+	}>;
+	className?: string;
+}) {
+	const ordered = items.map((item, order) => ({ ...item, order }));
+	const columns = {
+		left: ordered.filter((item) => item.column === "left"),
+		right: ordered.filter((item) => item.column === "right"),
+	};
+	return (
+		<div className={cn("@container/workbench min-w-0", className)}>
+			<div className="flex flex-col gap-4 @5xl/workbench:grid @5xl/workbench:items-start @5xl/workbench:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
+				{(["left", "right"] as const).map((column) => (
+					<div
+						key={column}
+						data-slot="workbench-column"
+						className="contents @5xl/workbench:flex @5xl/workbench:flex-col @5xl/workbench:gap-4"
+					>
+						{columns[column].map((item) => (
+							<div
+								key={item.key}
+								className="min-w-0"
+								style={{ order: item.order }}
+							>
+								{item.children}
+							</div>
+						))}
+					</div>
+				))}
+			</div>
+		</div>
+	);
+}
+
 function ChartCard({
 	className,
 	title,
@@ -220,4 +261,5 @@ export {
 	DashboardSkeleton,
 	KpiCard,
 	StatGroup,
+	WorkbenchColumns,
 };

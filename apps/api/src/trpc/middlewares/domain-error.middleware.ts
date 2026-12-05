@@ -45,14 +45,24 @@ export class DomainErrorMiddleware implements TRPCMiddleware {
 
 		const failure = result as { error?: unknown };
 		const cause = (failure.error as { cause?: unknown } | undefined)?.cause;
+		const required = customerBuiltinRequiredError(cause);
+		if (required)
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: `请填写必填字段：${required[1]}`,
+				cause,
+			});
 
 		if (cause instanceof HttpException) {
 			throw new TRPCError({
 				code: statusToTrpcCode(cause.getStatus()),
 				message: cause.message,
+				cause,
 			});
 		}
 
 		return result;
 	}
 }
+
+import { customerBuiltinRequiredError } from "@crm/db/customer-field-access";

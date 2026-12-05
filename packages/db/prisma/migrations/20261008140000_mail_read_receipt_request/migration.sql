@@ -1,0 +1,3 @@
+BEGIN;
+ALTER TABLE "emailDraft" ADD COLUMN "readReceiptRequested" BOOLEAN NOT NULL DEFAULT false;
+COMMIT;

@@ -3,6 +3,7 @@ import type {
 	AgentProviderProtocol,
 	AgentProviderRuntimeConfig,
 } from "@crm/db/agent-provider";
+import { generateText } from "ai";
 import {
 	modelForProvider,
 	verifyModelProvider,
@@ -86,6 +87,84 @@ describe("verifyModelProvider", () => {
 			contextWindowTokens: 128_000,
 		};
 	}
+
+	it("sends one OpenCode Go session ID for both tool-call probes", async () => {
+		const originalFetch = globalThis.fetch;
+		const sessions: (string | null)[] = [];
+		globalThis.fetch = (async (url, init) => {
+			const request = new Request(url, init);
+			sessions.push(request.headers.get("x-opencode-session"));
+			expect(request.headers.get("user-agent")).toContain("AIcrm-Agent/1.0");
+			return sessions.length === 1
+				? Response.json(
+						{
+							error: {
+								message: "Thinking mode does not support this tool_choice",
+							},
+						},
+						{ status: 400 },
+					)
+				: Response.json(toolCallResponse);
+		}) as typeof fetch;
+		try {
+			expect(
+				await verifyModelProvider(
+					providerConfig("https://opencode.ai/zen/go/v1"),
+				),
+			).toEqual({ outcome: "valid" });
+			expect(sessions).toHaveLength(2);
+			expect(sessions[0]).toMatch(/^ses_[a-f0-9]{32}$/);
+			expect(sessions[1]).toBe(sessions[0]);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("keeps the OpenCode Go routing ID stable only for the same conversation", async () => {
+		const originalFetch = globalThis.fetch;
+		const sessions: (string | null)[] = [];
+		globalThis.fetch = (async (url, init) => {
+			const request = new Request(url, init);
+			sessions.push(request.headers.get("x-opencode-session"));
+			return Response.json({
+				...toolCallResponse,
+				choices: [
+					{
+						index: 0,
+						message: { role: "assistant", content: "OK" },
+						finish_reason: "stop",
+					},
+				],
+			});
+		}) as typeof fetch;
+		try {
+			const go = providerConfig("https://opencode.ai/inference/go/openai/v1");
+			for (const sessionId of [
+				"crm-session-a",
+				"crm-session-a",
+				"crm-session-b",
+			])
+				await generateText({
+					model: modelForProvider(go, sessionId),
+					prompt: "Ping",
+					maxRetries: 0,
+				});
+			await generateText({
+				model: modelForProvider(
+					providerConfig("https://example.com/zen/go/v1"),
+					"crm-session-a",
+				),
+				prompt: "Ping",
+				maxRetries: 0,
+			});
+			expect(sessions[0]).toMatch(/^ses_[a-f0-9]{32}$/);
+			expect(sessions[1]).toBe(sessions[0]);
+			expect(sessions[2]).not.toBe(sessions[0]);
+			expect(sessions[3]).toBeNull();
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
 
 	it("falls back to automatic tool choice when thinking mode forbids a forced call", async () => {
 		const requests: string[] = [];

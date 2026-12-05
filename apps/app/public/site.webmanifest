@@ -1,18 +1,21 @@
 {
-	"name": "Comp AI CRM",
-	"short_name": "Comp AI CRM",
+	"name": "PANGOO CRM",
+	"short_name": "PANGOO",
+	"id": "/",
+	"start_url": "/",
+	"scope": "/",
 	"icons": [
 		{
-			"src": "/web-app-manifest-192x192.png",
+			"src": "/web-app-manifest-192x192.png?v=pangoo-20261117",
 			"sizes": "192x192",
 			"type": "image/png",
-			"purpose": "maskable"
+			"purpose": "any maskable"
 		},
 		{
-			"src": "/web-app-manifest-512x512.png",
+			"src": "/web-app-manifest-512x512.png?v=pangoo-20261117",
 			"sizes": "512x512",
 			"type": "image/png",
-			"purpose": "maskable"
+			"purpose": "any maskable"
 		}
 	],
 	"theme_color": "#ffffff",

@@ -2,9 +2,12 @@ import { sso } from "@better-auth/sso";
 import { db } from "@crm/db";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { organization } from "better-auth/plugins/organization";
-import { AUTH_COOKIE_PREFIX } from "./cookies";
+import {
+	AUTH_COOKIE_PREFIX,
+	useSecureAuthCookies as shouldUseSecureAuthCookies,
+} from "./cookies";
 import { env } from "./env";
 import { ensureWorkspaceMembership } from "./organization";
 import { SYNC_SCOPES } from "./scopes";
@@ -69,7 +72,7 @@ export const auth = betterAuth({
 	advanced: {
 		cookiePrefix: AUTH_COOKIE_PREFIX,
 
-		useSecureCookies: env.isProduction,
+		useSecureCookies: shouldUseSecureAuthCookies(env.appUrl, env.isProduction),
 		...(env.cookieDomain && {
 			crossSubDomainCookies: {
 				enabled: true,
@@ -79,7 +82,24 @@ export const auth = betterAuth({
 	},
 
 	trustedOrigins: [...env.trustedOrigins],
-	hooks: {},
+	hooks: {
+		before: createAuthMiddleware(async (ctx) => {
+			if (
+				[
+					"/organization/update-member-role",
+					"/organization/remove-member",
+					"/organization/invite-member",
+					"/organization/accept-invitation",
+					"/organization/leave",
+					"/organization/update",
+					"/organization/cancel-invitation",
+				].includes(ctx.path)
+			)
+				throw new APIError("FORBIDDEN", {
+					message: "请通过工作区权限管理入口操作",
+				});
+		}),
+	},
 
 	plugins: [
 		organization({
@@ -132,7 +152,45 @@ export const auth = betterAuth({
 		session: {
 			create: {
 				before: async (session) => {
+					const user = await db.user.findUnique({
+						where: { id: session.userId },
+						select: { disabledAt: true },
+					});
+					if (!user || user.disabledAt)
+						throw new APIError("FORBIDDEN", { message: "该账号已停用" });
 					const workspaceId = await ensureWorkspaceMembership(session.userId);
+					const policy = await db.accessPolicy.findUnique({
+						where: { id: "workspace" },
+					});
+					if (policy) {
+						await db.$transaction(async (tx) => {
+							const account = await tx.user.findUniqueOrThrow({
+								where: { id: session.userId },
+								select: { email: true },
+							});
+							const invitation = await tx.accessInvitation.findUnique({
+								where: { email: account.email.toLowerCase() },
+							});
+							const valid =
+								invitation &&
+								!invitation.acceptedAt &&
+								invitation.expiresAt > new Date();
+							await tx.accessMember.upsert({
+								where: { userId: session.userId },
+								create: {
+									userId: session.userId,
+									roleIds: valid ? invitation.roleIds : ["access-sales"],
+									teamIds: valid ? invitation.teamIds : [],
+								},
+								update: {},
+							});
+							if (valid)
+								await tx.accessInvitation.update({
+									where: { id: invitation.id },
+									data: { acceptedAt: new Date() },
+								});
+						});
+					}
 
 					return {
 						data: { ...session, activeOrganizationId: workspaceId ?? null },

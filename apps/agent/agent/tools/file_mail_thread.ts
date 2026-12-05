@@ -1,5 +1,7 @@
-import { type Approval, defineTool } from "eve/tools";
+import { defineTool } from "eve/tools";
+import type { Approval } from "eve/tools/approval";
 import { z } from "zod";
+import { assertAgentWrite } from "../lib/access";
 import { isAutomated } from "../lib/approval";
 import { fileMailThread } from "../lib/mail-intake";
 
@@ -88,6 +90,9 @@ export default defineTool({
 			input,
 			actorId,
 			automated ? attributes.allowCreate === "true" : true,
+			undefined,
+			automated,
+			(tx, target) => assertAgentWrite(ctx.session, target, tx),
 		);
 	},
 });

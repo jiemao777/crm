@@ -1,0 +1,1 @@
+ALTER TABLE "company" ADD COLUMN "fax" VARCHAR(200);

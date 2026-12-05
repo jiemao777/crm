@@ -1,0 +1,32 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+https://192.168.0.111:3200 {
+	bind 192.168.0.111
+	tls internal
+
+	handle /internal/* {
+		respond "Forbidden" 403
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3001 {
+			flush_interval -1
+		}
+	}
+
+	handle /.well-known/workflow/* {
+		reverse_proxy 127.0.0.1:2010 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3210 {
+			flush_interval -1
+		}
+	}
+}

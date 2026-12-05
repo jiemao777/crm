@@ -7,18 +7,45 @@ import {
 	Prisma as PrismaNamespace,
 	type RecordSource,
 } from "@crm/db";
+import { recordActionAllowed } from "@crm/db/access-runtime";
+import { contactDisplayName } from "@crm/db/contact-display-name";
+import { CustomerCapacityExceededError } from "@crm/db/customer-capacity";
+import {
+	assertStoredContactDuplicateAllowed,
+	assertStoredCustomerDuplicateAllowed,
+	assertStoredCustomerPoolOwnership,
+	CustomerDuplicateRejectedError,
+	CustomerDuplicateScopeError,
+	readCustomerDuplicateScope,
+} from "@crm/db/customer-duplicate-check";
+import type {
+	CustomerDuplicateField,
+	customerDuplicateConfirmation,
+} from "@crm/db/customer-duplicate-policy";
+import { readableFieldSearch } from "@crm/db/customer-field-database";
+import { CustomerNumberExhaustedError } from "@crm/db/customer-number";
+import { customerTaskIsActive } from "@crm/db/customer-task-lifecycle";
+import { readableMailMessages } from "@crm/db/mail-access";
+import { isTransactionWriteConflict } from "@crm/db/transaction-conflict";
 import {
 	ConflictException,
+	ForbiddenException,
 	Injectable,
 	Logger,
 	NotFoundException,
 } from "@nestjs/common";
+import type { z } from "zod";
+import { AccessService } from "../access/access.service";
+import { currentAccess } from "../access/access-context";
 import { AgentQueueService } from "../agent/agent-queue.service";
 import { AgentTriggerService } from "../agent/agent-trigger.service";
 import { CompanyDirectoryService } from "../companies/company-directory.service";
+import { appendCustomerHistory } from "../companies/customer-history";
 import {
 	assertCompanyAccess,
 	assertContactAccess,
+	privateContactWhere,
+	requireWorkspaceRole,
 	resolveOwnerId,
 } from "../crm/access";
 import {
@@ -27,6 +54,7 @@ import {
 } from "../crm/activity-stamp.service";
 import { blankToNull, normalizeEmail, toCents } from "../crm/values";
 import { InjectDatabase } from "../database/database.constants";
+import { hasPrivateMail } from "../mail/mail-privacy";
 import {
 	countsByKey,
 	FACET_ALL,
@@ -36,6 +64,7 @@ import {
 	paginate,
 	resolveOrderBy,
 } from "../trpc/list-input";
+import { requireContactIntakeAllowed } from "./contact-intake-policy";
 import type {
 	ContactCreateInput,
 	ContactListInput,
@@ -51,6 +80,7 @@ const OWNER_SELECT = {
 } as const;
 
 const COMPANY_SELECT = {
+	poolState: true,
 	id: true,
 	name: true,
 	domain: true,
@@ -61,6 +91,10 @@ const COMPANY_SELECT = {
 } as const;
 
 const NO_COMPANY = "none";
+type ContactDuplicateField = Extract<
+	CustomerDuplicateField,
+	"email" | "contactPhone" | "socialPlatform"
+>;
 
 const FACT_COLUMNS: Record<string, string | undefined> = {
 	title: "title",
@@ -71,6 +105,7 @@ const FACT_COLUMNS: Record<string, string | undefined> = {
 
 export type ContactRow = {
 	id: string;
+	nickname: string | null;
 	firstName: string;
 	lastName: string | null;
 	email: string | null;
@@ -93,6 +128,7 @@ export type ContactRow = {
 	} | null;
 	lastActivityAt: string | null;
 	createdAt: string;
+	isPrimaryContact: boolean;
 };
 
 const SORTABLE: Record<
@@ -121,7 +157,17 @@ export class ContactsService {
 	) {}
 
 	async list(input: ContactListInput): Promise<ListResult<ContactRow>> {
-		const where = this.buildWhere(input);
+		const where: Prisma.ContactWhereInput = {
+			AND: [
+				{
+					OR: [
+						{ companyId: null },
+						{ company: { is: { poolState: "PRIVATE" } } },
+					],
+				},
+				this.buildWhere(input),
+			],
+		};
 		const { skip, take } = paginate(input);
 
 		const [rows, total, facetCounts] = await Promise.all([
@@ -134,11 +180,14 @@ export class ContactsService {
 					id: true,
 					firstName: true,
 					lastName: true,
+					nickname: true,
 					email: true,
 					title: true,
 					imageUrl: true,
 					source: true,
-					company: { select: COMPANY_SELECT },
+					company: {
+						select: { ...COMPANY_SELECT, primaryContactId: true },
+					},
 					owner: { select: OWNER_SELECT },
 					lastActivityAt: true,
 					createdAt: true,
@@ -151,6 +200,7 @@ export class ContactsService {
 		return {
 			rows: rows.map((row) => ({
 				...row,
+				isPrimaryContact: row.company?.primaryContactId === row.id,
 				lastActivityAt: row.lastActivityAt?.toISOString() ?? null,
 				createdAt: row.createdAt.toISOString(),
 			})),
@@ -159,19 +209,25 @@ export class ContactsService {
 		};
 	}
 
-	async byId(id: string) {
+	async byId(id: string, userId?: string) {
 		const contact = await this.db.contact.findUnique({
-			where: { id },
+			where: privateContactWhere(id),
 			select: {
 				id: true,
 				firstName: true,
 				lastName: true,
+				nickname: true,
 				email: true,
 				phone: true,
 				title: true,
+				seniority: true,
+				birthday: true,
 				linkedinUrl: true,
 				twitterUrl: true,
 				githubUrl: true,
+				facebookUrl: true,
+				gender: true,
+				notes: true,
 				imageUrl: true,
 				enrichmentStatus: true,
 				enrichmentError: true,
@@ -231,23 +287,35 @@ export class ContactsService {
 		const relationship = await this.relationship(
 			id,
 			contact.company?.id ?? null,
+			userId,
 		);
 
 		const { deals, createdAt, brief, facts, company, ...rest } = contact;
+		const privateMail = await hasPrivateMail(
+			this.db,
+			{
+				OR: [
+					{ contactId: id },
+					...(company ? [{ companyId: company.id }] : []),
+				],
+			},
+			userId,
+		);
 
 		return {
 			...rest,
 			company,
 			queued: await this.queue.isQueued({ contactId: id }),
 			createdAt: createdAt.toISOString(),
-			brief: brief
-				? {
-						...brief,
-						sections: brief.sections as ContactBriefSections,
-						refreshedAt: brief.refreshedAt.toISOString(),
-					}
-				: null,
-			facts: facts.map((fact) => ({
+			brief:
+				brief && !privateMail
+					? {
+							...brief,
+							sections: brief.sections as ContactBriefSections,
+							refreshedAt: brief.refreshedAt.toISOString(),
+						}
+					: null,
+			facts: (privateMail ? [] : facts).map((fact) => ({
 				...fact,
 				evidence: fact.evidence as FactEvidence[],
 				observedAt: fact.observedAt.toISOString(),
@@ -266,61 +334,149 @@ export class ContactsService {
 
 	async create(input: ContactCreateInput, actingUserId?: string) {
 		const email = normalizeEmail(input.email ?? "");
+		await requireContactIntakeAllowed(this.db, email);
 		const ownerId = actingUserId
-			? await resolveOwnerId(this.db, actingUserId, input.ownerId)
+			? await resolveOwnerId(this.db, actingUserId, input.ownerId, "contact")
 			: (input.ownerId ?? null);
 
 		if (actingUserId && input.companyId) {
 			await assertCompanyAccess(this.db, actingUserId, input.companyId);
 		}
 
-		if (email) {
-			const existing = await this.db.contact.findFirst({
-				where: { email: { equals: email, mode: "insensitive" } },
-				select: { id: true, firstName: true, lastName: true },
-			});
-			if (existing) {
-				throw new ConflictException(
-					`${[existing.firstName, existing.lastName].filter(Boolean).join(" ")} already uses ${email}.`,
-				);
-			}
-		}
-
-		const companyId =
-			input.companyId ??
-			(email
-				? await this.companies.companyForEmail(email, {
-						ownerId,
-					})
-				: null);
-
-		if (actingUserId && companyId) {
-			await assertCompanyAccess(this.db, actingUserId, companyId);
-		}
-
-		let contact: { id: string; firstName: string; lastName: string | null };
+		let inferredCompany:
+			| { companyId: string | null; createdDomain: string | null }
+			| undefined;
+		let contact: {
+			id: string;
+			firstName: string;
+			lastName: string | null;
+			nickname: string | null;
+		};
 		try {
-			contact = await this.db.$transaction(async (tx) => {
-				await this.allowAgain(tx, email);
+			contact = await this.db.$transaction(
+				async (tx) => {
+					await readCustomerDuplicateScope(tx);
+					if (actingUserId) {
+						await requireWorkspaceRole(tx as Db, actingUserId);
+						await new AccessService(tx as Db).assert(
+							actingUserId,
+							"contact",
+							"create",
+						);
+						await resolveOwnerId(
+							tx as Db,
+							actingUserId,
+							input.ownerId,
+							"contact",
+						);
+					}
+					await requireContactIntakeAllowed(tx, email);
+					inferredCompany =
+						!input.companyId && email
+							? await this.companies.companyForEmailInTransaction(tx, email, {
+									ownerId,
+								})
+							: undefined;
+					const companyId =
+						input.companyId ?? inferredCompany?.companyId ?? null;
+					if (
+						companyId &&
+						!(await customerTaskIsActive(tx, { companyId }, true))
+					)
+						throw new ConflictException(
+							"客户已进入回收箱，请先恢复后再新增联系人",
+						);
+					if (actingUserId && companyId)
+						await assertCompanyAccess(tx as Db, actingUserId, companyId);
+					await requireContactIntakeAllowed(tx, email);
+					await this.allowAgain(tx, email);
 
-				return tx.contact.create({
-					data: {
-						firstName: input.firstName.trim(),
-						lastName: blankToNull(input.lastName ?? ""),
-						email,
-						phone: blankToNull(input.phone ?? ""),
-						title: blankToNull(input.title ?? ""),
-						companyId,
-						ownerId,
-					},
-					select: { id: true, firstName: true, lastName: true },
-				});
-			});
+					const created = await tx.contact.create({
+						data: {
+							firstName: input.firstName.trim(),
+							nickname: input.nickname,
+							facebookUrl: blankToNull(input.facebookUrl ?? ""),
+							linkedinUrl: blankToNull(input.linkedinUrl ?? ""),
+							twitterUrl: blankToNull(input.twitterUrl ?? ""),
+							gender: blankToNull(input.gender ?? ""),
+							notes: blankToNull(input.notes ?? ""),
+							lastName: blankToNull(input.lastName ?? ""),
+							email,
+							phone: blankToNull(input.phone ?? ""),
+							title: blankToNull(input.title ?? ""),
+							companyId,
+							ownerId,
+						},
+						select: {
+							id: true,
+							firstName: true,
+							lastName: true,
+							nickname: true,
+						},
+					});
+					if (actingUserId && companyId) {
+						await appendCustomerHistory(tx, {
+							companyId,
+							actorId: actingUserId,
+							kind: "CONTACT_CREATE",
+							contactId: created.id,
+							changes: [
+								{ field: "firstName", before: null, after: created.firstName },
+								{ field: "lastName", before: null, after: created.lastName },
+								{ field: "nickname", before: null, after: created.nickname },
+								{ field: "email", before: null, after: email },
+								{
+									field: "phone",
+									before: null,
+									after: blankToNull(input.phone ?? ""),
+								},
+								{
+									field: "title",
+									before: null,
+									after: blankToNull(input.title ?? ""),
+								},
+							],
+						});
+					}
+					if (companyId) {
+						await assertStoredCustomerPoolOwnership(tx, companyId);
+						const fields: ContactDuplicateField[] = [];
+						if (email) fields.push("email");
+						if (input.phone?.trim()) fields.push("contactPhone");
+						if (input.facebookUrl?.trim()) fields.push("socialPlatform");
+						if (inferredCompany?.createdDomain)
+							await assertStoredCustomerDuplicateAllowed(
+								tx,
+								companyId,
+								input.duplicateConfirmation,
+								undefined,
+								true,
+							);
+						else if (fields.length)
+							await this.checkContactDuplicates(
+								tx,
+								created.id,
+								input.duplicateConfirmation,
+								fields,
+							);
+					}
+					return created;
+				},
+				{
+					isolationLevel:
+						PrismaNamespace.TransactionIsolationLevel.Serializable,
+				},
+			);
 		} catch (error) {
 			throw this.translate(error, "new");
 		}
 
 		this.logger.log({ message: "Contact created", contactId: contact.id });
+		if (inferredCompany?.companyId && inferredCompany.createdDomain)
+			await this.companies.notifyInferredCompany(
+				inferredCompany.companyId,
+				inferredCompany.createdDomain,
+			);
 
 		await this.agent.contactCreated(
 			contact.id,
@@ -343,6 +499,24 @@ export class ContactsService {
 
 		try {
 			deleted = await this.db.$transaction(async (tx) => {
+				if (actingUserId) {
+					await requireWorkspaceRole(tx as Db, actingUserId);
+					if (
+						!(await recordActionAllowed(
+							tx as Db,
+							actingUserId,
+							"contact",
+							id,
+							"delete",
+						))
+					)
+						throw new ForbiddenException("没有删除此联系人的权限");
+				}
+				if (!(await customerTaskIsActive(tx, { contactId: id }, true)))
+					throw new ConflictException(
+						"关联客户已进入回收箱，请先恢复后再删除联系人",
+					);
+				if (actingUserId) await assertContactAccess(tx as Db, actingUserId, id);
 				const targets = await this.stamp.targetsOf({ contactId: id }, tx);
 
 				await tx.agentTask.deleteMany({ where: { contactId: id } });
@@ -350,12 +524,15 @@ export class ContactsService {
 
 				const contact = await tx.contact.delete({
 					where: { id },
-					select: { firstName: true, lastName: true, email: true },
+					select: {
+						firstName: true,
+						lastName: true,
+						nickname: true,
+						email: true,
+					},
 				});
 
-				const name = [contact.firstName, contact.lastName]
-					.filter(Boolean)
-					.join(" ");
+				const name = contactDisplayName(contact);
 				const suppress = normalizeEmail(contact.email ?? "");
 
 				if (suppress) {
@@ -394,6 +571,11 @@ export class ContactsService {
 			}
 		}
 		const data: Prisma.ContactUpdateInput = {};
+		if (input.nickname !== undefined) data.nickname = input.nickname;
+		if (input.facebookUrl !== undefined)
+			data.facebookUrl = blankToNull(input.facebookUrl);
+		if (input.gender !== undefined) data.gender = blankToNull(input.gender);
+		if (input.notes !== undefined) data.notes = blankToNull(input.notes);
 
 		if (input.firstName !== undefined) data.firstName = input.firstName.trim();
 		if (input.lastName !== undefined)
@@ -417,7 +599,13 @@ export class ContactsService {
 		}
 		if (input.ownerId !== undefined) {
 			const ownerId = actingUserId
-				? await resolveOwnerId(this.db, actingUserId, input.ownerId)
+				? await resolveOwnerId(
+						this.db,
+						actingUserId,
+						input.ownerId,
+						"contact",
+						id,
+					)
 				: input.ownerId;
 			data.owner = ownerId
 				? { connect: { id: ownerId } }
@@ -426,21 +614,159 @@ export class ContactsService {
 
 		try {
 			return await this.db.$transaction(async (tx) => {
+				await readCustomerDuplicateScope(tx);
+				if (actingUserId) {
+					await requireWorkspaceRole(tx as Db, actingUserId);
+					if (
+						!(await recordActionAllowed(
+							tx as Db,
+							actingUserId,
+							"contact",
+							id,
+							"update",
+						))
+					)
+						throw new ForbiddenException("没有编辑此联系人的权限");
+					if (input.companyId)
+						await assertCompanyAccess(tx as Db, actingUserId, input.companyId);
+					if (input.ownerId !== undefined)
+						await resolveOwnerId(
+							tx as Db,
+							actingUserId,
+							input.ownerId,
+							"contact",
+							id,
+						);
+				}
+				if (
+					!(await customerTaskIsActive(
+						tx,
+						{ contactId: id, companyId: input.companyId },
+						true,
+					))
+				)
+					throw new ConflictException(
+						"关联客户已进入回收箱，请先恢复后再编辑联系人",
+					);
+				const prior = await tx.contact.findUniqueOrThrow({
+					where: { id },
+					select: {
+						firstName: true,
+						lastName: true,
+						nickname: true,
+						email: true,
+						phone: true,
+						title: true,
+						facebookUrl: true,
+						linkedinUrl: true,
+						twitterUrl: true,
+						githubUrl: true,
+						gender: true,
+						notes: true,
+					},
+				});
 				const updated = await tx.contact.update({
 					where: { id },
 					data,
-					select: { id: true, firstName: true, lastName: true },
+					select: {
+						id: true,
+						firstName: true,
+						lastName: true,
+						companyId: true,
+						nickname: true,
+						email: true,
+						phone: true,
+						title: true,
+						facebookUrl: true,
+						linkedinUrl: true,
+						twitterUrl: true,
+						githubUrl: true,
+						gender: true,
+						notes: true,
+					},
 				});
 
 				if (typeof data.email === "string") {
+					await requireContactIntakeAllowed(tx, data.email);
 					await this.allowAgain(tx, data.email);
 				}
+				if (updated.companyId) {
+					await assertStoredCustomerPoolOwnership(tx, updated.companyId);
+					if (actingUserId)
+						await assertCompanyAccess(
+							tx as Db,
+							actingUserId,
+							updated.companyId,
+						);
+					const fields: ContactDuplicateField[] = [];
+					if (input.email !== undefined || input.companyId !== undefined)
+						fields.push("email");
+					if (input.phone !== undefined || input.companyId !== undefined)
+						fields.push("contactPhone");
+					if (
+						input.facebookUrl !== undefined ||
+						input.linkedinUrl !== undefined ||
+						input.twitterUrl !== undefined ||
+						input.companyId !== undefined
+					)
+						fields.push("socialPlatform");
+					if (fields.length)
+						await this.checkContactDuplicates(
+							tx,
+							updated.id,
+							input.duplicateConfirmation,
+							fields,
+						);
+				}
 
-				return updated;
+				const historyFields = [
+					"firstName",
+					"lastName",
+					"nickname",
+					"email",
+					"phone",
+					"title",
+					"facebookUrl",
+					"linkedinUrl",
+					"twitterUrl",
+					"githubUrl",
+					"gender",
+					"notes",
+				] as const;
+				const changes = historyFields
+					.filter((field) => prior[field] !== updated[field])
+					.map((field) => ({
+						field,
+						before: prior[field],
+						after: updated[field],
+					}));
+				if (actingUserId && updated.companyId && changes.length)
+					await appendCustomerHistory(tx, {
+						companyId: updated.companyId,
+						actorId: actingUserId,
+						kind: "CONTACT_EDIT",
+						contactId: id,
+						changes,
+					});
+				return {
+					id: updated.id,
+					nickname: updated.nickname,
+					firstName: updated.firstName,
+					lastName: updated.lastName,
+				};
 			});
 		} catch (error) {
 			throw this.translate(error, id);
 		}
+	}
+
+	private async checkContactDuplicates(
+		tx: Prisma.TransactionClient,
+		id: string,
+		confirmation: z.input<typeof customerDuplicateConfirmation> | undefined,
+		fields: ContactDuplicateField[],
+	) {
+		await assertStoredContactDuplicateAllowed(tx, id, confirmation, fields);
 	}
 
 	private async allowAgain(
@@ -453,18 +779,26 @@ export class ContactsService {
 		});
 	}
 
-	private async relationship(contactId: string, companyId: string | null) {
+	private async relationship(
+		contactId: string,
+		companyId: string | null,
+		userId?: string,
+	) {
 		const now = new Date();
 
 		const [threads, lastReply, meetings, nextMeeting, colleagues] =
 			await Promise.all([
-				this.db.emailThread.aggregate({
-					where: { contactId },
-					_sum: { messageCount: true },
+				this.db.emailMessage.groupBy({
+					by: ["threadId"],
+					where: { thread: { contactId }, ...readableMailMessages(userId) },
 					_count: { _all: true },
 				}),
 				this.db.emailMessage.findFirst({
-					where: { thread: { contactId }, direction: "INBOUND" },
+					where: {
+						thread: { contactId },
+						direction: "INBOUND",
+						...readableMailMessages(userId),
+					},
 					orderBy: { sentAt: "desc" },
 					select: { sentAt: true },
 				}),
@@ -490,6 +824,7 @@ export class ContactsService {
 								id: true,
 								firstName: true,
 								lastName: true,
+								nickname: true,
 								title: true,
 							},
 						})
@@ -497,8 +832,8 @@ export class ContactsService {
 			]);
 
 		return {
-			emails: threads._sum.messageCount ?? 0,
-			threads: threads._count._all,
+			emails: threads.reduce((sum, thread) => sum + thread._count._all, 0),
+			threads: threads.length,
 			lastReplyAt: lastReply?.sentAt.toISOString() ?? null,
 			meetings,
 			nextMeeting: nextMeeting
@@ -509,9 +844,7 @@ export class ContactsService {
 				: null,
 			colleagues: colleagues.map((colleague) => ({
 				id: colleague.id,
-				name: [colleague.firstName, colleague.lastName]
-					.filter(Boolean)
-					.join(" "),
+				name: contactDisplayName(colleague),
 				title: colleague.title,
 			})),
 		};
@@ -575,9 +908,55 @@ export class ContactsService {
 		const column = FACT_COLUMNS[fact.field];
 
 		await this.db.$transaction(async (tx) => {
+			await tx.$queryRaw`SELECT id FROM contact WHERE id = ${fact.contactId} FOR UPDATE`;
+			await requireWorkspaceRole(tx as Db, userId);
+			if (
+				!(await recordActionAllowed(
+					tx as Db,
+					userId,
+					"contact",
+					fact.contactId,
+					"update",
+				))
+			)
+				throw new ForbiddenException("没有编辑此联系人的权限");
+
+			const contact = await tx.contact.findUnique({
+				where: { id: fact.contactId },
+				select: { companyId: true },
+			});
+			if (
+				!contact ||
+				(await hasPrivateMail(
+					tx as Db,
+					{
+						OR: [
+							{ contactId: fact.contactId },
+							...(contact.companyId ? [{ companyId: contact.companyId }] : []),
+						],
+					},
+					userId,
+				))
+			)
+				throw new NotFoundException(`No fact with id ${input.factId}.`);
+
+			const settled = await tx.contactFact.updateMany({
+				where: { id: fact.id, status: FactStatus.PROPOSED },
+				data: {
+					status: accepted ? FactStatus.APPLIED : FactStatus.DISMISSED,
+					decidedById: userId,
+					decidedAt: new Date(),
+				},
+			});
+			if (settled.count !== 1)
+				throw new ConflictException(
+					"That suggestion has already been settled.",
+				);
+
 			if (accepted) {
 				await tx.contactFact.updateMany({
 					where: {
+						id: { not: fact.id },
 						contactId: fact.contactId,
 						field: fact.field,
 						status: FactStatus.APPLIED,
@@ -585,15 +964,6 @@ export class ContactsService {
 					data: { status: FactStatus.SUPERSEDED, supersededAt: new Date() },
 				});
 			}
-
-			await tx.contactFact.update({
-				where: { id: fact.id },
-				data: {
-					status: accepted ? FactStatus.APPLIED : FactStatus.DISMISSED,
-					decidedById: userId,
-					decidedAt: new Date(),
-				},
-			});
 
 			if (accepted && column) {
 				await tx.contact.update({
@@ -632,12 +1002,18 @@ export class ContactsService {
 		if (!term) return {};
 
 		return {
-			OR: [
-				{ firstName: { contains: term, mode: "insensitive" } },
-				{ lastName: { contains: term, mode: "insensitive" } },
-				{ email: { contains: term, mode: "insensitive" } },
-				{ company: { name: { contains: term, mode: "insensitive" } } },
-			],
+			OR: readableFieldSearch<Prisma.ContactWhereInput>(
+				"Contact",
+				[
+					{ nickname: { contains: term, mode: "insensitive" } },
+					{ firstName: { contains: term, mode: "insensitive" } },
+					{ lastName: { contains: term, mode: "insensitive" } },
+					{ email: { contains: term, mode: "insensitive" } },
+					{ company: { name: { contains: term, mode: "insensitive" } } },
+				],
+				currentAccess()?.fieldAccess,
+				currentAccess()?.fieldObject,
+			),
 		};
 	}
 
@@ -687,6 +1063,19 @@ export class ContactsService {
 	}
 
 	private translate(error: unknown, id: string): unknown {
+		if (error instanceof CustomerDuplicateScopeError)
+			return new ConflictException(error.message);
+		if (error instanceof CustomerDuplicateRejectedError)
+			return new ConflictException({
+				message: error.message,
+				duplicate: error.decision,
+			});
+		if (error instanceof CustomerNumberExhaustedError)
+			return new ConflictException(error.message);
+		if (error instanceof CustomerCapacityExceededError)
+			return new ConflictException(error.message);
+		if (isTransactionWriteConflict(error))
+			return new ConflictException("客户或联系人已更新，请重试");
 		if (error instanceof PrismaNamespace.PrismaClientKnownRequestError) {
 			if (error.code === "P2025") {
 				return new NotFoundException(`No contact with id ${id}.`);

@@ -138,6 +138,7 @@ beforeAll(async () => {
 			{
 				threadId: thread.id,
 				rfcMessageId: `<out.${suffix}@example.test>`,
+				syncedByUserId: userId,
 				direction: EmailDirection.OUTBOUND,
 				fromEmail: `rep.${suffix}@example.test`,
 				recipients: [],
@@ -148,6 +149,7 @@ beforeAll(async () => {
 			{
 				threadId: thread.id,
 				rfcMessageId: `<in.${suffix}@example.test>`,
+				syncedByUserId: userId,
 				direction: EmailDirection.INBOUND,
 				fromEmail: `paula.marchetti@${domain}`,
 				fromName: "Paula Marchetti",
@@ -199,6 +201,12 @@ async function cleanup(): Promise<void> {
 }
 
 describe("readCompanyHistory", () => {
+	it("does not disclose mail to unattended research without a mailbox identity", async () => {
+		const history = await readCompanyHistory(companyId);
+		expect(history?.threads).toEqual([]);
+		expect(history?.stats.emails).toBe(0);
+		expect(history?.stats.theyReplied).toBe(false);
+	});
 	it("names every contact at the company, with their id", async () => {
 		const history = await readCompanyHistory(companyId);
 
@@ -237,7 +245,7 @@ describe("readCompanyHistory", () => {
 	});
 
 	it("reads the correspondence and knows they replied", async () => {
-		const history = await readCompanyHistory(companyId);
+		const history = await readCompanyHistory(companyId, { userId });
 
 		expect(history?.threads[0]?.subject).toBe("Re: Contract");
 		expect(history?.threads[0]?.contact?.id).toBe(paulaId);
@@ -296,7 +304,7 @@ describe("readDealHistory", () => {
 	});
 
 	it("says the correspondence is the account's, not the deal's", async () => {
-		const history = await readDealHistory(dealId);
+		const history = await readDealHistory(dealId, { userId });
 
 		expect(history?.threads).toHaveLength(1);
 		expect(history?.stats.theyReplied).toBe(true);

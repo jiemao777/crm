@@ -292,7 +292,7 @@ export function AgentProviders() {
 
 	return (
 		<>
-			<Card>
+			<Card variant="settings">
 				<CardHeader>
 					<CardTitle>{t("settings.researchAgent")}</CardTitle>
 					<CardDescription>

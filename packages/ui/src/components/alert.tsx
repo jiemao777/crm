@@ -8,6 +8,8 @@ const alertVariants = cva(
 		variants: {
 			variant: {
 				default: "bg-card text-card-foreground",
+				settings:
+					"border-transparent bg-(--settings-notice-bg) px-3 py-3 text-foreground *:[svg]:text-primary *:data-[slot=alert-description]:text-sm",
 				destructive:
 					"bg-muted text-foreground *:[svg]:text-current *:data-[slot=alert-description]:text-foreground/80",
 			},

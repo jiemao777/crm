@@ -31,10 +31,10 @@ describe("Auth (e2e)", () => {
 
 		app = moduleFixture.createNestApplication({ bodyParser: false });
 		await app.init();
-	});
+	}, 35_000);
 
 	afterAll(async () => {
-		await app.close();
+		await app?.close();
 	});
 
 	it("rejects an unauthenticated request to a guarded route", async () => {

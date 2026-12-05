@@ -1,8 +1,7 @@
+import { LEAD_EXTRACTION_BRIDGE_TIMEOUT_MS } from "@crm/db/crm-assistant";
 import { Injectable, Logger } from "@nestjs/common";
 import { z } from "zod";
 import { bridge } from "./bridge";
-
-const EXTRACT_TIMEOUT_MS = 45_000;
 
 const extractedLeadSchema = z.object({
 	name: z.string().max(200),
@@ -12,6 +11,8 @@ const extractedLeadSchema = z.object({
 	phone: z.string().max(100).nullable(),
 	leadSource: z.string().max(100).nullable(),
 	productInterest: z.string().max(500).nullable(),
+	productRange: z.string().max(500).nullable().optional(),
+	country: z.string().max(100).nullable().optional(),
 	targetMarket: z.string().max(200).nullable(),
 	uncertain: z.array(z.string()).max(5),
 });
@@ -24,7 +25,10 @@ const responseSchema = z.object({ result: extractedLeadSchema.nullable() });
 export class AiExtractService {
 	private readonly logger = new Logger(AiExtractService.name);
 
-	async extract(text: string): Promise<AiExtractedLead | null> {
+	async extract(
+		text: string,
+		usageUserId?: string,
+	): Promise<AiExtractedLead | null> {
 		const agent = bridge();
 		if (!agent) return null;
 
@@ -35,8 +39,8 @@ export class AiExtractService {
 					authorization: `Bearer ${agent.secret}`,
 					"content-type": "application/json",
 				},
-				body: JSON.stringify({ text: text.slice(0, 10_000) }),
-				signal: AbortSignal.timeout(EXTRACT_TIMEOUT_MS),
+				body: JSON.stringify({ text: text.slice(0, 10_000), usageUserId }),
+				signal: AbortSignal.timeout(LEAD_EXTRACTION_BRIDGE_TIMEOUT_MS),
 			});
 
 			if (!response.ok) {

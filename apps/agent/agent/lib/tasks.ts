@@ -1,4 +1,7 @@
 import { db, Prisma } from "@crm/db";
+import { withTaskKindLock } from "@crm/db/agent-tasks";
+import { customerTaskIsActive } from "@crm/db/customer-task-lifecycle";
+import { taskAccessAllowed } from "./access";
 
 export type LeasedTask = {
 	id: string;
@@ -66,7 +69,12 @@ export async function claimDue(
 			t.priority, t."dueAt";
 	`;
 
-	return claimed.sort(
+	const permitted: LeasedTask[] = [];
+	for (const task of claimed) {
+		if (await taskAccessAllowed(task)) permitted.push(task);
+		else await completeTask(task.id, "Cancelled: access was revoked.");
+	}
+	return permitted.sort(
 		(a, b) => b.priority - a.priority || a.dueAt.getTime() - b.dueAt.getTime(),
 	);
 }
@@ -149,41 +157,41 @@ export async function scheduleTask(input: {
 	priority?: number;
 	budget?: number;
 }): Promise<{ id: string }> {
-	const existing = await db.agentTask.findFirst({
-		where: {
-			kind: input.kind,
-			finishedAt: null,
-			contactId: input.contactId ?? undefined,
-			companyId: input.companyId ?? undefined,
-			dealId: input.dealId ?? undefined,
-			emailThreadId: input.emailThreadId ?? undefined,
-		},
-		select: { id: true },
-	});
-
-	if (existing) {
-		await db.agentTask.update({
-			where: { id: existing.id },
-			data: { dueAt: input.dueAt, reason: input.reason },
-		});
-		return existing;
-	}
-
-	return db.agentTask.create({
-		data: {
+	return withTaskKindLock(db, input.kind, async (tx) => {
+		if (!(await customerTaskIsActive(tx, input, true)))
+			throw new Error("Cannot schedule a task for a recycled customer.");
+		const subject = {
 			contactId: input.contactId ?? null,
 			companyId: input.companyId ?? null,
 			dealId: input.dealId ?? null,
 			emailThreadId: input.emailThreadId ?? null,
-			userId: input.userId ?? null,
-			allowCreate: input.allowCreate ?? false,
-			kind: input.kind,
-			reason: input.reason,
-			dueAt: input.dueAt,
-			priority: input.priority ?? 0,
-			budget: input.budget ?? 4,
-		},
-		select: { id: true },
+		};
+		const existing = await tx.agentTask.findFirst({
+			where: { kind: input.kind, finishedAt: null, ...subject },
+			select: { id: true },
+		});
+
+		if (existing) {
+			const { count } = await tx.agentTask.updateMany({
+				where: { id: existing.id, finishedAt: null },
+				data: { dueAt: input.dueAt, reason: input.reason },
+			});
+			if (count > 0) return existing;
+		}
+
+		return tx.agentTask.create({
+			data: {
+				...subject,
+				userId: input.userId ?? null,
+				allowCreate: input.allowCreate ?? false,
+				kind: input.kind,
+				reason: input.reason,
+				dueAt: input.dueAt,
+				priority: input.priority ?? 0,
+				budget: input.budget ?? 4,
+			},
+			select: { id: true },
+		});
 	});
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { Spinner } from "@crm/ui/components/spinner";
-import { useRef } from "react";
+import { cn } from "@crm/ui/lib/utils";
+import { useRef, useState } from "react";
 import {
 	ConversationPicker,
 	useConversations,
@@ -14,13 +15,26 @@ import {
 	recordHeader,
 } from "@/lib/agent-record";
 import { NEW_THREAD, resolveThread } from "@/lib/agent-transcript";
+import { useLanguage } from "@/lib/i18n";
 import { useRecordSheetView } from "./record-sheet/record-stack";
 
-export function AgentPanel({ record }: { record: AgentRecord }) {
+export function AgentPanel({
+	record,
+	fullPage = false,
+}: {
+	record: AgentRecord;
+	fullPage?: boolean;
+}) {
+	const { language } = useLanguage();
 	const conversations = useConversations(recordFilter(record));
 	const { thread, setThread } = useRecordSheetView("overview");
 	const history = conversations.data ?? [];
 	const landedOn = useRef<string | null>(null);
+	const [newThreadNumber, setNewThreadNumber] = useState(0);
+	const startNew = () => {
+		setNewThreadNumber((number) => number + 1);
+		setThread(NEW_THREAD);
+	};
 
 	if (landedOn.current === null && conversations.isSuccess) {
 		landedOn.current = history[0]?.id ?? NEW_THREAD;
@@ -41,22 +55,28 @@ export function AgentPanel({ record }: { record: AgentRecord }) {
 	}
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col">
+		<div
+			className={cn(
+				"flex min-h-0 flex-1 flex-col",
+				fullPage &&
+					"h-[max(18rem,calc(100dvh-19rem))] flex-none [&_[data-slot=message-scroller-viewport]]:overscroll-y-auto",
+			)}
+		>
 			<ConversationPicker
 				conversations={history}
 				current={current}
 				onSelect={(conversation) => setThread(conversation.id)}
-				onNew={() => setThread(NEW_THREAD)}
+				onNew={startNew}
 				busy={false}
 			/>
 
 			<AgentThreadWithHistory
-				key={openId ?? NEW_THREAD}
+				key={`${openId ?? NEW_THREAD}:${newThreadNumber}`}
 				conversation={current}
 				headers={recordHeader(record)}
 				record={recordFilter(record)}
-				copy={recordCopy(record.kind)}
-				onNewThread={() => setThread(NEW_THREAD)}
+				copy={recordCopy(record.kind, language)}
+				onNewThread={startNew}
 			/>
 		</div>
 	);

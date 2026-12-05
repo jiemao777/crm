@@ -1,3 +1,4 @@
+import { Button } from "@crm/ui/components/button";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
@@ -46,9 +47,24 @@ export default async function SignInPage({
 	if (session) {
 		redirect("/");
 	}
+	if (!options) {
+		return (
+			<AuthShell>
+				<AuthHeading
+					title={<TranslatedText k="signin.unavailable" />}
+					description={<TranslatedText k="signin.unavailableDescription" />}
+				/>
+				<Button asChild variant="outline">
+					<a href="/sign-in">
+						<TranslatedText k="signin.retryOptions" />
+					</a>
+				</Button>
+			</AuthShell>
+		);
+	}
 
-	const google = options?.google ?? true;
-	const providers = options?.providers ?? [];
+	const google = options.google;
+	const providers = options.providers;
 
 	const insistOnGoogle = method === "google" && google;
 	const showSso = providers.length > 0 && !insistOnGoogle;
@@ -75,6 +91,7 @@ export default async function SignInPage({
 	return (
 		<AuthShell>
 			<AuthHeading
+				emailSignIn={showEmail}
 				title={<TranslatedText k="signin.welcome" />}
 				description={<TranslatedText k="signin.subtitle" />}
 			/>

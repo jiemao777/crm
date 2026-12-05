@@ -1,7 +1,8 @@
 import { EnrichmentStatus } from "@crm/db";
 import { APP_AUTH, type AppAuth } from "./app-auth";
+import { backgroundTasksEnabled } from "./background-tasks";
 import { brandOutcome, runBrand } from "./brand";
-import { markRunning, settle } from "./enrichment";
+import { markRunning, settle, settlePendingTask } from "./enrichment";
 import { collapsing, runLimited } from "./pool";
 import { runPortrait } from "./portrait";
 import {
@@ -13,6 +14,7 @@ import {
 	retireExhausted,
 	type TaskSubject,
 } from "./tasks";
+import { workspaceAiEnabled } from "./workspace-ai";
 
 export const VISIBLE_BATCH = 60;
 export const VISIBLE_CONCURRENCY = 6;
@@ -61,7 +63,10 @@ export async function runVisibleLane(): Promise<number> {
 async function runDirect(task: LeasedTask): Promise<void> {
 	try {
 		if (task.kind === "brand" && task.companyId) {
-			const result = await runBrand({ companyId: task.companyId });
+			const result = await runBrand({
+				companyId: task.companyId,
+				taskId: task.id,
+			});
 			if (result.retryable) return;
 
 			await completeTask(task.id, brandOutcome(result));
@@ -71,6 +76,7 @@ async function runDirect(task: LeasedTask): Promise<void> {
 		if (task.kind === "portrait" && task.contactId) {
 			const portrait = await runPortrait({
 				contactId: task.contactId,
+				taskId: task.id,
 				spend: () => ({ ok: true }),
 			});
 
@@ -86,7 +92,9 @@ async function runDirect(task: LeasedTask): Promise<void> {
 		await completeTask(task.id, "The record this names is gone.");
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
-		await settle(task, EnrichmentStatus.FAILED, reason).catch(() => {});
+		await settlePendingTask(task, EnrichmentStatus.FAILED, reason).catch(
+			() => {},
+		);
 	}
 }
 
@@ -108,7 +116,9 @@ export async function runResearchLane(
 				await noteSession(task.id, session.id);
 			} catch (error) {
 				const reason = error instanceof Error ? error.message : String(error);
-				await settle(task, EnrichmentStatus.FAILED, reason).catch(() => {});
+				await settlePendingTask(task, EnrichmentStatus.FAILED, reason).catch(
+					() => {},
+				);
 			}
 		}),
 	);
@@ -120,6 +130,7 @@ export function taskAuth(task: LeasedTask, base: AppAuth = APP_AUTH): AppAuth {
 	return {
 		...base,
 		attributes: {
+			taskId: task.id,
 			taskKind: task.kind,
 			reason: task.reason,
 			budget: String(task.budget),
@@ -135,6 +146,7 @@ export function taskAuth(task: LeasedTask, base: AppAuth = APP_AUTH): AppAuth {
 
 export const drainAll = collapsing(
 	async (start: (task: LeasedTask) => Promise<{ id: string }>) => {
+		if (!backgroundTasksEnabled() || !(await workspaceAiEnabled())) return;
 		await retireAbandoned();
 		await Promise.all([runVisibleLane(), runResearchLane(start)]);
 	},
@@ -159,7 +171,7 @@ function work(kind: string, reason: string): string {
 		case "meeting-prep":
 			return "There is a meeting with this person soon. Make sure whoever is taking it opens the record knowing who they are dealing with.";
 		case "mail-intake":
-			return "Classify this email thread and file it against an existing CRM record only when the messages prove the match. Leave it unlinked when they do not.";
+			return "Classify this email thread and file it against an existing CRM record only when the messages prove the match. For an unlinked business correspondence whose messages prove a person and company, call propose_customer_filing with an actual source message id, evidence and explicit confidence so the mailbox owner can review it. Do not guess company details or confidence scores. Leave uncertain or non-business threads unlinked.";
 		case "inquiry-intelligence":
 			return "Refresh this inquiry's health score and forecast summary. Read the record and its timeline, then call write_inquiry_intelligence once — the score itself is computed for you; what you write is the why and the where-this-stands.";
 		case "company-profile":

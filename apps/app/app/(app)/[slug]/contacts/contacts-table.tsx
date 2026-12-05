@@ -1,10 +1,14 @@
 "use client";
 
+import { Badge } from "@crm/ui/components/badge";
+import { Button } from "@crm/ui/components/button";
 import { EmptyCellValue } from "@crm/ui/components/empty-cell";
 import { PersonAvatar } from "@crm/ui/components/person-avatar";
 import { useQuery } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
 import { CompanyCell } from "@/components/crm/company-cell";
 import { contactName } from "@/components/crm/contact-name";
+import { CustomerWorkspace } from "@/components/crm/customer-workspace";
 import { OwnerCell } from "@/components/crm/owner-cell";
 import { usePrefetchRecord } from "@/components/crm/record-sheet/record-prefetch";
 import { useOpenRecord } from "@/components/crm/record-sheet/record-stack";
@@ -19,6 +23,10 @@ import { type TranslationKey, useLanguage } from "@/lib/i18n";
 import { formatRelativeTime, type Language } from "@/lib/i18n-core";
 import { useTRPC } from "@/lib/trpc/client";
 import type { RouterOutputs } from "@/lib/trpc/types";
+import { localizeUiText } from "@/lib/ui-text";
+import { useAccess } from "@/lib/use-access";
+import { useCustomerFields } from "@/lib/use-customer-fields";
+import WorkspaceLoading from "../loading";
 import { contactsSearchParams } from "./contacts-search-params";
 
 type ContactRow = RouterOutputs["contacts"]["list"]["rows"][number];
@@ -41,7 +49,12 @@ const makeColumns = (
 					email={row.email}
 					size="sm"
 				/>
-				<span className="truncate font-medium">{contactName(row)}</span>
+				<span className="truncate font-medium">{contactName(row) || "—"}</span>
+				{row.isPrimaryContact ? (
+					<Badge variant="tag">
+						{localizeUiText(language, "主", "Primary")}
+					</Badge>
+				) : null}
 			</span>
 		),
 	},
@@ -115,21 +128,42 @@ const makeColumns = (
 	},
 ];
 
+const subscribe = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
+
 export function ContactsTable() {
+	const ready = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
+	return ready ? <ContactsTableContent /> : <WorkspaceLoading />;
+}
+
+function ContactsTableContent() {
 	const { language, t } = useLanguage();
 	const openRecord = useOpenRecord();
 	const trpc = useTRPC();
+	const access = useAccess();
+	const fields = useCustomerFields();
 	const prefetchRecord = usePrefetchRecord();
 	const { query, input } = useTableQuery(contactsSearchParams);
 
 	const contacts = useQuery({
-		...trpc.contacts.list.queryOptions(input),
+		...trpc.contacts.list.queryOptions(
+			(input.sort === "title" || input.sort === "email") &&
+				!fields.can(`contact.${input.sort}`)
+				? { ...input, sort: "name" }
+				: input,
+		),
+		enabled: !fields.pending,
 		placeholderData: (previous) => previous,
 	});
 	const users = useQuery(trpc.users.list.queryOptions());
 	const companies = useQuery(trpc.companies.options.queryOptions({ q: "" }));
 
-	const facetCounts = contacts.data?.facetCounts;
+	const data =
+		contacts.isError || !access.can("contact", "read")
+			? undefined
+			: contacts.data;
+	const facetCounts = data?.facetCounts;
 
 	const facets: DataTableFacet[] = [
 		{
@@ -157,19 +191,40 @@ export function ContactsTable() {
 	];
 
 	return (
-		<DataTable
-			query={query}
-			search={<ListSearch placeholder={t("contact.search")} />}
-			columns={makeColumns(t, language)}
-			rows={contacts.data?.rows ?? []}
-			total={contacts.data?.total ?? 0}
-			facetCounts={facetCounts}
-			facets={facets}
-			getRowId={(row) => row.id}
-			loading={contacts.isFetching}
-			onRowHover={(row) => prefetchRecord({ kind: "contact", id: row.id })}
-			onRowClick={(row) => openRecord({ kind: "contact", id: row.id })}
-			empty={t("contact.empty")}
-		/>
+		<CustomerWorkspace query={query} facets={facets} counts={facetCounts}>
+			{contacts.isError ||
+			(!access.pending && !access.can("contact", "read")) ? (
+				<div role="alert" className="flex items-center gap-2 p-3">
+					<span>{contacts.error?.message ?? access.reason}</span>
+					<Button
+						variant="outline"
+						onClick={() =>
+							void Promise.all([contacts.refetch(), access.retry()])
+						}
+					>
+						{t("common.retry")}
+					</Button>
+				</div>
+			) : null}
+			<DataTable
+				surface="plain"
+				density="compact"
+				query={query}
+				search={<ListSearch placeholder={t("contact.search")} />}
+				columns={makeColumns(t, language).filter(
+					({ id }) =>
+						(id !== "title" && id !== "email") || fields.can(`contact.${id}`),
+				)}
+				rows={data?.rows ?? []}
+				total={data?.total ?? 0}
+				facetCounts={facetCounts}
+				facets={facets}
+				getRowId={(row) => row.id}
+				loading={contacts.isFetching}
+				onRowHover={(row) => prefetchRecord({ kind: "contact", id: row.id })}
+				onRowClick={(row) => openRecord({ kind: "contact", id: row.id })}
+				empty={t("contact.empty")}
+			/>
+		</CustomerWorkspace>
 	);
 }

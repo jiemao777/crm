@@ -28,6 +28,8 @@ function ingestionDb(
 		threadId: string;
 		bodyHtml: string | null;
 		attachmentCount: number;
+		zohoMessageId?: string;
+		zohoMailboxFolderId?: string;
 	},
 	racesOnCreate = false,
 	knownContact?: { id: string; email: string; companyId: string },
@@ -35,7 +37,18 @@ function ingestionDb(
 	inquiries: string[] = [],
 ): Db {
 	let messageLookups = 0;
-	return {
+	const fixture = {
+		$executeRaw: async () => 1,
+		mailCopyDeletion: {
+			findUnique: async () => null,
+			deleteMany: async () => ({ count: 0 }),
+		},
+		zohoMailboxFolder: {
+			findFirst: async (args: { where: { id: string; kind: string } }) =>
+				args.where.id === "inbox-folder" && args.where.kind === "INBOX"
+					? { id: "inbox-folder" }
+					: null,
+		},
 		user: { findMany: async () => [] },
 		zohoMailbox: { findMany: async () => [] },
 		suppressedDomain: { findMany: async () => [] },
@@ -54,7 +67,14 @@ function ingestionDb(
 			updateMany: async () => ({ count: inquiries.length }),
 		},
 		emailMessage: {
-			findUnique: async () => {
+			findUnique: async (args?: { where: { id?: string } }) => {
+				if (args?.where.id)
+					return {
+						rfcMessageId:
+							state.messageCreate?.rfcMessageId ?? "buyer-1@example.test",
+						inReplyToRfcMessageId:
+							state.messageCreate?.inReplyToRfcMessageId ?? null,
+					};
 				messageLookups += 1;
 				if (!existingMessage || (racesOnCreate && messageLookups === 1)) {
 					return null;
@@ -63,11 +83,14 @@ function ingestionDb(
 					id: existingMessage.id,
 					threadId: existingMessage.threadId,
 					bodyHtml: existingMessage.bodyHtml,
+					zohoMessageId: existingMessage.zohoMessageId,
+					zohoMailboxFolderId: existingMessage.zohoMailboxFolderId,
 					_count: { attachments: existingMessage.attachmentCount },
 					thread: { companyId: null, contactId: null },
 				};
 			},
 			findFirst: async () => null,
+			updateMany: async () => ({ count: 0 }),
 			create: async (args: { data: Record<string, unknown> }) => {
 				state.messageCreate = args.data;
 				if (racesOnCreate) throw { code: "P2002" };
@@ -84,7 +107,8 @@ function ingestionDb(
 			}),
 		},
 		emailMessageSync: {
-			createMany: async (args: { data: Record<string, unknown> }) => {
+			findFirst: async () => null,
+			create: async (args: { data: Record<string, unknown> }) => {
 				state.messageSync = args.data;
 				return { count: 1 };
 			},
@@ -105,19 +129,25 @@ function ingestionDb(
 							activity: { dealId: null },
 						}
 					: null,
-			upsert: async (args: { create: Record<string, unknown> }) => {
-				state.threadCreate = args.create;
+			create: async (args: { data: Record<string, unknown> }) => {
+				state.threadCreate = args.data;
 				return { id: "thread-1" };
 			},
 			update: async () => ({ id: "thread-1" }),
 		},
 		activity: {
-			upsert: async (args: { create: Record<string, unknown> }) => {
-				state.activityCreate = args.create;
+			findUnique: async () => null,
+			create: async (args: { data: Record<string, unknown> }) => {
+				state.activityCreate = args.data;
 				return { id: "activity-1" };
 			},
 		},
 	} as unknown as Db;
+	Object.assign(fixture, {
+		$transaction: async (callback: (tx: Db) => Promise<unknown>) =>
+			callback(fixture),
+	});
+	return fixture;
 }
 
 function message(): NormalizedMailMessage {
@@ -140,6 +170,241 @@ function message(): NormalizedMailMessage {
 }
 
 describe("mailbox ingestion", () => {
+	it("updates an existing Gmail copy when its current labels no longer include INBOX", async () => {
+		const state: IngestionState = {};
+		const db = ingestionDb(state, {
+			id: "message-1",
+			threadId: "thread-1",
+			bodyHtml: null,
+			attachmentCount: 0,
+		});
+		let update: unknown;
+		Object.assign(db.emailMessageSync, {
+			findFirst: async () => ({ id: "gmail-copy", inbox: true }),
+			update: async (input: unknown) => {
+				update = input;
+				return { id: "gmail-copy" };
+			},
+		});
+		const ingestion = new MailIngestionService(
+			db,
+			new ActivityStampService(db),
+			NOOP_AGENT,
+		);
+		const mailbox = await ingestion.forMailbox({
+			source: "gmail",
+			userId: "member-1",
+			mailboxAddress: "sales@example.test",
+			autoCreate: false,
+		});
+		await mailbox.ingest({ ...message(), inbox: false });
+		expect(update).toMatchObject({
+			where: { id: "gmail-copy" },
+			data: { inbox: false, providerMessageId: "gmail-1" },
+		});
+	});
+	it("keeps live-mail classification when reminders are disabled or muted", async () => {
+		const state: IngestionState = {};
+		const db = ingestionDb(state);
+		let preferenceReads = 0;
+		Object.assign(db, {
+			mailPreference: {
+				findUnique: async () => {
+					preferenceReads++;
+					return { settings: { newMailNotifications: false } };
+				},
+			},
+		});
+		let triggered = 0;
+		const ingestion = new MailIngestionService(
+			db,
+			new ActivityStampService(db),
+			{
+				mailReceived: async () => {
+					triggered++;
+				},
+			} as never,
+			{
+				applyForIncoming: async () => ({
+					notificationsMuted: true,
+					blacklisted: false,
+				}),
+			} as never,
+		);
+		const mailbox = await ingestion.forMailbox({
+			source: "gmail",
+			userId: "member-1",
+			mailboxAddress: "sales@example.test",
+			autoCreate: false,
+		});
+		await mailbox.ingest({ ...message(), inbox: true });
+		expect(triggered).toBe(1);
+		expect(preferenceReads).toBe(0);
+		expect(state.messageCreate).toMatchObject({
+			syncs: { create: { inbox: true } },
+		});
+	});
+
+	it("blocks Agent intake for blacklisted incoming mail", async () => {
+		const state: IngestionState = {};
+		const db = ingestionDb(state);
+		let triggered = 0;
+		const ingestion = new MailIngestionService(
+			db,
+			new ActivityStampService(db),
+			{
+				mailReceived: async () => {
+					triggered++;
+				},
+			} as never,
+			{
+				applyForIncoming: async () => ({
+					notificationsMuted: true,
+					blacklisted: true,
+				}),
+			} as never,
+		);
+		const mailbox = await ingestion.forMailbox({
+			source: "gmail",
+			userId: "member-1",
+			mailboxAddress: "sales@example.test",
+			autoCreate: false,
+		});
+		await mailbox.ingest({ ...message(), inbox: true });
+		expect(triggered).toBe(0);
+	});
+
+	it("keeps imports quiet and never fabricates a provider inbox fact", async () => {
+		const state: IngestionState = {};
+		const db = ingestionDb(state);
+		let triggered = 0;
+		const ingestion = new MailIngestionService(
+			db,
+			new ActivityStampService(db),
+			{
+				mailReceived: async () => {
+					triggered++;
+				},
+			} as never,
+		);
+		const mailbox = await ingestion.forMailbox({
+			source: "import",
+			userId: "member-1",
+			mailboxAddress: "sales@example.test",
+			autoCreate: false,
+		});
+		await mailbox.ingest({ ...message(), inbox: true });
+		expect(triggered).toBe(0);
+		expect(state.activityCreate).toBeUndefined();
+		expect(state.messageCreate).toMatchObject({
+			syncs: { create: { source: "import", inbox: false } },
+		});
+	});
+
+	it("derives the inbox fact from the matching account folder", async () => {
+		for (const kind of ["INBOX", "OTHER"] as const) {
+			const state: IngestionState = {};
+			const db = ingestionDb(state);
+			let requested: unknown;
+			Object.assign(db, {
+				mailboxAccountFolder: {
+					findFirst: async (input: unknown) => {
+						requested = input;
+						return { kind };
+					},
+				},
+			});
+			const ingestion = new MailIngestionService(
+				db,
+				new ActivityStampService(db),
+				NOOP_AGENT,
+			);
+			const mailbox = await ingestion.forMailbox({
+				source: "zoho",
+				userId: "member-1",
+				mailboxAddress: "sales@example.test",
+				mailboxAccountId: "owned-account",
+				autoCreate: false,
+			});
+			await mailbox.ingest({
+				...message(),
+				folderId: "owned-folder",
+				inbox: true,
+			});
+			expect(requested).toEqual({
+				where: { id: "owned-folder", mailboxAccountId: "owned-account" },
+				select: { kind: true },
+			});
+			expect(state.messageCreate).toMatchObject({
+				syncs: { create: { inbox: kind === "INBOX" } },
+			});
+		}
+	});
+	it("keeps the received copy of a self-addressed sent message", async () => {
+		const state: IngestionState = {};
+		const db = ingestionDb(state, {
+			id: "message-1",
+			threadId: "thread-1",
+			bodyHtml: null,
+			attachmentCount: 0,
+			zohoMessageId: "164",
+			zohoMailboxFolderId: "sent-folder",
+		});
+		const ingestion = new MailIngestionService(
+			db,
+			new ActivityStampService(db),
+			NOOP_AGENT,
+		);
+		const mailbox = await ingestion.forMailbox({
+			source: "zoho",
+			userId: "member-1",
+			mailboxAddress: "sales@example.test",
+			autoCreate: false,
+		});
+		await mailbox.ingest({
+			...message(),
+			from: { email: "sales@example.test", name: null },
+			direction: EmailDirection.OUTBOUND,
+			providerMessageId: "796",
+			folderId: "inbox-folder",
+		});
+		expect(state.messageCreate).toBeUndefined();
+		expect(state.messageUpdate).toEqual({
+			zohoMessageId: "796",
+			zohoMailboxFolderId: "inbox-folder",
+		});
+	});
+
+	it("does not replace a received self-mail copy with its Sent-folder copy", async () => {
+		const state: IngestionState = {};
+		const db = ingestionDb(state, {
+			id: "message-1",
+			threadId: "thread-1",
+			bodyHtml: null,
+			attachmentCount: 0,
+			zohoMessageId: "796",
+			zohoMailboxFolderId: "inbox-folder",
+		});
+		const ingestion = new MailIngestionService(
+			db,
+			new ActivityStampService(db),
+			NOOP_AGENT,
+		);
+		const mailbox = await ingestion.forMailbox({
+			source: "zoho",
+			userId: "member-1",
+			mailboxAddress: "sales@example.test",
+			autoCreate: false,
+		});
+		await mailbox.ingest({
+			...message(),
+			from: { email: "sales@example.test", name: null },
+			direction: EmailDirection.OUTBOUND,
+			providerMessageId: "164",
+			folderId: "sent-folder",
+		});
+		expect(state.messageUpdate).toBeUndefined();
+	});
 	it("stores an unmatched Gmail message for later filing", async () => {
 		const state: IngestionState = {};
 		let reported: Record<string, unknown> | undefined;
@@ -232,12 +497,21 @@ describe("mailbox ingestion", () => {
 			threadId: "thread-1",
 			messageId: "message-1",
 			linked: false,
+			firstMailboxCopy: true,
 		});
 		expect(state.messageCreate).toBeUndefined();
 		expect(state.messageSync).toEqual({
+			providerSent: null,
 			messageId: "message-1",
+			direction: EmailDirection.INBOUND,
+			customerReplyEvent: { create: { receivedAt: null } },
+			inbox: false,
 			userId: "member-1",
 			source: "zoho",
+			mailboxAddress: "sales@example.test",
+			providerMessageId: "42",
+			mailboxAccountId: undefined,
+			folderId: null,
 		});
 		expect(state.messageUpdate).toEqual({
 			bodyHtml: "<p>Please quote 500 tumblers.</p>",
@@ -277,12 +551,15 @@ describe("mailbox ingestion", () => {
 			],
 		});
 
-		expect(state.attachmentCreates).toEqual([
-			expect.objectContaining({
-				messageId: "message-1",
-				filename: "specification.pdf",
-			}),
-		]);
+		expect(state.messageCreate?.attachments).toEqual({
+			create: [
+				expect.objectContaining({
+					filename: "specification.pdf",
+					content: Buffer.from("specification"),
+				}),
+			],
+		});
+		expect(state.attachmentCreates).toBeUndefined();
 	});
 
 	it("joins the winner when two providers store the same message", async () => {
@@ -317,8 +594,16 @@ describe("mailbox ingestion", () => {
 		});
 		expect(state.messageSync).toEqual({
 			messageId: "winning-message",
+			providerSent: null,
+			direction: EmailDirection.INBOUND,
+			customerReplyEvent: { create: { receivedAt: null } },
+			inbox: false,
 			userId: "member-1",
 			source: "zoho",
+			mailboxAddress: "sales@example.test",
+			providerMessageId: "gmail-1",
+			mailboxAccountId: undefined,
+			folderId: null,
 		});
 	});
 

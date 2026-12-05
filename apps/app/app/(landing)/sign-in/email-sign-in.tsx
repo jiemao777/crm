@@ -4,13 +4,11 @@ import { Button } from "@crm/ui/components/button";
 import { Field, FieldGroup, FieldLabel } from "@crm/ui/components/field";
 import { Input } from "@crm/ui/components/input";
 import { Spinner } from "@crm/ui/components/spinner";
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
 
 export function EmailSignIn() {
-	const router = useRouter();
 	const { t } = useLanguage();
 	const emailId = useId();
 	const passwordId = useId();
@@ -45,8 +43,7 @@ export function EmailSignIn() {
 				throw new Error(message ?? t("signin.failed"));
 			}
 
-			router.replace("/");
-			router.refresh();
+			window.location.replace("/");
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : t("signin.failed"));
 			setPending(false);
@@ -64,8 +61,11 @@ export function EmailSignIn() {
 						value={email}
 						onChange={(event) => setEmail(event.target.value)}
 						placeholder="you@company.com"
-						autoComplete="email"
-						autoFocus
+						autoComplete="username"
+						autoCapitalize="none"
+						spellCheck={false}
+						enterKeyHint="next"
+						className="max-md:min-h-11 max-md:text-base"
 						required
 					/>
 				</Field>
@@ -78,12 +78,18 @@ export function EmailSignIn() {
 						onChange={(event) => setPassword(event.target.value)}
 						placeholder="••••••••"
 						autoComplete="current-password"
+						enterKeyHint="go"
+						className="max-md:min-h-11 max-md:text-base"
 						required
 					/>
 				</Field>
 			</FieldGroup>
 
-			<Button type="submit" disabled={pending || !email || !password}>
+			<Button
+				type="submit"
+				className="max-md:min-h-11"
+				disabled={pending || !email || !password}
+			>
 				{pending ? <Spinner data-icon="inline-start" /> : null}
 				{t("signin.submit")}
 			</Button>

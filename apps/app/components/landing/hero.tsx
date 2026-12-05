@@ -1,5 +1,4 @@
-import { GitHubStarButton } from "./github-star-button";
-import { SetupPromptButton } from "./setup-prompt-button";
+import { SignInButton } from "./sign-in-button";
 
 export function Hero() {
 	return (
@@ -16,8 +15,7 @@ export function Hero() {
 				</p>
 
 				<div className="flex flex-wrap items-center justify-center gap-3 pt-3">
-					<SetupPromptButton />
-					<GitHubStarButton />
+					<SignInButton />
 				</div>
 			</div>
 		</section>

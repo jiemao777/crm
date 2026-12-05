@@ -1,3 +1,17 @@
+import type { Db } from "./client";
+import type { Prisma } from "./generated/prisma/client";
+
+export async function withTaskKindLock<T>(
+	database: Db,
+	kind: string,
+	write: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+	return database.$transaction(async (tx) => {
+		await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent-task:${kind}`}))`;
+		return write(tx);
+	});
+}
+
 export const TASK_KINDS = [
 	"brand",
 	"portrait",

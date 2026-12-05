@@ -1,0 +1,16 @@
+[Unit]
+Description=Pangoo %i backup
+Requires=docker.service
+After=docker.service
+BindsTo=srv-backups.mount srv-project\x2ddata.mount
+After=srv-backups.mount srv-project\x2ddata.mount
+RequiresMountsFor=/srv/backups /srv/project-data
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/lib/pangoo-backup/scheduled-backup.sh %i
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=100%
+TimeoutStartSec=6h
+UMask=0077

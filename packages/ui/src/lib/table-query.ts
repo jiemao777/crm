@@ -5,6 +5,7 @@ export type TableQueryState = {
 	dir: SortDirection;
 	page: number;
 	pageSize: number;
+	setPageSize?: (size: number) => void;
 	tab: string;
 	tabId?: string;
 	filters: Record<string, string>;

@@ -90,7 +90,7 @@ export function ConversationPicker({
 	);
 }
 
-function Forget({
+export function Forget({
 	conversation,
 	onDone,
 	busy,

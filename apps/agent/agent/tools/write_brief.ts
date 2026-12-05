@@ -1,5 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { assertAgentWrite } from "../lib/access";
+import { sharedRecordWrite } from "../lib/approval";
 import type { Evidence, EvidenceKind } from "../lib/evidence";
 import { WEIGHTS } from "../lib/evidence";
 import { writeBrief } from "../lib/facts";
@@ -8,6 +10,7 @@ import { focusOn } from "../lib/focus";
 const MAX_NARRATIVE = 400;
 
 export default defineTool({
+	approval: sharedRecordWrite,
 	description:
 		"Write the Background panel on a contact: a short narrative plus the structured lines under it. Replaces the previous one. Every claim must come from something you read.",
 	inputSchema: z.object({
@@ -24,7 +27,7 @@ export default defineTool({
 			currentRole: z
 				.string()
 				.optional()
-				.describe('e.g. "CEO & Co-founder · Comp AI"'),
+				.describe('e.g. "Sales Director · Northstar Trading"'),
 			tenure: z.string().optional().describe('e.g. "2 yrs 3 mos"'),
 			previousRoles: z.array(z.string()).optional(),
 			seniority: z.string().optional().describe('e.g. "Founder / C-level"'),
@@ -47,7 +50,8 @@ export default defineTool({
 			.min(1),
 		sourceUrl: z.string().optional(),
 	}),
-	async execute(input) {
+	async execute(input, ctx) {
+		await assertAgentWrite(ctx.session, { contactId: input.contactId });
 		focusOn({ contactId: input.contactId });
 
 		const narrative = input.narrative.trim();
@@ -60,13 +64,16 @@ export default defineTool({
 			};
 		}
 
-		const result = await writeBrief({
-			contactId: input.contactId,
-			narrative,
-			sections: input.sections,
-			evidence: input.evidence as Evidence[],
-			sourceUrl: input.sourceUrl,
-		});
+		const result = await writeBrief(
+			{
+				contactId: input.contactId,
+				narrative,
+				sections: input.sections,
+				evidence: input.evidence as Evidence[],
+				sourceUrl: input.sourceUrl,
+			},
+			(tx) => assertAgentWrite(ctx.session, { contactId: input.contactId }, tx),
+		);
 
 		return result.written
 			? { written: true as const, score: Number(result.score.toFixed(2)) }

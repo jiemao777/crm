@@ -1,0 +1,2108 @@
+{
+	"source": "https://crm.xiaoman.cn/dashboard",
+	"sourceSha256": "92594374d664b38f96106c50f01b95a9e54908f933ff96fa92a5a8336e585e6d",
+	"keys": "Local ISO region mapping; XK is a CLDR region code, not an official ISO assignment; source identifiers were not observed",
+	"completeExpansion": true,
+	"nodes": [
+		{
+			"value": "ANTARCTICA",
+			"label": "南极洲",
+			"parentId": null,
+			"selectable": false,
+			"keywords": ["南极洲", "nanjizhou", "nan ji zhou"]
+		},
+		{
+			"value": "AQ",
+			"label": "南极洲",
+			"parentId": "ANTARCTICA",
+			"selectable": true,
+			"keywords": ["南极洲", "AQ", "nanjizhou", "nan ji zhou"]
+		},
+		{
+			"value": "BV",
+			"label": "布韦岛",
+			"parentId": "ANTARCTICA",
+			"selectable": true,
+			"keywords": ["布韦岛", "BV", "buweidao", "bu wei dao"]
+		},
+		{
+			"value": "TF",
+			"label": "法属南部领地",
+			"parentId": "ANTARCTICA",
+			"selectable": true,
+			"keywords": [
+				"法属南部领地",
+				"TF",
+				"fashunanbulingdi",
+				"fa shu nan bu ling di"
+			]
+		},
+		{
+			"value": "HM",
+			"label": "赫德岛和麦克唐纳群岛",
+			"parentId": "ANTARCTICA",
+			"selectable": true,
+			"keywords": [
+				"赫德岛和麦克唐纳群岛",
+				"HM",
+				"hededaohemaiketangnaqundao",
+				"he de dao he mai ke tang na qun dao"
+			]
+		},
+		{
+			"value": "AFRICA",
+			"label": "非洲",
+			"parentId": null,
+			"selectable": false,
+			"keywords": ["非洲", "feizhou", "fei zhou"]
+		},
+		{
+			"value": "okki-region-8d846982d511b2f7bf71d658",
+			"label": "西部非洲",
+			"parentId": "AFRICA",
+			"selectable": false,
+			"keywords": ["西部非洲", "xibufeizhou", "xi bu fei zhou"]
+		},
+		{
+			"value": "CV",
+			"label": "佛得角",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["佛得角", "CV", "fodejiao", "fo de jiao"]
+		},
+		{
+			"value": "BJ",
+			"label": "贝宁",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["贝宁", "BJ", "beining", "bei ning"]
+		},
+		{
+			"value": "GM",
+			"label": "冈比亚",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["冈比亚", "GM", "gangbiya", "gang bi ya"]
+		},
+		{
+			"value": "GH",
+			"label": "加纳",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["加纳", "GH", "jiana", "jia na"]
+		},
+		{
+			"value": "GN",
+			"label": "几内亚",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["几内亚", "GN", "jineiya", "ji nei ya"]
+		},
+		{
+			"value": "CI",
+			"label": "科特迪瓦",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["科特迪瓦", "CI", "ketediwa", "ke te di wa"]
+		},
+		{
+			"value": "LR",
+			"label": "利比里亚",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["利比里亚", "LR", "libiliya", "li bi li ya"]
+		},
+		{
+			"value": "ML",
+			"label": "马里",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["马里", "ML", "mali", "ma li"]
+		},
+		{
+			"value": "MR",
+			"label": "毛里塔尼亚",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["毛里塔尼亚", "MR", "maolitaniya", "mao li ta ni ya"]
+		},
+		{
+			"value": "NE",
+			"label": "尼日尔",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["尼日尔", "NE", "nirier", "ni ri er"]
+		},
+		{
+			"value": "NG",
+			"label": "尼日利亚",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["尼日利亚", "NG", "niriliya", "ni ri li ya"]
+		},
+		{
+			"value": "GW",
+			"label": "几内亚比绍",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["几内亚比绍", "GW", "jineiyabishao", "ji nei ya bi shao"]
+		},
+		{
+			"value": "SH",
+			"label": "圣赫勒拿",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["圣赫勒拿", "SH", "shenghelena", "sheng he le na"]
+		},
+		{
+			"value": "SN",
+			"label": "塞内加尔",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["塞内加尔", "SN", "saineijiaer", "sai nei jia er"]
+		},
+		{
+			"value": "SL",
+			"label": "塞拉利昂",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["塞拉利昂", "SL", "sailaliang", "sai la li ang"]
+		},
+		{
+			"value": "TG",
+			"label": "多哥",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["多哥", "TG", "duoge", "duo ge"]
+		},
+		{
+			"value": "BF",
+			"label": "布基纳法索",
+			"parentId": "okki-region-8d846982d511b2f7bf71d658",
+			"selectable": true,
+			"keywords": ["布基纳法索", "BF", "bujinafasuo", "bu ji na fa suo"]
+		},
+		{
+			"value": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"label": "东部非洲",
+			"parentId": "AFRICA",
+			"selectable": false,
+			"keywords": ["东部非洲", "dongbufeizhou", "dong bu fei zhou"]
+		},
+		{
+			"value": "BI",
+			"label": "布隆迪",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["布隆迪", "BI", "bulongdi", "bu long di"]
+		},
+		{
+			"value": "KM",
+			"label": "科摩罗",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["科摩罗", "KM", "kemoluo", "ke mo luo"]
+		},
+		{
+			"value": "YT",
+			"label": "马约特",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["马约特", "YT", "mayuete", "ma yue te"]
+		},
+		{
+			"value": "ET",
+			"label": "埃塞俄比亚",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["埃塞俄比亚", "ET", "aisaiebiya", "ai sai e bi ya"]
+		},
+		{
+			"value": "ER",
+			"label": "厄立特里亚",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["厄立特里亚", "ER", "eliteliya", "e li te li ya"]
+		},
+		{
+			"value": "DJ",
+			"label": "吉布提",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["吉布提", "DJ", "jibuti", "ji bu ti"]
+		},
+		{
+			"value": "KE",
+			"label": "肯尼亚",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["肯尼亚", "KE", "kenniya", "ken ni ya"]
+		},
+		{
+			"value": "MG",
+			"label": "马达加斯加",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["马达加斯加", "MG", "madajiasijia", "ma da jia si jia"]
+		},
+		{
+			"value": "MW",
+			"label": "马拉维",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["马拉维", "MW", "malawei", "ma la wei"]
+		},
+		{
+			"value": "MU",
+			"label": "毛里求斯",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["毛里求斯", "MU", "maoliqiusi", "mao li qiu si"]
+		},
+		{
+			"value": "MZ",
+			"label": "莫桑比克",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["莫桑比克", "MZ", "mosangbike", "mo sang bi ke"]
+		},
+		{
+			"value": "RE",
+			"label": "留尼汪",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["留尼汪", "RE", "liuniwang", "liu ni wang"]
+		},
+		{
+			"value": "RW",
+			"label": "卢旺达",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["卢旺达", "RW", "luwangda", "lu wang da"]
+		},
+		{
+			"value": "SC",
+			"label": "塞舌尔",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["塞舌尔", "SC", "saisheer", "sai she er"]
+		},
+		{
+			"value": "SO",
+			"label": "索马里",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["索马里", "SO", "suomali", "suo ma li"]
+		},
+		{
+			"value": "ZW",
+			"label": "津巴布韦",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["津巴布韦", "ZW", "jinbabuwei", "jin ba bu wei"]
+		},
+		{
+			"value": "SS",
+			"label": "南苏丹",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["南苏丹", "SS", "nansudan", "nan su dan"]
+		},
+		{
+			"value": "UG",
+			"label": "乌干达",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["乌干达", "UG", "wuganda", "wu gan da"]
+		},
+		{
+			"value": "TZ",
+			"label": "坦桑尼亚",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["坦桑尼亚", "TZ", "tansangniya", "tan sang ni ya"]
+		},
+		{
+			"value": "ZM",
+			"label": "赞比亚",
+			"parentId": "okki-region-4cf8a6f41ec6f18fb82f6ae7",
+			"selectable": true,
+			"keywords": ["赞比亚", "ZM", "zanbiya", "zan bi ya"]
+		},
+		{
+			"value": "okki-region-47c316627f579c0017e06dfb",
+			"label": "北部非洲",
+			"parentId": "AFRICA",
+			"selectable": false,
+			"keywords": ["北部非洲", "beibufeizhou", "bei bu fei zhou"]
+		},
+		{
+			"value": "DZ",
+			"label": "阿尔及利亚",
+			"parentId": "okki-region-47c316627f579c0017e06dfb",
+			"selectable": true,
+			"keywords": ["阿尔及利亚", "DZ", "aerjiliya", "a er ji li ya"]
+		},
+		{
+			"value": "LY",
+			"label": "利比亚",
+			"parentId": "okki-region-47c316627f579c0017e06dfb",
+			"selectable": true,
+			"keywords": ["利比亚", "LY", "libiya", "li bi ya"]
+		},
+		{
+			"value": "MA",
+			"label": "摩洛哥",
+			"parentId": "okki-region-47c316627f579c0017e06dfb",
+			"selectable": true,
+			"keywords": ["摩洛哥", "MA", "moluoge", "mo luo ge"]
+		},
+		{
+			"value": "SD",
+			"label": "苏丹",
+			"parentId": "okki-region-47c316627f579c0017e06dfb",
+			"selectable": true,
+			"keywords": ["苏丹", "SD", "sudan", "su dan"]
+		},
+		{
+			"value": "EH",
+			"label": "西撒哈拉",
+			"parentId": "okki-region-47c316627f579c0017e06dfb",
+			"selectable": true,
+			"keywords": ["西撒哈拉", "EH", "xisahala", "xi sa ha la"]
+		},
+		{
+			"value": "TN",
+			"label": "突尼斯",
+			"parentId": "okki-region-47c316627f579c0017e06dfb",
+			"selectable": true,
+			"keywords": ["突尼斯", "TN", "tunisi", "tu ni si"]
+		},
+		{
+			"value": "EG",
+			"label": "埃及",
+			"parentId": "okki-region-47c316627f579c0017e06dfb",
+			"selectable": true,
+			"keywords": ["埃及", "EG", "aiji", "ai ji"]
+		},
+		{
+			"value": "okki-region-8f18ba533fb5636b249fa5d3",
+			"label": "中部非洲",
+			"parentId": "AFRICA",
+			"selectable": false,
+			"keywords": ["中部非洲", "zhongbufeizhou", "zhong bu fei zhou"]
+		},
+		{
+			"value": "AO",
+			"label": "安哥拉",
+			"parentId": "okki-region-8f18ba533fb5636b249fa5d3",
+			"selectable": true,
+			"keywords": ["安哥拉", "AO", "angela", "an ge la"]
+		},
+		{
+			"value": "CM",
+			"label": "喀麦隆",
+			"parentId": "okki-region-8f18ba533fb5636b249fa5d3",
+			"selectable": true,
+			"keywords": ["喀麦隆", "CM", "kamailong", "ka mai long"]
+		},
+		{
+			"value": "CF",
+			"label": "中非",
+			"parentId": "okki-region-8f18ba533fb5636b249fa5d3",
+			"selectable": true,
+			"keywords": ["中非", "CF", "zhongfei", "zhong fei"]
+		},
+		{
+			"value": "TD",
+			"label": "乍得",
+			"parentId": "okki-region-8f18ba533fb5636b249fa5d3",
+			"selectable": true,
+			"keywords": ["乍得", "TD", "zhade", "zha de"]
+		},
+		{
+			"value": "CG",
+			"label": "刚果（布）",
+			"parentId": "okki-region-8f18ba533fb5636b249fa5d3",
+			"selectable": true,
+			"keywords": ["刚果（布）", "CG", "gangguo（bu）", "gang guo （ bu ）"]
+		},
+		{
+			"value": "CD",
+			"label": "刚果（金）",
+			"parentId": "okki-region-8f18ba533fb5636b249fa5d3",
+			"selectable": true,
+			"keywords": ["刚果（金）", "CD", "gangguo（jin）", "gang guo （ jin ）"]
+		},
+		{
+			"value": "GQ",
+			"label": "赤道几内亚",
+			"parentId": "okki-region-8f18ba533fb5636b249fa5d3",
+			"selectable": true,
+			"keywords": ["赤道几内亚", "GQ", "chidaojineiya", "chi dao ji nei ya"]
+		},
+		{
+			"value": "GA",
+			"label": "加蓬",
+			"parentId": "okki-region-8f18ba533fb5636b249fa5d3",
+			"selectable": true,
+			"keywords": ["加蓬", "GA", "jiapeng", "jia peng"]
+		},
+		{
+			"value": "ST",
+			"label": "圣多美和普林西比",
+			"parentId": "okki-region-8f18ba533fb5636b249fa5d3",
+			"selectable": true,
+			"keywords": [
+				"圣多美和普林西比",
+				"ST",
+				"shengduomeihepulinxibi",
+				"sheng duo mei he pu lin xi bi"
+			]
+		},
+		{
+			"value": "okki-region-7bc3a1063132a1455fe42d2d",
+			"label": "南部非洲",
+			"parentId": "AFRICA",
+			"selectable": false,
+			"keywords": ["南部非洲", "nanbufeizhou", "nan bu fei zhou"]
+		},
+		{
+			"value": "BW",
+			"label": "博茨瓦纳",
+			"parentId": "okki-region-7bc3a1063132a1455fe42d2d",
+			"selectable": true,
+			"keywords": ["博茨瓦纳", "BW", "bociwana", "bo ci wa na"]
+		},
+		{
+			"value": "LS",
+			"label": "莱索托",
+			"parentId": "okki-region-7bc3a1063132a1455fe42d2d",
+			"selectable": true,
+			"keywords": ["莱索托", "LS", "laisuotuo", "lai suo tuo"]
+		},
+		{
+			"value": "NA",
+			"label": "纳米比亚",
+			"parentId": "okki-region-7bc3a1063132a1455fe42d2d",
+			"selectable": true,
+			"keywords": ["纳米比亚", "NA", "namibiya", "na mi bi ya"]
+		},
+		{
+			"value": "ZA",
+			"label": "南非",
+			"parentId": "okki-region-7bc3a1063132a1455fe42d2d",
+			"selectable": true,
+			"keywords": ["南非", "ZA", "nanfei", "nan fei"]
+		},
+		{
+			"value": "SZ",
+			"label": "斯威士兰",
+			"parentId": "okki-region-7bc3a1063132a1455fe42d2d",
+			"selectable": true,
+			"keywords": ["斯威士兰", "SZ", "siweishilan", "si wei shi lan"]
+		},
+		{
+			"value": "OCEANIA",
+			"label": "大洋洲",
+			"parentId": null,
+			"selectable": false,
+			"keywords": ["大洋洲", "dayangzhou", "da yang zhou"]
+		},
+		{
+			"value": "okki-region-ec5f3e2a7a7bf1beb040688b",
+			"label": "澳大利亚和新西兰",
+			"parentId": "OCEANIA",
+			"selectable": false,
+			"keywords": [
+				"澳大利亚和新西兰",
+				"aodaliyahexinxilan",
+				"ao da li ya he xin xi lan"
+			]
+		},
+		{
+			"value": "AU",
+			"label": "澳大利亚",
+			"parentId": "okki-region-ec5f3e2a7a7bf1beb040688b",
+			"selectable": true,
+			"keywords": ["澳大利亚", "AU", "aodaliya", "ao da li ya"]
+		},
+		{
+			"value": "CX",
+			"label": "圣诞岛",
+			"parentId": "okki-region-ec5f3e2a7a7bf1beb040688b",
+			"selectable": true,
+			"keywords": ["圣诞岛", "CX", "shengdandao", "sheng dan dao"]
+		},
+		{
+			"value": "CC",
+			"label": "科科斯群岛",
+			"parentId": "okki-region-ec5f3e2a7a7bf1beb040688b",
+			"selectable": true,
+			"keywords": ["科科斯群岛", "CC", "kekesiqundao", "ke ke si qun dao"]
+		},
+		{
+			"value": "NZ",
+			"label": "新西兰",
+			"parentId": "okki-region-ec5f3e2a7a7bf1beb040688b",
+			"selectable": true,
+			"keywords": ["新西兰", "NZ", "xinxilan", "xin xi lan"]
+		},
+		{
+			"value": "NF",
+			"label": "诺福克岛",
+			"parentId": "okki-region-ec5f3e2a7a7bf1beb040688b",
+			"selectable": true,
+			"keywords": ["诺福克岛", "NF", "nuofukedao", "nuo fu ke dao"]
+		},
+		{
+			"value": "okki-region-f962998616860b8bea7d8868",
+			"label": "美拉尼西亚",
+			"parentId": "OCEANIA",
+			"selectable": false,
+			"keywords": ["美拉尼西亚", "meilanixiya", "mei la ni xi ya"]
+		},
+		{
+			"value": "SB",
+			"label": "所罗门群岛",
+			"parentId": "okki-region-f962998616860b8bea7d8868",
+			"selectable": true,
+			"keywords": ["所罗门群岛", "SB", "suoluomenqundao", "suo luo men qun dao"]
+		},
+		{
+			"value": "FJ",
+			"label": "斐济群岛",
+			"parentId": "okki-region-f962998616860b8bea7d8868",
+			"selectable": true,
+			"keywords": ["斐济群岛", "FJ", "feijiqundao", "fei ji qun dao"]
+		},
+		{
+			"value": "NC",
+			"label": "新喀里多尼亚",
+			"parentId": "okki-region-f962998616860b8bea7d8868",
+			"selectable": true,
+			"keywords": [
+				"新喀里多尼亚",
+				"NC",
+				"xinkaliduoniya",
+				"xin ka li duo ni ya"
+			]
+		},
+		{
+			"value": "VU",
+			"label": "瓦努阿图",
+			"parentId": "okki-region-f962998616860b8bea7d8868",
+			"selectable": true,
+			"keywords": ["瓦努阿图", "VU", "wanuatu", "wa nu a tu"]
+		},
+		{
+			"value": "PG",
+			"label": "巴布亚新几内亚",
+			"parentId": "okki-region-f962998616860b8bea7d8868",
+			"selectable": true,
+			"keywords": [
+				"巴布亚新几内亚",
+				"PG",
+				"babuyaxinjineiya",
+				"ba bu ya xin ji nei ya"
+			]
+		},
+		{
+			"value": "okki-region-6c57def3567d965aaae50367",
+			"label": "密克罗尼西亚",
+			"parentId": "OCEANIA",
+			"selectable": false,
+			"keywords": ["密克罗尼西亚", "mikeluonixiya", "mi ke luo ni xi ya"]
+		},
+		{
+			"value": "KI",
+			"label": "基里巴斯",
+			"parentId": "okki-region-6c57def3567d965aaae50367",
+			"selectable": true,
+			"keywords": ["基里巴斯", "KI", "jilibasi", "ji li ba si"]
+		},
+		{
+			"value": "GU",
+			"label": "关岛",
+			"parentId": "okki-region-6c57def3567d965aaae50367",
+			"selectable": true,
+			"keywords": ["关岛", "GU", "guandao", "guan dao"]
+		},
+		{
+			"value": "NR",
+			"label": "瑙鲁",
+			"parentId": "okki-region-6c57def3567d965aaae50367",
+			"selectable": true,
+			"keywords": ["瑙鲁", "NR", "naolu", "nao lu"]
+		},
+		{
+			"value": "MP",
+			"label": "北马里亚纳群岛",
+			"parentId": "okki-region-6c57def3567d965aaae50367",
+			"selectable": true,
+			"keywords": [
+				"北马里亚纳群岛",
+				"MP",
+				"beimaliyanaqundao",
+				"bei ma li ya na qun dao"
+			]
+		},
+		{
+			"value": "FM",
+			"label": "密克罗尼西亚联邦",
+			"parentId": "okki-region-6c57def3567d965aaae50367",
+			"selectable": true,
+			"keywords": [
+				"密克罗尼西亚联邦",
+				"FM",
+				"mikeluonixiyalianbang",
+				"mi ke luo ni xi ya lian bang"
+			]
+		},
+		{
+			"value": "MH",
+			"label": "马绍尔群岛",
+			"parentId": "okki-region-6c57def3567d965aaae50367",
+			"selectable": true,
+			"keywords": ["马绍尔群岛", "MH", "mashaoerqundao", "ma shao er qun dao"]
+		},
+		{
+			"value": "PW",
+			"label": "帕劳",
+			"parentId": "okki-region-6c57def3567d965aaae50367",
+			"selectable": true,
+			"keywords": ["帕劳", "PW", "palao", "pa lao"]
+		},
+		{
+			"value": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"label": "波利尼西亚",
+			"parentId": "OCEANIA",
+			"selectable": false,
+			"keywords": ["波利尼西亚", "bolinixiya", "bo li ni xi ya"]
+		},
+		{
+			"value": "AS",
+			"label": "美属萨摩亚",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": ["美属萨摩亚", "AS", "meishusamoya", "mei shu sa mo ya"]
+		},
+		{
+			"value": "CK",
+			"label": "库克群岛",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": ["库克群岛", "CK", "kukequndao", "ku ke qun dao"]
+		},
+		{
+			"value": "PF",
+			"label": "法属波利尼西亚",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": [
+				"法属波利尼西亚",
+				"PF",
+				"fashubolinixiya",
+				"fa shu bo li ni xi ya"
+			]
+		},
+		{
+			"value": "NU",
+			"label": "纽埃",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": ["纽埃", "NU", "niuai", "niu ai"]
+		},
+		{
+			"value": "PN",
+			"label": "皮特凯恩群岛",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": [
+				"皮特凯恩群岛",
+				"PN",
+				"pitekaienqundao",
+				"pi te kai en qun dao"
+			]
+		},
+		{
+			"value": "TK",
+			"label": "托克劳",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": ["托克劳", "TK", "tuokelao", "tuo ke lao"]
+		},
+		{
+			"value": "TO",
+			"label": "汤加",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": ["汤加", "TO", "tangjia", "tang jia"]
+		},
+		{
+			"value": "TV",
+			"label": "图瓦卢",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": ["图瓦卢", "TV", "tuwalu", "tu wa lu"]
+		},
+		{
+			"value": "WF",
+			"label": "瓦利斯和富图纳",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": [
+				"瓦利斯和富图纳",
+				"WF",
+				"walisihefutuna",
+				"wa li si he fu tu na"
+			]
+		},
+		{
+			"value": "WS",
+			"label": "萨摩亚",
+			"parentId": "okki-region-6bb5e9e8ed58bdd579a39dc5",
+			"selectable": true,
+			"keywords": ["萨摩亚", "WS", "samoya", "sa mo ya"]
+		},
+		{
+			"value": "AMERICAS",
+			"label": "美洲",
+			"parentId": null,
+			"selectable": false,
+			"keywords": ["美洲", "meizhou", "mei zhou"]
+		},
+		{
+			"value": "okki-region-86d88baf1b658739d7611b30",
+			"label": "南美洲",
+			"parentId": "AMERICAS",
+			"selectable": false,
+			"keywords": ["南美洲", "nanmeizhou", "nan mei zhou"]
+		},
+		{
+			"value": "AR",
+			"label": "阿根廷",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["阿根廷", "AR", "agenting", "a gen ting"]
+		},
+		{
+			"value": "BO",
+			"label": "玻利维亚",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["玻利维亚", "BO", "boliweiya", "bo li wei ya"]
+		},
+		{
+			"value": "BR",
+			"label": "巴西",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["巴西", "BR", "baxi", "ba xi"]
+		},
+		{
+			"value": "CL",
+			"label": "智利",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["智利", "CL", "zhili", "zhi li"]
+		},
+		{
+			"value": "CO",
+			"label": "哥伦比亚",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["哥伦比亚", "CO", "gelunbiya", "ge lun bi ya"]
+		},
+		{
+			"value": "EC",
+			"label": "厄瓜多尔",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["厄瓜多尔", "EC", "eguaduoer", "e gua duo er"]
+		},
+		{
+			"value": "FK",
+			"label": "马尔维纳斯群岛（福克兰）",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": [
+				"马尔维纳斯群岛（福克兰）",
+				"FK",
+				"maerweinasiqundao（fukelan）",
+				"ma er wei na si qun dao （ fu ke lan ）"
+			]
+		},
+		{
+			"value": "GS",
+			"label": "南乔治亚岛和南桑威奇群岛",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": [
+				"南乔治亚岛和南桑威奇群岛",
+				"GS",
+				"nanqiaozhiyadaohenansangweiqiqundao",
+				"nan qiao zhi ya dao he nan sang wei qi qun dao"
+			]
+		},
+		{
+			"value": "GF",
+			"label": "法属圭亚那",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["法属圭亚那", "GF", "fashuguiyana", "fa shu gui ya na"]
+		},
+		{
+			"value": "GY",
+			"label": "圭亚那",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["圭亚那", "GY", "guiyana", "gui ya na"]
+		},
+		{
+			"value": "PY",
+			"label": "巴拉圭",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["巴拉圭", "PY", "balagui", "ba la gui"]
+		},
+		{
+			"value": "PE",
+			"label": "秘鲁",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["秘鲁", "PE", "bilu", "bi lu"]
+		},
+		{
+			"value": "SR",
+			"label": "苏里南",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["苏里南", "SR", "sulinan", "su li nan"]
+		},
+		{
+			"value": "UY",
+			"label": "乌拉圭",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["乌拉圭", "UY", "wulagui", "wu la gui"]
+		},
+		{
+			"value": "VE",
+			"label": "委内瑞拉",
+			"parentId": "okki-region-86d88baf1b658739d7611b30",
+			"selectable": true,
+			"keywords": ["委内瑞拉", "VE", "weineiruila", "wei nei rui la"]
+		},
+		{
+			"value": "okki-region-ca6297dbea7a5ebee54b3b0c",
+			"label": "中美洲",
+			"parentId": "AMERICAS",
+			"selectable": false,
+			"keywords": ["中美洲", "zhongmeizhou", "zhong mei zhou"]
+		},
+		{
+			"value": "BZ",
+			"label": "伯利兹",
+			"parentId": "okki-region-ca6297dbea7a5ebee54b3b0c",
+			"selectable": true,
+			"keywords": ["伯利兹", "BZ", "bolizi", "bo li zi"]
+		},
+		{
+			"value": "CR",
+			"label": "哥斯达黎加",
+			"parentId": "okki-region-ca6297dbea7a5ebee54b3b0c",
+			"selectable": true,
+			"keywords": ["哥斯达黎加", "CR", "gesidalijia", "ge si da li jia"]
+		},
+		{
+			"value": "SV",
+			"label": "萨尔瓦多",
+			"parentId": "okki-region-ca6297dbea7a5ebee54b3b0c",
+			"selectable": true,
+			"keywords": ["萨尔瓦多", "SV", "saerwaduo", "sa er wa duo"]
+		},
+		{
+			"value": "GT",
+			"label": "危地马拉",
+			"parentId": "okki-region-ca6297dbea7a5ebee54b3b0c",
+			"selectable": true,
+			"keywords": ["危地马拉", "GT", "weidimala", "wei di ma la"]
+		},
+		{
+			"value": "HN",
+			"label": "洪都拉斯",
+			"parentId": "okki-region-ca6297dbea7a5ebee54b3b0c",
+			"selectable": true,
+			"keywords": ["洪都拉斯", "HN", "hongdoulasi", "hong dou la si"]
+		},
+		{
+			"value": "MX",
+			"label": "墨西哥",
+			"parentId": "okki-region-ca6297dbea7a5ebee54b3b0c",
+			"selectable": true,
+			"keywords": ["墨西哥", "MX", "moxige", "mo xi ge"]
+		},
+		{
+			"value": "NI",
+			"label": "尼加拉瓜",
+			"parentId": "okki-region-ca6297dbea7a5ebee54b3b0c",
+			"selectable": true,
+			"keywords": ["尼加拉瓜", "NI", "nijialagua", "ni jia la gua"]
+		},
+		{
+			"value": "PA",
+			"label": "巴拿马",
+			"parentId": "okki-region-ca6297dbea7a5ebee54b3b0c",
+			"selectable": true,
+			"keywords": ["巴拿马", "PA", "banama", "ba na ma"]
+		},
+		{
+			"value": "okki-region-2436a8840eb4e24484db7387",
+			"label": "北美地区",
+			"parentId": "AMERICAS",
+			"selectable": false,
+			"keywords": ["北美地区", "beimeidiqu", "bei mei di qu"]
+		},
+		{
+			"value": "BM",
+			"label": "百慕大",
+			"parentId": "okki-region-2436a8840eb4e24484db7387",
+			"selectable": true,
+			"keywords": ["百慕大", "BM", "baimuda", "bai mu da"]
+		},
+		{
+			"value": "CA",
+			"label": "加拿大",
+			"parentId": "okki-region-2436a8840eb4e24484db7387",
+			"selectable": true,
+			"keywords": ["加拿大", "CA", "jianada", "jia na da"]
+		},
+		{
+			"value": "GL",
+			"label": "格陵兰",
+			"parentId": "okki-region-2436a8840eb4e24484db7387",
+			"selectable": true,
+			"keywords": ["格陵兰", "GL", "gelinglan", "ge ling lan"]
+		},
+		{
+			"value": "UM",
+			"label": "美国本土外小岛屿",
+			"parentId": "okki-region-2436a8840eb4e24484db7387",
+			"selectable": true,
+			"keywords": [
+				"美国本土外小岛屿",
+				"UM",
+				"meiguobentuwaixiaodaoyu",
+				"mei guo ben tu wai xiao dao yu"
+			]
+		},
+		{
+			"value": "PM",
+			"label": "圣皮埃尔和密克隆",
+			"parentId": "okki-region-2436a8840eb4e24484db7387",
+			"selectable": true,
+			"keywords": [
+				"圣皮埃尔和密克隆",
+				"PM",
+				"shengpiaierhemikelong",
+				"sheng pi ai er he mi ke long"
+			]
+		},
+		{
+			"value": "US",
+			"label": "美国",
+			"parentId": "okki-region-2436a8840eb4e24484db7387",
+			"selectable": true,
+			"keywords": ["美国", "US", "meiguo", "mei guo"]
+		},
+		{
+			"value": "okki-region-b1a71c2f80cef07ebab44fde",
+			"label": "加勒比地区",
+			"parentId": "AMERICAS",
+			"selectable": false,
+			"keywords": ["加勒比地区", "jialebidiqu", "jia le bi di qu"]
+		},
+		{
+			"value": "AG",
+			"label": "安提瓜和巴布达",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"安提瓜和巴布达",
+				"AG",
+				"antiguahebabuda",
+				"an ti gua he ba bu da"
+			]
+		},
+		{
+			"value": "BS",
+			"label": "巴哈马",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["巴哈马", "BS", "bahama", "ba ha ma"]
+		},
+		{
+			"value": "BB",
+			"label": "巴巴多斯",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["巴巴多斯", "BB", "babaduosi", "ba ba duo si"]
+		},
+		{
+			"value": "VG",
+			"label": "英属维尔京群岛",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"英属维尔京群岛",
+				"VG",
+				"yingshuweierjingqundao",
+				"ying shu wei er jing qun dao"
+			]
+		},
+		{
+			"value": "KY",
+			"label": "开曼群岛",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["开曼群岛", "KY", "kaimanqundao", "kai man qun dao"]
+		},
+		{
+			"value": "CU",
+			"label": "古巴",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["古巴", "CU", "guba", "gu ba"]
+		},
+		{
+			"value": "DM",
+			"label": "多米尼克",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["多米尼克", "DM", "duominike", "duo mi ni ke"]
+		},
+		{
+			"value": "DO",
+			"label": "多米尼加共和国",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"多米尼加共和国",
+				"DO",
+				"duominijiagongheguo",
+				"duo mi ni jia gong he guo"
+			]
+		},
+		{
+			"value": "GD",
+			"label": "格林纳达",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["格林纳达", "GD", "gelinnada", "ge lin na da"]
+		},
+		{
+			"value": "GP",
+			"label": "瓜德罗普",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["瓜德罗普", "GP", "guadeluopu", "gua de luo pu"]
+		},
+		{
+			"value": "HT",
+			"label": "海地",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["海地", "HT", "haidi", "hai di"]
+		},
+		{
+			"value": "JM",
+			"label": "牙买加",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["牙买加", "JM", "yamaijia", "ya mai jia"]
+		},
+		{
+			"value": "MQ",
+			"label": "马提尼克",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["马提尼克", "MQ", "matinike", "ma ti ni ke"]
+		},
+		{
+			"value": "MS",
+			"label": "蒙塞拉特岛",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["蒙塞拉特岛", "MS", "mengsailatedao", "meng sai la te dao"]
+		},
+		{
+			"value": "CW",
+			"label": "库拉索",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["库拉索", "CW", "kulasuo", "ku la suo"]
+		},
+		{
+			"value": "AW",
+			"label": "阿鲁巴",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["阿鲁巴", "AW", "aluba", "a lu ba"]
+		},
+		{
+			"value": "SX",
+			"label": "荷属圣马丁",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"荷属圣马丁",
+				"SX",
+				"heshushengmading",
+				"he shu sheng ma ding"
+			]
+		},
+		{
+			"value": "BQ",
+			"label": "荷兰加勒比区",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"荷兰加勒比区",
+				"BQ",
+				"helanjialebiqu",
+				"he lan jia le bi qu"
+			]
+		},
+		{
+			"value": "PR",
+			"label": "波多黎各",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["波多黎各", "PR", "boduolige", "bo duo li ge"]
+		},
+		{
+			"value": "BL",
+			"label": "圣巴泰勒米岛",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"圣巴泰勒米岛",
+				"BL",
+				"shengbatailemidao",
+				"sheng ba tai le mi dao"
+			]
+		},
+		{
+			"value": "KN",
+			"label": "圣基茨和尼维斯",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"圣基茨和尼维斯",
+				"KN",
+				"shengjiciheniweisi",
+				"sheng ji ci he ni wei si"
+			]
+		},
+		{
+			"value": "AI",
+			"label": "安圭拉",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["安圭拉", "AI", "anguila", "an gui la"]
+		},
+		{
+			"value": "LC",
+			"label": "圣卢西亚",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": ["圣卢西亚", "LC", "shengluxiya", "sheng lu xi ya"]
+		},
+		{
+			"value": "MF",
+			"label": "法属圣马丁",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"法属圣马丁",
+				"MF",
+				"fashushengmading",
+				"fa shu sheng ma ding"
+			]
+		},
+		{
+			"value": "VC",
+			"label": "圣文森特和格林纳丁斯",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"圣文森特和格林纳丁斯",
+				"VC",
+				"shengwensentehegelinnadingsi",
+				"sheng wen sen te he ge lin na ding si"
+			]
+		},
+		{
+			"value": "TT",
+			"label": "特立尼达和多巴哥",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"特立尼达和多巴哥",
+				"TT",
+				"telinidaheduobage",
+				"te li ni da he duo ba ge"
+			]
+		},
+		{
+			"value": "TC",
+			"label": "特克斯和凯科斯群岛",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"特克斯和凯科斯群岛",
+				"TC",
+				"tekesihekaikesiqundao",
+				"te ke si he kai ke si qun dao"
+			]
+		},
+		{
+			"value": "VI",
+			"label": "美属维尔京群岛",
+			"parentId": "okki-region-b1a71c2f80cef07ebab44fde",
+			"selectable": true,
+			"keywords": [
+				"美属维尔京群岛",
+				"VI",
+				"meishuweierjingqundao",
+				"mei shu wei er jing qun dao"
+			]
+		},
+		{
+			"value": "ASIA",
+			"label": "亚洲",
+			"parentId": null,
+			"selectable": false,
+			"keywords": ["亚洲", "yazhou", "ya zhou"]
+		},
+		{
+			"value": "okki-region-5c6e6c95a7044fa113bce266",
+			"label": "东亚",
+			"parentId": "ASIA",
+			"selectable": false,
+			"keywords": ["东亚", "dongya", "dong ya"]
+		},
+		{
+			"value": "CN",
+			"label": "中国",
+			"parentId": "okki-region-5c6e6c95a7044fa113bce266",
+			"selectable": true,
+			"keywords": ["中国", "CN", "zhongguo", "zhong guo"]
+		},
+		{
+			"value": "TW",
+			"label": "中国台湾",
+			"parentId": "okki-region-5c6e6c95a7044fa113bce266",
+			"selectable": true,
+			"keywords": ["台湾", "中国台湾", "TW", "taiwan", "tai wan"]
+		},
+		{
+			"value": "HK",
+			"label": "中国香港",
+			"parentId": "okki-region-5c6e6c95a7044fa113bce266",
+			"selectable": true,
+			"keywords": ["香港", "中国香港", "HK", "xianggang", "xiang gang"]
+		},
+		{
+			"value": "JP",
+			"label": "日本",
+			"parentId": "okki-region-5c6e6c95a7044fa113bce266",
+			"selectable": true,
+			"keywords": ["日本", "JP", "riben", "ri ben"]
+		},
+		{
+			"value": "KP",
+			"label": "朝鲜",
+			"parentId": "okki-region-5c6e6c95a7044fa113bce266",
+			"selectable": true,
+			"keywords": ["朝鲜", "KP", "chaoxian", "chao xian"]
+		},
+		{
+			"value": "KR",
+			"label": "韩国",
+			"parentId": "okki-region-5c6e6c95a7044fa113bce266",
+			"selectable": true,
+			"keywords": ["韩国", "KR", "hanguo", "han guo"]
+		},
+		{
+			"value": "MO",
+			"label": "中国澳门",
+			"parentId": "okki-region-5c6e6c95a7044fa113bce266",
+			"selectable": true,
+			"keywords": ["澳门", "中国澳门", "MO", "aomen", "ao men"]
+		},
+		{
+			"value": "MN",
+			"label": "蒙古国",
+			"parentId": "okki-region-5c6e6c95a7044fa113bce266",
+			"selectable": true,
+			"keywords": ["蒙古国", "MN", "mengguguo", "meng gu guo"]
+		},
+		{
+			"value": "okki-region-8b244cb637be5a9d2ec6b0ee",
+			"label": "南亚",
+			"parentId": "ASIA",
+			"selectable": false,
+			"keywords": ["南亚", "nanya", "nan ya"]
+		},
+		{
+			"value": "BD",
+			"label": "孟加拉",
+			"parentId": "okki-region-8b244cb637be5a9d2ec6b0ee",
+			"selectable": true,
+			"keywords": ["孟加拉", "BD", "mengjiala", "meng jia la"]
+		},
+		{
+			"value": "BT",
+			"label": "不丹",
+			"parentId": "okki-region-8b244cb637be5a9d2ec6b0ee",
+			"selectable": true,
+			"keywords": ["不丹", "BT", "budan", "bu dan"]
+		},
+		{
+			"value": "IO",
+			"label": "英属印度洋领地",
+			"parentId": "okki-region-8b244cb637be5a9d2ec6b0ee",
+			"selectable": true,
+			"keywords": [
+				"英属印度洋领地",
+				"IO",
+				"yingshuyinduyanglingdi",
+				"ying shu yin du yang ling di"
+			]
+		},
+		{
+			"value": "LK",
+			"label": "斯里兰卡",
+			"parentId": "okki-region-8b244cb637be5a9d2ec6b0ee",
+			"selectable": true,
+			"keywords": ["斯里兰卡", "LK", "sililanka", "si li lan ka"]
+		},
+		{
+			"value": "IN",
+			"label": "印度",
+			"parentId": "okki-region-8b244cb637be5a9d2ec6b0ee",
+			"selectable": true,
+			"keywords": ["印度", "IN", "yindu", "yin du"]
+		},
+		{
+			"value": "MV",
+			"label": "马尔代夫",
+			"parentId": "okki-region-8b244cb637be5a9d2ec6b0ee",
+			"selectable": true,
+			"keywords": ["马尔代夫", "MV", "maerdaifu", "ma er dai fu"]
+		},
+		{
+			"value": "NP",
+			"label": "尼泊尔",
+			"parentId": "okki-region-8b244cb637be5a9d2ec6b0ee",
+			"selectable": true,
+			"keywords": ["尼泊尔", "NP", "niboer", "ni bo er"]
+		},
+		{
+			"value": "PK",
+			"label": "巴基斯坦",
+			"parentId": "okki-region-8b244cb637be5a9d2ec6b0ee",
+			"selectable": true,
+			"keywords": ["巴基斯坦", "PK", "bajisitan", "ba ji si tan"]
+		},
+		{
+			"value": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"label": "东南亚",
+			"parentId": "ASIA",
+			"selectable": false,
+			"keywords": ["东南亚", "dongnanya", "dong nan ya"]
+		},
+		{
+			"value": "BN",
+			"label": "文莱",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["文莱", "BN", "wenlai", "wen lai"]
+		},
+		{
+			"value": "MM",
+			"label": "缅甸",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["缅甸", "MM", "miandian", "mian dian"]
+		},
+		{
+			"value": "KH",
+			"label": "柬埔寨",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["柬埔寨", "KH", "jianpuzhai", "jian pu zhai"]
+		},
+		{
+			"value": "ID",
+			"label": "印尼",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["印尼", "ID", "yinni", "yin ni"]
+		},
+		{
+			"value": "LA",
+			"label": "老挝",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["老挝", "LA", "laowo", "lao wo"]
+		},
+		{
+			"value": "MY",
+			"label": "马来西亚",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["马来西亚", "MY", "malaixiya", "ma lai xi ya"]
+		},
+		{
+			"value": "PH",
+			"label": "菲律宾",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["菲律宾", "PH", "feilübin", "fei lü bin"]
+		},
+		{
+			"value": "TL",
+			"label": "东帝汶",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["东帝汶", "TL", "dongdiwen", "dong di wen"]
+		},
+		{
+			"value": "SG",
+			"label": "新加坡",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["新加坡", "SG", "xinjiapo", "xin jia po"]
+		},
+		{
+			"value": "VN",
+			"label": "越南",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["越南", "VN", "yuenan", "yue nan"]
+		},
+		{
+			"value": "TH",
+			"label": "泰国",
+			"parentId": "okki-region-d73fc08f9921d636d7ac0bfd",
+			"selectable": true,
+			"keywords": ["泰国", "TH", "taiguo", "tai guo"]
+		},
+		{
+			"value": "okki-region-e93ba78f96cb503bc3f66970",
+			"label": "中亚",
+			"parentId": "ASIA",
+			"selectable": false,
+			"keywords": ["中亚", "zhongya", "zhong ya"]
+		},
+		{
+			"value": "KZ",
+			"label": "哈萨克斯坦",
+			"parentId": "okki-region-e93ba78f96cb503bc3f66970",
+			"selectable": true,
+			"keywords": ["哈萨克斯坦", "KZ", "hasakesitan", "ha sa ke si tan"]
+		},
+		{
+			"value": "KG",
+			"label": "吉尔吉斯斯坦",
+			"parentId": "okki-region-e93ba78f96cb503bc3f66970",
+			"selectable": true,
+			"keywords": ["吉尔吉斯斯坦", "KG", "jierjisisitan", "ji er ji si si tan"]
+		},
+		{
+			"value": "TJ",
+			"label": "塔吉克斯坦",
+			"parentId": "okki-region-e93ba78f96cb503bc3f66970",
+			"selectable": true,
+			"keywords": ["塔吉克斯坦", "TJ", "tajikesitan", "ta ji ke si tan"]
+		},
+		{
+			"value": "TM",
+			"label": "土库曼斯坦",
+			"parentId": "okki-region-e93ba78f96cb503bc3f66970",
+			"selectable": true,
+			"keywords": ["土库曼斯坦", "TM", "tukumansitan", "tu ku man si tan"]
+		},
+		{
+			"value": "UZ",
+			"label": "乌兹别克斯坦",
+			"parentId": "okki-region-e93ba78f96cb503bc3f66970",
+			"selectable": true,
+			"keywords": [
+				"乌兹别克斯坦",
+				"UZ",
+				"wuzibiekesitan",
+				"wu zi bie ke si tan"
+			]
+		},
+		{
+			"value": "okki-region-60dcb3171dc51a7163de30ef",
+			"label": "西亚",
+			"parentId": "ASIA",
+			"selectable": false,
+			"keywords": ["西亚", "xiya", "xi ya"]
+		},
+		{
+			"value": "AF",
+			"label": "阿富汗",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["阿富汗", "AF", "afuhan", "a fu han"]
+		},
+		{
+			"value": "AZ",
+			"label": "阿塞拜疆",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["阿塞拜疆", "AZ", "asaibaijiang", "a sai bai jiang"]
+		},
+		{
+			"value": "BH",
+			"label": "巴林",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["巴林", "BH", "balin", "ba lin"]
+		},
+		{
+			"value": "AM",
+			"label": "亚美尼亚",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["亚美尼亚", "AM", "yameiniya", "ya mei ni ya"]
+		},
+		{
+			"value": "CY",
+			"label": "塞浦路斯",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["塞浦路斯", "CY", "saipulusi", "sai pu lu si"]
+		},
+		{
+			"value": "GE",
+			"label": "格鲁吉亚",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["格鲁吉亚", "GE", "gelujiya", "ge lu ji ya"]
+		},
+		{
+			"value": "PS",
+			"label": "巴勒斯坦",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["巴勒斯坦", "PS", "balesitan", "ba le si tan"]
+		},
+		{
+			"value": "IR",
+			"label": "伊朗",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["伊朗", "IR", "yilang", "yi lang"]
+		},
+		{
+			"value": "IQ",
+			"label": "伊拉克",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["伊拉克", "IQ", "yilake", "yi la ke"]
+		},
+		{
+			"value": "IL",
+			"label": "以色列",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["以色列", "IL", "yiselie", "yi se lie"]
+		},
+		{
+			"value": "JO",
+			"label": "约旦",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["约旦", "JO", "yuedan", "yue dan"]
+		},
+		{
+			"value": "KW",
+			"label": "科威特",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["科威特", "KW", "keweite", "ke wei te"]
+		},
+		{
+			"value": "LB",
+			"label": "黎巴嫩",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["黎巴嫩", "LB", "libanen", "li ba nen"]
+		},
+		{
+			"value": "OM",
+			"label": "阿曼",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["阿曼", "OM", "aman", "a man"]
+		},
+		{
+			"value": "QA",
+			"label": "卡塔尔",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["卡塔尔", "QA", "kataer", "ka ta er"]
+		},
+		{
+			"value": "SA",
+			"label": "沙特阿拉伯",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["沙特阿拉伯", "SA", "shatealabo", "sha te a la bo"]
+		},
+		{
+			"value": "SY",
+			"label": "叙利亚",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["叙利亚", "SY", "xuliya", "xu li ya"]
+		},
+		{
+			"value": "AE",
+			"label": "阿联酋",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["阿联酋", "AE", "alianqiu", "a lian qiu"]
+		},
+		{
+			"value": "TR",
+			"label": "土耳其",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["土耳其", "TR", "tuerqi", "tu er qi"]
+		},
+		{
+			"value": "YE",
+			"label": "也门",
+			"parentId": "okki-region-60dcb3171dc51a7163de30ef",
+			"selectable": true,
+			"keywords": ["也门", "YE", "yemen", "ye men"]
+		},
+		{
+			"value": "EUROPE",
+			"label": "欧洲",
+			"parentId": null,
+			"selectable": false,
+			"keywords": ["欧洲", "ouzhou", "ou zhou"]
+		},
+		{
+			"value": "okki-region-15002e2d49f688f79d1955ba",
+			"label": "南欧",
+			"parentId": "EUROPE",
+			"selectable": false,
+			"keywords": ["南欧", "nanou", "nan ou"]
+		},
+		{
+			"value": "AL",
+			"label": "阿尔巴尼亚",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["阿尔巴尼亚", "AL", "aerbaniya", "a er ba ni ya"]
+		},
+		{
+			"value": "AD",
+			"label": "安道尔",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["安道尔", "AD", "andaoer", "an dao er"]
+		},
+		{
+			"value": "BA",
+			"label": "波黑",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["波黑", "BA", "bohei", "bo hei"]
+		},
+		{
+			"value": "HR",
+			"label": "克罗地亚",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["克罗地亚", "HR", "keluodiya", "ke luo di ya"]
+		},
+		{
+			"value": "GI",
+			"label": "直布罗陀",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["直布罗陀", "GI", "zhibuluotuo", "zhi bu luo tuo"]
+		},
+		{
+			"value": "GR",
+			"label": "希腊",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["希腊", "GR", "xila", "xi la"]
+		},
+		{
+			"value": "VA",
+			"label": "梵蒂冈",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["梵蒂冈", "VA", "fandigang", "fan di gang"]
+		},
+		{
+			"value": "IT",
+			"label": "意大利",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["意大利", "IT", "yidali", "yi da li"]
+		},
+		{
+			"value": "MT",
+			"label": "马耳他",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["马耳他", "MT", "maerta", "ma er ta"]
+		},
+		{
+			"value": "ME",
+			"label": "黑山",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["黑山", "ME", "heishan", "hei shan"]
+		},
+		{
+			"value": "PT",
+			"label": "葡萄牙",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["葡萄牙", "PT", "putaoya", "pu tao ya"]
+		},
+		{
+			"value": "SM",
+			"label": "圣马力诺",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["圣马力诺", "SM", "shengmalinuo", "sheng ma li nuo"]
+		},
+		{
+			"value": "RS",
+			"label": "塞尔维亚",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["塞尔维亚", "RS", "saierweiya", "sai er wei ya"]
+		},
+		{
+			"value": "SI",
+			"label": "斯洛文尼亚",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["斯洛文尼亚", "SI", "siluowenniya", "si luo wen ni ya"]
+		},
+		{
+			"value": "ES",
+			"label": "西班牙",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["西班牙", "ES", "xibanya", "xi ban ya"]
+		},
+		{
+			"value": "MK",
+			"label": "北马其顿",
+			"parentId": "okki-region-15002e2d49f688f79d1955ba",
+			"selectable": true,
+			"keywords": ["北马其顿", "MK", "beimaqidun", "bei ma qi dun"]
+		},
+		{
+			"value": "okki-region-20775bd8d7593e659aab4f5a",
+			"label": "东欧",
+			"parentId": "EUROPE",
+			"selectable": false,
+			"keywords": ["东欧", "dongou", "dong ou"]
+		},
+		{
+			"value": "BG",
+			"label": "保加利亚",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["保加利亚", "BG", "baojialiya", "bao jia li ya"]
+		},
+		{
+			"value": "BY",
+			"label": "白俄罗斯",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["白俄罗斯", "BY", "baieluosi", "bai e luo si"]
+		},
+		{
+			"value": "CZ",
+			"label": "捷克",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["捷克", "CZ", "jieke", "jie ke"]
+		},
+		{
+			"value": "HU",
+			"label": "匈牙利",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["匈牙利", "HU", "xiongyali", "xiong ya li"]
+		},
+		{
+			"value": "MD",
+			"label": "摩尔多瓦",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["摩尔多瓦", "MD", "moerduowa", "mo er duo wa"]
+		},
+		{
+			"value": "PL",
+			"label": "波兰",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["波兰", "PL", "bolan", "bo lan"]
+		},
+		{
+			"value": "RO",
+			"label": "罗马尼亚",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["罗马尼亚", "RO", "luomaniya", "luo ma ni ya"]
+		},
+		{
+			"value": "RU",
+			"label": "俄罗斯",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["俄罗斯", "RU", "eluosi", "e luo si"]
+		},
+		{
+			"value": "SK",
+			"label": "斯洛伐克",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["斯洛伐克", "SK", "siluofake", "si luo fa ke"]
+		},
+		{
+			"value": "UA",
+			"label": "乌克兰",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["乌克兰", "UA", "wukelan", "wu ke lan"]
+		},
+		{
+			"value": "XK",
+			"label": "科索沃",
+			"parentId": "okki-region-20775bd8d7593e659aab4f5a",
+			"selectable": true,
+			"keywords": ["科索沃", "XK", "kesuowo", "ke suo wo"]
+		},
+		{
+			"value": "okki-region-ce4bf72eef98e9bded19d561",
+			"label": "北欧",
+			"parentId": "EUROPE",
+			"selectable": false,
+			"keywords": ["北欧", "beiou", "bei ou"]
+		},
+		{
+			"value": "DK",
+			"label": "丹麦",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["丹麦", "DK", "danmai", "dan mai"]
+		},
+		{
+			"value": "EE",
+			"label": "爱沙尼亚",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["爱沙尼亚", "EE", "aishaniya", "ai sha ni ya"]
+		},
+		{
+			"value": "FO",
+			"label": "法罗群岛",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["法罗群岛", "FO", "faluoqundao", "fa luo qun dao"]
+		},
+		{
+			"value": "FI",
+			"label": "芬兰",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["芬兰", "FI", "fenlan", "fen lan"]
+		},
+		{
+			"value": "AX",
+			"label": "奥兰群岛",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["奥兰群岛", "AX", "aolanqundao", "ao lan qun dao"]
+		},
+		{
+			"value": "IS",
+			"label": "冰岛",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["冰岛", "IS", "bingdao", "bing dao"]
+		},
+		{
+			"value": "IE",
+			"label": "爱尔兰",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["爱尔兰", "IE", "aierlan", "ai er lan"]
+		},
+		{
+			"value": "LV",
+			"label": "拉脱维亚",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["拉脱维亚", "LV", "latuoweiya", "la tuo wei ya"]
+		},
+		{
+			"value": "LT",
+			"label": "立陶宛",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["立陶宛", "LT", "litaowan", "li tao wan"]
+		},
+		{
+			"value": "NO",
+			"label": "挪威",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["挪威", "NO", "nuowei", "nuo wei"]
+		},
+		{
+			"value": "SJ",
+			"label": "斯瓦尔巴群岛和扬马延岛",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": [
+				"斯瓦尔巴群岛和扬马延岛",
+				"SJ",
+				"siwaerbaqundaoheyangmayandao",
+				"si wa er ba qun dao he yang ma yan dao"
+			]
+		},
+		{
+			"value": "SE",
+			"label": "瑞典",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["瑞典", "SE", "ruidian", "rui dian"]
+		},
+		{
+			"value": "GB",
+			"label": "英国",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["英国", "GB", "yingguo", "ying guo"]
+		},
+		{
+			"value": "GG",
+			"label": "根西岛",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["根西岛", "GG", "genxidao", "gen xi dao"]
+		},
+		{
+			"value": "JE",
+			"label": "泽西岛",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["泽西岛", "JE", "zexidao", "ze xi dao"]
+		},
+		{
+			"value": "IM",
+			"label": "马恩岛",
+			"parentId": "okki-region-ce4bf72eef98e9bded19d561",
+			"selectable": true,
+			"keywords": ["马恩岛", "IM", "maendao", "ma en dao"]
+		},
+		{
+			"value": "okki-region-bfd29154aaf0cd94155134b4",
+			"label": "西欧",
+			"parentId": "EUROPE",
+			"selectable": false,
+			"keywords": ["西欧", "xiou", "xi ou"]
+		},
+		{
+			"value": "AT",
+			"label": "奥地利",
+			"parentId": "okki-region-bfd29154aaf0cd94155134b4",
+			"selectable": true,
+			"keywords": ["奥地利", "AT", "aodili", "ao di li"]
+		},
+		{
+			"value": "BE",
+			"label": "比利时",
+			"parentId": "okki-region-bfd29154aaf0cd94155134b4",
+			"selectable": true,
+			"keywords": ["比利时", "BE", "bilishi", "bi li shi"]
+		},
+		{
+			"value": "FR",
+			"label": "法国",
+			"parentId": "okki-region-bfd29154aaf0cd94155134b4",
+			"selectable": true,
+			"keywords": ["法国", "FR", "faguo", "fa guo"]
+		},
+		{
+			"value": "DE",
+			"label": "德国",
+			"parentId": "okki-region-bfd29154aaf0cd94155134b4",
+			"selectable": true,
+			"keywords": ["德国", "DE", "deguo", "de guo"]
+		},
+		{
+			"value": "LI",
+			"label": "列支敦士登",
+			"parentId": "okki-region-bfd29154aaf0cd94155134b4",
+			"selectable": true,
+			"keywords": [
+				"列支敦士登",
+				"LI",
+				"liezhidunshideng",
+				"lie zhi dun shi deng"
+			]
+		},
+		{
+			"value": "LU",
+			"label": "卢森堡",
+			"parentId": "okki-region-bfd29154aaf0cd94155134b4",
+			"selectable": true,
+			"keywords": ["卢森堡", "LU", "lusenbao", "lu sen bao"]
+		},
+		{
+			"value": "MC",
+			"label": "摩纳哥",
+			"parentId": "okki-region-bfd29154aaf0cd94155134b4",
+			"selectable": true,
+			"keywords": ["摩纳哥", "MC", "monage", "mo na ge"]
+		},
+		{
+			"value": "NL",
+			"label": "荷兰",
+			"parentId": "okki-region-bfd29154aaf0cd94155134b4",
+			"selectable": true,
+			"keywords": ["荷兰", "NL", "helan", "he lan"]
+		},
+		{
+			"value": "CH",
+			"label": "瑞士",
+			"parentId": "okki-region-bfd29154aaf0cd94155134b4",
+			"selectable": true,
+			"keywords": ["瑞士", "CH", "ruishi", "rui shi"]
+		}
+	]
+}

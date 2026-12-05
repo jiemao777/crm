@@ -6,6 +6,7 @@ import {
 	OPEN_INQUIRY_STAGES,
 } from "@crm/db/deal-stage";
 import { DealStage } from "@crm/db/enums";
+import { StatusBadge } from "@crm/ui/components/status-badge";
 import {
 	StatusIndicator,
 	type StatusTone,
@@ -70,12 +71,18 @@ export function dealStageLabel(
 export function DealStageIndicator({
 	stage,
 	className,
+	variant = "indicator",
 }: {
 	stage: DealStage;
 	className?: string;
+	variant?: "indicator" | "badge";
 }) {
 	const { language } = useLanguage();
 	const { tone } = PRESENTATION[stage];
+	if (variant === "badge")
+		return (
+			<StatusBadge tone={tone}>{dealStageLabel(stage, language)}</StatusBadge>
+		);
 	return (
 		<StatusIndicator
 			tone={tone}

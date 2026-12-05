@@ -1,3 +1,4 @@
+import { isWorkspaceAdmin } from "@crm/auth";
 import type { Db } from "@crm/db";
 import {
 	AGENT_PROVIDER_PRESETS,
@@ -5,12 +6,23 @@ import {
 	agentProviderPreset,
 } from "@crm/db/agent-provider";
 import {
+	MAIL_TRANSLATION_MODES,
+	type MailTranslationMode,
+} from "@crm/db/mail-translation";
+import {
 	RESEARCH_PROVIDER_PRESETS,
 	readStoredResearchProvider,
 } from "@crm/db/research-provider";
-import { maskKey, readAgentModel, SETTINGS_ID } from "@crm/db/settings";
+import {
+	maskKey,
+	readAgentModel,
+	readWorkspaceAiEnabled,
+	SETTINGS_ID,
+} from "@crm/db/settings";
+import { isTransactionWriteConflict } from "@crm/db/transaction-conflict";
 import {
 	BadRequestException,
+	ConflictException,
 	Inject,
 	Injectable,
 	Logger,
@@ -18,10 +30,11 @@ import {
 import { AgentProviderVerificationService } from "../agent/agent-provider-verification.service";
 import { ResearchProviderVerificationService } from "../agent/research-provider-verification.service";
 import { BackfillService } from "../backfill/backfill.service";
-import { requireWorkspaceAdmin } from "../crm/access";
+import { requireWorkspaceAdmin, requireWorkspaceRole } from "../crm/access";
 import { InjectDatabase } from "../database/database.constants";
 import type {
 	AgentProviderInput,
+	SaveMailTranslationInput,
 	SetResearchProviderInput,
 } from "./settings.contracts";
 import { SettingsCredentialsService } from "./settings-credentials.service";
@@ -65,6 +78,116 @@ export class SettingsService {
 		private readonly credentials: SettingsCredentialsService,
 		private readonly backfill: BackfillService,
 	) {}
+
+	async aiStatus(userId: string) {
+		const role = await requireWorkspaceRole(this.db, userId);
+		return {
+			enabled: await readWorkspaceAiEnabled(this.db),
+			canManage: isWorkspaceAdmin(role),
+		};
+	}
+
+	async setWorkspaceAi(enabled: boolean, userId: string) {
+		await this.db.$transaction(async (tx) => {
+			await requireWorkspaceAdmin(tx, userId);
+			await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('workspace-ai-settings'))`;
+			const before = await readWorkspaceAiEnabled(tx);
+			if (before === enabled) return;
+			await tx.appSetting.upsert({
+				where: { id: SETTINGS_ID },
+				create: { id: SETTINGS_ID, aiEnabled: enabled },
+				update: { aiEnabled: enabled },
+			});
+			await tx.accessAudit.create({
+				data: {
+					actorId: userId,
+					action: "settings.workspace_ai",
+					targetId: SETTINGS_ID,
+					before: { enabled: before },
+					after: { enabled },
+				},
+			});
+		});
+		return { enabled, canManage: true };
+	}
+
+	async mailTranslation(userId: string) {
+		const { mode } = await this.mailTranslationSnapshot(userId);
+		return { mode };
+	}
+
+	async mailTranslationSnapshot(userId: string) {
+		await requireWorkspaceRole(this.db, userId);
+		const row = await this.db.appSetting.findUnique({
+			where: { id: SETTINGS_ID },
+			select: { mailTranslationMode: true, updatedAt: true },
+		});
+		return {
+			mode: MAIL_TRANSLATION_MODES.includes(
+				row?.mailTranslationMode as MailTranslationMode,
+			)
+				? (row?.mailTranslationMode as MailTranslationMode)
+				: ("browser" as const),
+			version: row?.updatedAt.toISOString() ?? null,
+		};
+	}
+
+	async saveMailTranslation(
+		input: SaveMailTranslationInput,
+		userId: string,
+		expected?: { version: string | null },
+	) {
+		if (expected) {
+			try {
+				return await this.db.$transaction(async (tx) => {
+					await requireWorkspaceAdmin(tx as Db, userId);
+					const { mode } = input;
+					const conflict = () =>
+						new ConflictException("邮件翻译设置已变化，请重新生成建议。");
+					const before = await tx.appSetting.findUnique({
+						where: { id: SETTINGS_ID },
+						select: { mailTranslationMode: true, updatedAt: true },
+					});
+					if ((before?.updatedAt.toISOString() ?? null) !== expected.version)
+						throw conflict();
+					if (before) {
+						const result = await tx.appSetting.updateMany({
+							where: { id: SETTINGS_ID, updatedAt: before.updatedAt },
+							data: { mailTranslationMode: mode },
+						});
+						if (result.count !== 1) throw conflict();
+					} else {
+						const result = await tx.appSetting.createMany({
+							data: { id: SETTINGS_ID, mailTranslationMode: mode },
+							skipDuplicates: true,
+						});
+						if (result.count !== 1) throw conflict();
+					}
+					await tx.accessAudit.create({
+						data: {
+							actorId: userId,
+							action: "mail_translation.save",
+							targetId: SETTINGS_ID,
+							before: { mode: before?.mailTranslationMode ?? "browser" },
+							after: { mode },
+						},
+					});
+					return { mode };
+				});
+			} catch (error) {
+				if (isTransactionWriteConflict(error))
+					throw new ConflictException("邮件翻译设置已变化，请重新生成建议。");
+				throw error;
+			}
+		}
+		await requireWorkspaceAdmin(this.db, userId);
+		await this.db.appSetting.upsert({
+			where: { id: SETTINGS_ID },
+			create: { id: SETTINGS_ID, mailTranslationMode: input.mode },
+			update: { mailTranslationMode: input.mode },
+		});
+		return this.mailTranslation(userId);
+	}
 
 	async agentProviders(): Promise<AgentProviderSettings> {
 		const [setting, providers, model] = await Promise.all([
@@ -278,11 +401,11 @@ export class SettingsService {
 			? this.credentials.encrypt(apiKey)
 			: null;
 		const researchApiKeyHint = apiKey ? maskKey(apiKey) : null;
-		const check = await this.researchVerification.verify({
-			kind: input.kind,
-			apiKey,
-		});
-		if (check.outcome === "invalid") {
+		const aiEnabled = await readWorkspaceAiEnabled(this.db);
+		const check = aiEnabled
+			? await this.researchVerification.verify({ kind: input.kind, apiKey })
+			: null;
+		if (check?.outcome === "invalid") {
 			throw new BadRequestException(check.reason);
 		}
 		await this.db.appSetting.upsert({
@@ -306,8 +429,10 @@ export class SettingsService {
 			message: "Research provider saved",
 			kind: input.kind,
 			keyless: apiKey === null,
-			verified: check.outcome === "valid",
+			verified: check?.outcome === "valid",
 		});
+
+		if (!aiEnabled) return this.researchProvider();
 
 		void this.backfill
 			.run("companies")

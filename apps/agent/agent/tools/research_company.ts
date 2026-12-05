@@ -1,10 +1,12 @@
 import { ActivityType, db } from "@crm/db";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { assertAgentWrite } from "../lib/access";
+import { sharedRecordWrite } from "../lib/approval";
 import { spend } from "../lib/focus";
 import { extract } from "../lib/research-provider";
 
-const RESEARCH_SCHEMA = z.object({
+export const RESEARCH_SCHEMA = z.object({
 	positioning: z
 		.string()
 		.max(2_000)
@@ -33,18 +35,20 @@ const RESEARCH_SCHEMA = z.object({
 
 type ResearchBrief = z.infer<typeof RESEARCH_SCHEMA>;
 
-const RESEARCH_INSTRUCTIONS =
+export const RESEARCH_INSTRUCTIONS =
 	"Read this company's marketing site and answer as a salesperson preparing " +
 	"for a first call. Be specific and factual; leave a field empty rather than " +
 	"guessing.";
 
 export default defineTool({
+	approval: sharedRecordWrite,
 	description:
 		"Read a company's marketing site and write a research brief to its timeline: positioning, pricing, who they sell to, notable customers, recent news.",
 	inputSchema: z.object({
 		companyId: z.string(),
 	}),
-	async execute({ companyId }) {
+	async execute({ companyId }, ctx) {
+		await assertAgentWrite(ctx.session, { companyId });
 		const company = await db.company.findUnique({
 			where: { id: companyId },
 			select: {
@@ -86,28 +90,10 @@ export default defineTool({
 		if (!author)
 			return { written: false as const, reason: "No user to attribute to." };
 
-		const activity = await db.activity.create({
-			data: {
-				type: ActivityType.ENRICHMENT,
-				subject: `Research brief — ${company.name}`,
-				body: formatBrief(result.data),
-				occurredAt: new Date(),
-				companyId: company.id,
-				createdById: author,
-				meta: {
-					source: result.source,
-					endpoint: result.source === "context.dev" ? "web/extract" : "search",
-					creditCost: result.source === "context.dev" ? 10 : 2,
-					agent: "people-research",
-				},
-			},
-			select: { id: true },
-		});
-
-		await db.company.update({
-			where: { id: companyId },
-			data: { lastActivityAt: new Date() },
-		});
+		const activity = await recordCompanyResearch(
+			{ company, authorId: author, brief: result.data, source: result.source },
+			ctx.session,
+		);
 
 		return { written: true as const, activityId: activity.id };
 	},
@@ -130,4 +116,46 @@ function formatBrief(brief: ResearchBrief): string {
 		);
 	}
 	return lines.join("\n\n");
+}
+
+export async function recordCompanyResearch(
+	{
+		company,
+		authorId,
+		brief,
+		source,
+	}: {
+		company: { id: string; name: string };
+		authorId: string;
+		brief: ResearchBrief;
+		source: "context.dev" | "tavily";
+	},
+	session: Parameters<typeof assertAgentWrite>[0],
+) {
+	return db.$transaction(async (tx) => {
+		await assertAgentWrite(session, { companyId: company.id }, tx);
+		const activity = await tx.activity.create({
+			data: {
+				type: ActivityType.ENRICHMENT,
+				subject: `Research brief — ${company.name}`,
+				body: formatBrief(brief),
+				occurredAt: new Date(),
+				companyId: company.id,
+				createdById: authorId,
+				meta: {
+					source: source,
+					endpoint: source === "context.dev" ? "web/extract" : "search",
+					creditCost: source === "context.dev" ? 10 : 2,
+					agent: "people-research",
+				},
+			},
+			select: { id: true },
+		});
+
+		await tx.company.update({
+			where: { id: company.id },
+			data: { lastActivityAt: new Date() },
+		});
+		return activity;
+	});
 }

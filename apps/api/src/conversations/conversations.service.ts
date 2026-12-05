@@ -8,6 +8,7 @@ import {
 	NotFoundException,
 } from "@nestjs/common";
 import type { Cache } from "cache-manager";
+import { currentAccess } from "../access/access-context";
 import { InjectDatabase } from "../database/database.constants";
 import type {
 	ConversationEventsInput,
@@ -47,7 +48,7 @@ export class ConversationsService {
 		const key = listKey(userId, recordId);
 
 		const cached = await this.cache.get<ConversationSummary[]>(key);
-		if (cached) return cached;
+		if (cached && !currentAccess()) return cached;
 
 		this.logger.debug({ message: "Conversation list cache miss", recordId });
 
@@ -141,10 +142,33 @@ export class ConversationsService {
 			select: { id: true, type: true, data: true, emittedAt: true },
 		});
 
-		return events.map((event) => ({
-			type: event.type,
-			data: event.data,
-			meta: { id: event.id, at: event.emittedAt.toISOString() },
+		const v27 = events.map(positionedEvent);
+		if (v27.some((event) => event === null)) {
+			return events.map((event) => ({
+				type: event.type,
+				data: event.data,
+				meta: { id: event.id, at: event.emittedAt.toISOString() },
+			}));
+		}
+
+		const positioned = v27
+			.filter((event) => event !== null)
+			.sort((a, b) => a.line - b.line || a.index - b.index);
+		const lastLine = positioned.at(-1)?.line;
+		const complete =
+			events.length === input.limit
+				? positioned.filter((event) => event.line !== lastLine)
+				: positioned;
+
+		return complete.map(({ line, index, at, type, data, scope }, position) => ({
+			type,
+			data,
+			...(scope ? { scope } : {}),
+			meta: {
+				at,
+				position: { line, index },
+				endOfLine: complete[position + 1]?.line !== line,
+			},
 		}));
 	}
 
@@ -194,4 +218,34 @@ export class ConversationsService {
 	}): string | null {
 		return input.contactId ?? input.companyId ?? input.dealId ?? null;
 	}
+}
+
+type ArchivedRow = {
+	id: string;
+	type: string;
+	data: unknown;
+	emittedAt: Date;
+};
+
+function positionedEvent(row: ArchivedRow) {
+	const position = /:(\d+):(\d+)$/.exec(row.id);
+	const stored = row.data;
+	if (
+		!position ||
+		!stored ||
+		typeof stored !== "object" ||
+		!("v" in stored) ||
+		stored.v !== 27
+	)
+		return null;
+
+	const record = stored as { data?: unknown; scope?: unknown };
+	return {
+		line: Number(position[1]),
+		index: Number(position[2]),
+		at: row.emittedAt.toISOString(),
+		type: row.type,
+		data: record.data ?? {},
+		scope: record.scope,
+	};
 }

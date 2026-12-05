@@ -15,8 +15,11 @@ import { Spinner } from "@crm/ui/components/spinner";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useCustomerDuplicateConfirmation } from "@/components/crm/customer-duplicate-confirmation";
+import { CustomerSourcePicker } from "@/components/crm/customer-source-picker";
 import { useLanguage } from "@/lib/i18n";
 import { useTRPC } from "@/lib/trpc/client";
+import type { RouterInputs } from "@/lib/trpc/types";
 
 export type ManualLeadPrefill = {
 	threadId: string;
@@ -43,7 +46,13 @@ export function ManualLeadDialog({
 	const [firstName, setFirstName] = useState(prefill.firstName);
 	const [lastName, setLastName] = useState(prefill.lastName);
 	const [phone, setPhone] = useState("");
+	const [leadSource, setLeadSource] = useState<string | null>("Email");
 
+	const duplicate = useCustomerDuplicateConfirmation<
+		RouterInputs["google"]["createCustomerFromThreadManual"]
+	>((input, duplicateConfirmation) =>
+		create.mutate({ ...input, duplicateConfirmation }),
+	);
 	const create = useMutation(
 		trpc.google.createCustomerFromThreadManual.mutationOptions({
 			onSuccess: (result) => {
@@ -57,7 +66,9 @@ export function ManualLeadDialog({
 				onCreated();
 				onClose();
 			},
-			onError: (error) => toast.error(error.message),
+			onError: (error, input) => {
+				if (!duplicate.handle(error, input)) toast.error(error.message);
+			},
 		}),
 	);
 
@@ -78,12 +89,14 @@ export function ManualLeadDialog({
 			firstName: firstName || null,
 			lastName: lastName || null,
 			phone: phone || null,
+			leadSource,
 		});
 	};
 
 	return (
 		<Dialog open onOpenChange={(open) => !open && onClose()}>
 			<DialogContent>
+				{duplicate.dialog}
 				<DialogHeader>
 					<DialogTitle>{t("mail.manualCreateTitle")}</DialogTitle>
 					<DialogDescription>
@@ -93,6 +106,18 @@ export function ManualLeadDialog({
 					</DialogDescription>
 				</DialogHeader>
 				<FieldGroup>
+					<Field>
+						<FieldLabel htmlFor="manual-lead-source">
+							{t("company.leadSource")}
+						</FieldLabel>
+						<CustomerSourcePicker
+							id="manual-lead-source"
+							target="LEAD"
+							value={leadSource}
+							onChange={setLeadSource}
+							disabled={create.isPending}
+						/>
+					</Field>
 					<Field>
 						<FieldLabel htmlFor="manual-company">
 							{t("mail.manualCompanyName")}

@@ -20,6 +20,7 @@ function accessDb(options: {
 	onQuotationDelete?: () => void;
 }): Db {
 	return {
+		user: { findUnique: async () => ({ disabledAt: null }) },
 		member: {
 			findUnique: async (args: unknown) => {
 				const userId = (

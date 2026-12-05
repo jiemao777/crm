@@ -1,0 +1,401 @@
+.mail-compose[data-compose-layout="workspace"] {
+	flex-direction: row;
+	padding: 0;
+	overflow: hidden;
+}
+
+.mail-compose [data-slot="mail-compose-main"] {
+	padding: 0 1.125rem 1rem;
+	overflow: hidden;
+}
+
+[data-slot="mail-compose-contacts"] {
+	position: relative;
+	flex: 0 0 0;
+	width: 0;
+	min-height: 0;
+	background: var(--card);
+	color: var(--foreground);
+}
+
+[data-slot="mail-compose-contacts"][data-open="true"] {
+	flex-basis: 25.0625rem;
+	width: 25.0625rem;
+	border-left: 1px solid var(--border);
+}
+
+[data-slot="mail-compose-contacts"][data-open="true"]
+	[data-slot="mail-compose-contact-toggle"] {
+	left: -0.5rem;
+	width: 1rem;
+}
+
+[data-slot="mail-compose-contact-toggle"] {
+	position: absolute;
+	left: -1.25rem;
+	top: calc(50% - 1.5rem);
+	width: 1.25rem;
+	height: 3rem;
+	border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+	background: var(--card);
+}
+
+[data-slot="mail-compose-contact-panel"] {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+}
+
+[data-slot="mail-compose-contact-heading"] {
+	display: flex;
+	align-items: center;
+	min-height: 2.375rem;
+	border-bottom: 1px solid var(--border);
+}
+
+[data-slot="mail-compose-contact-heading"] > [data-slot="tabs"] {
+	flex: 1;
+	min-width: 0;
+}
+
+[data-slot="mail-compose-contact-panel"] [data-slot="tabs-list"] {
+	padding-inline: 1rem !important;
+}
+
+[data-slot="mail-compose-contact-panel"] > [data-slot="tabs"] {
+	min-height: 3rem;
+	justify-content: center;
+	border-bottom: 1px solid var(--border);
+}
+
+[data-slot="mail-compose-contact-list"] {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding-block: 0.5rem;
+}
+
+[data-slot="mail-compose-contact-row"] {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	width: 100%;
+	height: 2.25rem;
+	padding: 0 0.75rem;
+	text-align: left;
+	font-size: 0.875rem;
+}
+
+[data-slot="mail-compose-contact-row"] > svg {
+	width: 1.25rem;
+	height: 1.25rem;
+	flex-shrink: 0;
+	color: var(--primary);
+}
+
+[data-slot="mail-compose-contact-row"] > span,
+[data-slot="mail-contact-selected-row"] > span {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+[data-slot="mail-compose-contact-row"]:hover,
+[data-slot="mail-compose-contact-row"]:focus-visible {
+	background: var(--muted);
+}
+
+[data-slot="mail-compose-contact-row"]:disabled {
+	color: var(--muted-foreground);
+}
+
+[data-slot="mail-compose-contact-target"] {
+	padding: 0.5rem 1rem;
+	border-top: 1px solid var(--border);
+	font-size: 0.75rem;
+	color: var(--muted-foreground);
+}
+
+[data-slot="mail-compose-contact-details"] {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	flex-direction: column;
+	gap: 0.75rem;
+	padding: 1rem;
+	overflow-y: auto;
+	overflow-wrap: anywhere;
+}
+
+[data-slot="mail-compose-contact-details"] dl {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0.75rem;
+}
+
+[data-slot="mail-compose-contact-details"] dt {
+	color: var(--muted-foreground);
+}
+
+[data-slot="mail-compose-contact-close"] {
+	display: none;
+}
+
+[data-slot="mail-contact-picker"] > [data-slot="tabs"] {
+	padding-inline: 1.5rem;
+	border-bottom: 1px solid var(--border);
+	overflow-x: auto;
+	flex-shrink: 0;
+}
+
+[data-slot="mail-contact-search"] {
+	display: flex;
+	gap: 0.75rem;
+	padding: 1rem 1.5rem;
+}
+
+[data-slot="mail-contact-filter-scroll"] {
+  flex-shrink: 1;
+  min-height: 90px;
+  max-height: 54vh;
+  overflow-y: auto;
+}
+
+[data-slot="mail-contact-filter-grid"],
+[data-slot="mail-contact-custom-fields"],
+[data-slot="mail-address-editor"] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+  padding: 0 1.5rem 1rem;
+}
+
+[data-slot="mail-contact-filter-grid"] [data-slot="select-trigger"],
+[data-slot="mail-address-filters"] [data-slot="select-trigger"] {
+  width: 100%;
+  min-width: 0;
+}
+
+[data-slot="mail-contact-filter-grid"] {
+  padding-top: 1.25rem;
+}
+
+[data-slot="mail-contact-filter-grid"] [data-slot="popover-trigger"][aria-haspopup="dialog"] {
+  border-radius: 4px;
+  justify-content: flex-start;
+}
+
+[data-slot="mail-contact-filter-grid"] [data-slot="radio-group"] {
+  display: flex;
+  align-items: center;
+  min-height: 2rem;
+  gap: 1rem;
+}
+
+[data-slot="mail-contact-radio-option"] {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+[data-slot="mail-contact-range"] > [data-slot="select-trigger"] {
+  flex: 1 1 40%;
+  width: 0;
+}
+
+[data-slot="mail-contact-range"] > button:not([data-slot="select-trigger"]) {
+  flex: 1 1 60%;
+  width: 0;
+  min-width: 0;
+}
+
+[data-slot="mail-contact-range"] > input {
+  flex: 1 1 40%;
+  width: 0;
+}
+
+[data-slot="mail-contact-filter-grid"] [data-slot="field"],
+[data-slot="mail-contact-custom-fields"] [data-slot="field"],
+[data-slot="mail-address-editor"] [data-slot="field"] {
+  min-width: 0;
+  gap: 0.375rem;
+}
+
+[data-slot="mail-contact-range"],
+[data-slot="mail-address-filters"],
+[data-slot="mail-address-row-actions"] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+[data-slot="mail-contact-range"] > input {
+  min-width: 0;
+}
+
+[data-slot="mail-contact-range"] > span {
+  flex-shrink: 0;
+}
+
+[data-slot="mail-address-filters"] {
+  padding: 0 1.5rem 1rem;
+}
+
+[data-slot="mail-address-filters"] > [data-slot="field"] {
+  max-width: 20rem;
+}
+
+[data-slot="mail-contact-filter-actions"],
+[data-slot="mail-contact-filter-expand"] {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0 1.5rem 0.75rem;
+}
+
+[data-slot="mail-contact-filter-actions"] {
+  justify-content: flex-end;
+  grid-column: 1 / -1;
+}
+
+[data-slot="mail-address-result"] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+[data-slot="mail-address-result"] > label {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-slot="mail-contact-results-count"] {
+  padding: 0.5rem 1.5rem 0;
+  font-weight: 500;
+}
+
+[data-slot="mail-contact-picker-columns"] {
+	display: grid;
+	grid-template-columns: 3fr 2fr;
+	flex: 1;
+	min-height: 0;
+	border-block: 1px solid var(--border);
+}
+
+[data-slot="mail-contact-results"],
+[data-slot="mail-contact-selected"] {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+[data-slot="mail-contact-selected"] {
+	border-left: 1px solid var(--border);
+}
+
+[data-slot="mail-contact-result-list"],
+[data-slot="mail-contact-selected-list"] {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+[data-slot="mail-contact-select-all"],
+[data-slot="mail-contact-result-row"],
+[data-slot="mail-contact-selected-row"],
+[data-slot="mail-contact-selected-heading"] {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 2.5rem;
+	padding: 0.25rem 1.5rem;
+}
+
+[data-slot="mail-contact-result-row"]:hover {
+	background: var(--muted);
+}
+
+[data-slot="mail-contact-result-row"] > span {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	justify-content: space-between;
+	gap: 1rem;
+	overflow-wrap: anywhere;
+}
+
+[data-slot="mail-contact-result-row"] strong {
+	font-weight: 400;
+}
+
+[data-slot="mail-contact-result-row"] > span > span {
+	color: var(--muted-foreground);
+}
+
+[data-slot="mail-contact-selected-heading"] {
+	justify-content: space-between;
+}
+
+[data-slot="mail-compose-contact-pagination"] {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	padding: 0.25rem 0.75rem;
+}
+
+[data-slot="mail-contact-picker"] [data-slot="sheet-footer"] {
+	flex-direction: row;
+	justify-content: center;
+}
+
+@media (max-width: 767px) {
+  [data-slot="mail-contact-filter-grid"],
+  [data-slot="mail-contact-custom-fields"],
+  [data-slot="mail-address-editor"] {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0.75rem;
+  }
+  [data-slot="mail-contact-filter-scroll"] {
+    max-height: 38vh;
+  }
+  [data-slot="mail-address-filters"] {
+    flex-wrap: wrap;
+    padding-inline: 0.75rem;
+  }
+	.mail-compose [data-slot="mail-compose-main"] {
+		padding: 0 0.75rem 0.5rem;
+	}
+	.mail-compose[data-contact-open="true"] [data-slot="mail-compose-main"] {
+		display: none;
+	}
+	[data-slot="mail-compose-contacts"][data-open="true"] {
+		flex: 1;
+		width: 100%;
+		border-left: 0;
+	}
+	[data-slot="mail-compose-contacts"][data-open="true"]
+		[data-slot="mail-compose-contact-toggle"] {
+		display: none;
+	}
+	[data-slot="mail-compose-contact-close"] {
+		display: inline-flex;
+	}
+	[data-slot="mail-contact-picker-columns"] {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
+	}
+	[data-slot="mail-contact-selected"] {
+		border-left: 0;
+		border-top: 1px solid var(--border);
+	}
+	[data-slot="mail-contact-search"] {
+		gap: 0.5rem;
+		padding: 0.75rem;
+	}
+}

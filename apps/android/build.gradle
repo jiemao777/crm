@@ -1,0 +1,81 @@
+import groovy.json.JsonOutput
+
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+abstract class GenerateShortcutResources extends DefaultTask {
+    @Input abstract Property<String> getPackageName()
+    @Input abstract Property<String> getWorkspaceUrl()
+    @InputFile @PathSensitive(PathSensitivity.RELATIVE) abstract RegularFileProperty getTemplate()
+    @OutputDirectory abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void generate() {
+        def output = outputDirectory.file('xml/shortcuts.xml').get().asFile
+        output.parentFile.mkdirs()
+        def workspace = groovy.xml.XmlUtil.escapeXml(workspaceUrl.get().replaceFirst('/+$', ''))
+        def xml = template.get().asFile.getText('UTF-8')
+        output.setText(xml.replace('__PACKAGE__', packageName.get()).replace('__WORKSPACE__', workspace), 'UTF-8')
+    }
+}
+
+def startUrl = providers.gradleProperty('crmStartUrl').getOrElse('https://crm.pangoogroup.com/pangoo')
+def debugUrl = providers.gradleProperty('crmDebugUrl').getOrElse(startUrl)
+def crmPackage = providers.gradleProperty('crmApplicationId').getOrElse('com.pangoogroup.crm')
+
+def configureWebsite = { variant, address, allowLocal ->
+    def uri = new URI(address)
+    def loopback = uri.host in ['localhost', '127.0.0.1']
+    if (!uri.host || uri.userInfo || uri.rawQuery != null || uri.rawFragment != null ||
+            !(uri.scheme == 'https' || (allowLocal && loopback && uri.scheme == 'http'))) {
+        throw new GradleException("Use an HTTPS workspace URL. Debug builds also support HTTP on localhost.")
+    }
+    def origin = new URI(uri.scheme, null, uri.host, uri.port, null, null, null)
+    def statements = [[relation: ['delegate_permission/common.handle_all_urls'],
+                       target: [namespace: 'web', site: origin.toASCIIString()]]]
+    variant.manifestPlaceholders = [crmStartUrl: uri.toASCIIString()]
+    variant.resValue 'string', 'asset_statements', JsonOutput.toJson(statements).replace('"', '\\"')
+}
+
+android {
+    namespace 'com.pangoogroup.crm'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId crmPackage
+        minSdk 24
+        targetSdk 36
+        versionCode 2
+        versionName '1.1.0'
+        resValue 'string', 'app_name', providers.gradleProperty('crmAppName').getOrElse('Pangoo CRM')
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            configureWebsite(delegate, debugUrl, true)
+        }
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            configureWebsite(delegate, startUrl, false)
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def generate = tasks.register("generate${variant.name.capitalize()}ShortcutResources", GenerateShortcutResources) {
+            packageName.set(variant.applicationId)
+            workspaceUrl.set(variant.buildType == 'debug' ? debugUrl : startUrl)
+            template.set(layout.projectDirectory.file('src/shortcuts.xml'))
+            outputDirectory.set(layout.buildDirectory.dir("generated/shortcutResources/${variant.name}"))
+        }
+        variant.sources.res.addGeneratedSourceDirectory(generate) { it.outputDirectory }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

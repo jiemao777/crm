@@ -108,7 +108,7 @@ function ResearchProviderCard({ settings }: { settings: ResearchSettings }) {
 		: t("settings.notConnected");
 
 	return (
-		<Card>
+		<Card variant="settings">
 			<CardHeader>
 				<CardTitle>{t("settings.companyResearch")}</CardTitle>
 				<CardDescription>

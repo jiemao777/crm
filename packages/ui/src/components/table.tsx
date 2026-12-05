@@ -3,19 +3,26 @@
 import { cn } from "@crm/ui/lib/utils";
 import type * as React from "react";
 
+type TableDensity = "settings";
+
 function Table({
 	className,
 	containerClassName,
+	layout = "auto",
+	surface = false,
+	density,
 	...props
-}: React.ComponentProps<"table"> & { containerClassName?: string }) {
+}: React.ComponentProps<"table"> & { containerClassName?: string; layout?: "auto" | "fixed"; surface?: boolean; density?: TableDensity }) {
 	return (
 		<div
 			data-slot="table-container"
-			className={cn("relative w-full overflow-x-auto", containerClassName)}
+			data-density={density}
+			className={cn("relative w-full overflow-x-auto", surface && "rounded-lg border bg-card", containerClassName)}
 		>
 			<table
 				data-slot="table"
-				className={cn("w-full caption-bottom text-xs", className)}
+				data-density={density}
+				className={cn("w-full caption-bottom text-xs", layout === "fixed" && "table-fixed", className)}
 				{...props}
 			/>
 		</div>
@@ -26,7 +33,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
 	return (
 		<thead
 			data-slot="table-header"
-			className={cn("[&_tr]:border-b", className)}
+			className={cn("[&_tr]:border-b [&_tr]:border-table-divider", className)}
 			{...props}
 		/>
 	);
@@ -60,7 +67,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
 		<tr
 			data-slot="table-row"
 			className={cn(
-				"border-b transition-colors hover:bg-muted/60 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+				"border-b border-table-divider transition-colors hover:bg-table-row-hover has-aria-expanded:bg-table-row-hover data-[state=selected]:bg-muted",
 				className,
 			)}
 			{...props}
@@ -73,7 +80,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
 		<th
 			data-slot="table-head"
 			className={cn(
-				"h-9 px-2 text-left align-middle font-medium whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
+				"h-9 px-2 text-left align-middle font-medium whitespace-nowrap text-table-header-foreground! [&:has([role=checkbox])]:pr-0",
 				className,
 			)}
 			{...props}
@@ -81,12 +88,13 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
 	);
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+function TableCell({ className, truncate = false, ...props }: React.ComponentProps<"td"> & { truncate?: boolean }) {
 	return (
 		<td
 			data-slot="table-cell"
 			className={cn(
 				"px-2 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+				truncate && "overflow-hidden text-ellipsis",
 				className,
 			)}
 			{...props}
@@ -112,6 +120,7 @@ export {
 	TableBody,
 	TableCaption,
 	TableCell,
+	type TableDensity,
 	TableFooter,
 	TableHead,
 	TableHeader,

@@ -13,31 +13,301 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-import { timelineInput, timelineCountsInput, myTasksInput, activityCreateInput, completeInput } from "../activities/activities.contracts";
-import { companyListInput, companyIdInput, companyOptionsInput, aiExtractInput, companyCreateInput, companyUpdateArgs, companyMergeInput, setPrimaryContactInput } from "../companies/companies.contracts";
+import { accessQueryMembersInput, accessQueryOptions, accessQueryRecordsInput, accessQueryInput, accessQueryOutput } from "../access/access-query.contracts";
+import { saveBuiltinFieldInput, readFieldPolicyInput, saveFieldPolicyInput } from "../access/customer-field-access.service";
+import { accessRecordInput, accessUserInput, accessRoleInput, accessAssignmentInput, accessTeamInput, accessDisableInput, accessPreviewInput, accessMailImpactInput, accessPolicyInput, accessCreateAccountInput, accessResetPasswordInput, accessInviteInput, accessMailboxInput, accessSenderInput, accessRecordShareInput } from "../access/access.contracts";
+import { approverRestrictionSaveInput, approverRestrictionRemoveInput } from "../access/approver-restrictions.contracts";
+import { workflowRulesSaveInput } from "../access/workflow-rules.contracts";
+import { mailInventoryInput } from "../access-hierarchy/mail-inventory.contracts";
+import { saveDepartmentInput, removeDepartmentInput, presetPreviewInput, applyMailPresetsInput } from "../access-hierarchy/access-hierarchy.contracts";
+import { customerTimelineInput, timelineInput, timelineCountsInput, myTasksInput, activityCreateInput, completeInput, rescheduleInput, activityTemplateListInput, activityTemplateSaveInput, activityTemplateDeleteInput } from "../activities/activities.contracts";
+import { customerAnalysisInput } from "@crm/db/customer-analysis";
+import { customerListPreferenceViewInput, customerListPreferenceInput } from "../companies/customer-list-preferences.contracts";
+import { customerDuplicateSearchPreferenceInput } from "../companies/customer-duplicate-search-preferences.contracts";
+import { customerScheduleDesktopAcknowledgeInput, customerScheduleDesktopInput, customerScheduleNotificationPreferenceInput, customerScheduleNoticesInput, customerScheduleNoticeReadInput } from "../companies/customer-schedule-notices.contracts";
+import { customerScheduleEditorPreferenceInput } from "../companies/customer-schedule-editor-preferences.service";
+import { customerScheduleUpdateInput, customerScheduleHistoryInput, customerScheduleCompleteInput, customerScheduleCancelInput, customerScheduleOccurrencesInput, customerScheduleDetailInput, customerScheduleParticipantsInput, customerScheduleCreateInput, customerSchedulesInput } from "../companies/customer-schedules.contracts";
+import { customerProductTrendsInput, customerSalesAnalyticsInput } from "../companies/customer-sales-analytics.contracts";
+import { customerCommunicationReportInput, customerCommunicationAnalyticsInput } from "../companies/customer-communication-analytics.contracts";
+import { customerPoolTimelineInput, customerPoolClaimInput, customerPoolReleaseInput, customerPoolProfileUpdateInput, customerPoolDetailInput, customerPoolFollowInput, customerPoolChangesInput, customerPoolHistoryInput, customerPoolContactsInput, customerPoolMailInput, customerPoolFollowupsInput, customerPoolListInput, customerPoolConfigListInput, customerPoolVersionedId, customerPoolSettingsSaveInput, customerPoolReasonSaveInput, customerPoolClaimLimitSaveInput, customerPoolWhitelistInput } from "../companies/customer-pool.contracts";
+import { customerDocumentListInput, customerDocumentMoveInput, customerDocumentSelectionInput } from "../companies/customer-documents.contracts";
+import { companyIdInput, companyListInput, companyOptionsInput, companyLookupInput, companyFollowInput, companyBulkFollowInput, aiExtractInput, companyCreationPoolGroupsInput, companyCreateInput, companyUpdateArgs, companyMergeInput, companyMergeBatchPreviewInput, companyMergeBatchInput, setPrimaryContactInput } from "../companies/companies.contracts";
+import { customerBulkPoolGroupOptionsInput, customerBulkFieldInput } from "../companies/customer-bulk-fields.contracts";
+import { customerFollowUpMentionReadInput, customerFollowUpSnippetsInput, customerBulkFollowUpInput } from "../companies/customer-bulk-follow-up.contracts";
+import { customerExportInput } from "../companies/customer-export.contracts";
+import { customerSegmentSaveInput, customerSegmentDeleteInput } from "../companies/customer-segments.contracts";
+import { customerFollowingExitInput, customerFollowingShareInput, customerFollowingTargetsInput } from "../companies/customer-following-members.service";
+import { customerDuplicateSearchInput } from "../companies/customer-duplicate-search.contracts";
+import { customerDuplicatePolicy } from "@crm/db/customer-duplicate-policy";
+import { customerExportFilteredPreviewInput, customerExportFilteredStartInput, customerExportJobStartInput, customerExportJobHistoryInput, customerExportJobIdInput } from "../companies/customer-export-jobs.contracts";
+import { customerFieldListInput, customerFieldSaveInput, customerFieldGridInput, customerFieldValuesLookupInput, customerFieldValuesInput, customerFieldDeleteInput } from "../companies/customer-fields.contracts";
+import { customerImportPoolGroupsInput, customerImportRemainingApplyInput, customerImportRemainingPreviewInput, customerImportInspectInput, customerImportRunInput, customerImportStartInput, customerImportJobInput, customerImportHistoryInput, customerImportInput } from "../companies/customer-import.contracts";
+import { customerMailTipsInput } from "../companies/customer-mail-tips";
+import { customerMatchingSaveInput } from "../companies/customer-matching.contracts";
+import { customerOwnerTargetInput, customerOwnerTransferInput, customerOwnerPrepareInput } from "../companies/customer-owner-transfer.contracts";
+import { poolOrganizationOwnershipReviewsInput, poolOrganizationOwnershipResolveInput, poolOrganizationOwnershipRebuildInput, poolOrganizationDuplicateScopeInput, poolOrganizationGroupCreateInput, poolOrganizationGroupSaveInput, poolOrganizationGroupDeleteInput, poolOrganizationConfigureInput } from "../companies/customer-pool-organizations.contracts";
+import { customerGroupMoveInput, customerGroupSaveInput, customerGroupDeleteInput, customerGroupAssignInput } from "../companies/customer-groups.contracts";
+import { customerRecycleListInput, customerRecyclePrepareInput, customerRecycleTransitionInput, customerRecycleRestoreManyInput } from "../companies/customer-recycle.contracts";
+import { customerResourceShareListInput, customerResourceRevokeInput } from "../companies/customer-resource-sharing.service";
+import { customerFollowTaskListInput, customerFollowTaskRuleListInput, customerFollowTaskRuleDeleteInput, customerFollowTaskRuleSaveInput } from "../companies/../../../../packages/db/src/customer-follow-task.contracts";
+import { customerMailReplyTaskRuleSaveInput } from "../companies/../../../../packages/db/src/customer-mail-reply-task.contracts";
+import { customerCapacitySettingsSaveInput, customerCapacityListInput, customerCapacityLimitSaveInput } from "../companies/customer-capacity.contracts";
+import { customerFollowRulesSaveInput } from "../companies/customer-follow-rules.contracts";
+import { customerActivitySettingsSaveInput } from "../companies/customer-activity-settings.contracts";
+import { customerIntakeBlacklistListInput, customerIntakeBlacklistCreateInput, customerIntakeBlacklistDeleteInput } from "../companies/customer-intake-blacklist.contracts";
+import { customerPoolRuleSaveInput, customerPoolRuleToggleInput } from "../companies/customer-pool-rules.contracts";
+import { customerStageListInput, customerStageSaveInput, customerStageDeleteInput } from "../companies/customer-stages.contracts";
+import { customerBusinessTypeListInput, customerBusinessTypeSaveInput, customerBusinessTypeDeleteInput } from "../companies/customer-business-types.contracts";
+import { customerSourceListInput, customerSourceOptionsInput, customerSourceOrderInput, customerSourceSaveInput, customerSourceDeleteInput } from "../companies/customer-sources.contracts";
+import { customerTagListInput, customerTagAssignInput, customerTagBulkInput, customerCompanyTagSaveInput, customerPrivateTagSaveInput, customerTagDeleteInput } from "../companies/customer-tags.contracts";
 import { contactListInput, contactIdInput, contactCreateInput, contactUpdateArgs, factDecisionInput } from "../contacts/contacts.contracts";
 import { conversationListInput, conversationEventsInput, conversationSaveInput, conversationIdInput } from "../conversations/conversations.contracts";
-import { dashboardSummaryInput } from "../dashboard/dashboard.contracts";
-import { dealListInput, dealIdInput, dealCreateInput, dealUpdateArgs, setStageInput, quotationCreateInput, quotationUpdateArgs, setQuotationStatusInput, quotationIdInput, sampleCreateInput, sampleUpdateArgs, sampleIdInput, orderCreateInput, orderUpdateArgs, orderIdInput, paymentCreateInput, paymentUpdateArgs, paymentIdInput } from "../deals/deals.contracts";
-import { setAutoCreateInput, zohoConnectInput, sendZohoMailInput, draftInput, saveDraftInput, draftAttachmentInput, draftAttachmentDeleteInput, sendDraftInput, recipientSuggestionInput, suppressDomainInput, threadInput, attachmentInput, threadListInput, threadStateInput, manualLeadInput, markThreadReadInput, bulkThreadStateInput, calendarEventInput } from "../google/google.contracts";
-import { agentProviderInput, activateAgentProviderInput, deleteAgentProviderInput, setResearchProviderInput } from "../settings/settings.contracts";
+import { dashboardSummaryInput, dashboardTaskPageInput, dashboardInsightsInput, workbenchAgendaInput, workbenchReminderSettingsInput } from "../dashboard/dashboard.contracts";
+import { dealListInput, orderListInput, submitSalesOrderInput, reviewSalesOrderInput, salesMilestoneInput, orderIdInput, orderDocumentsInput, dealIdInput, dealCreateInput, dealUpdateArgs, setStageInput, quotationCreateInput, quotationUpdateArgs, setQuotationStatusInput, quotationIdInput, quotationToOrderInput, sampleCreateInput, sampleUpdateArgs, sampleIdInput, orderCollectionInput, orderCreateInput, orderUpdateArgs, paymentPlanTemplateInput, paymentCreateInput, paymentUpdateArgs, paymentIdInput } from "../deals/deals.contracts";
+import { setOrderSampleChoicesInput } from "../deals/order-sample-choices";
+import { exchangeRatePageInput, orderExchangeRateInput, saveExchangeRateInput, setExchangeRateRuleInput, setExchangeRateAutomationInput } from "../deals/exchange-rates.contracts";
+import { fundAccountListInput, fundAccountSaveInput } from "../deals/fund-accounts.contracts";
+import { orderFeeItemListInput, orderFeeItemSaveInput } from "../deals/order-fees.contracts";
+import { saveOrderStatusInput, deleteOrderStatusInput, setOrderTransitionInput } from "../deals/sales-order-settings.contracts";
+import { feedbackListInput, feedbackDetailInput, feedbackCreateInput, feedbackUpdateInput, feedbackMarkReadInput } from "../feedback/feedback.contracts";
+import { receivablesInput, payablesInput, profitInput } from "../finance/finance.contracts";
+import { assistantContextInput, assistantDraftInput, assistantPolishInput } from "../google/crm-assistant.service";
+import { assistantSetupInput, assistantSetupApplyInput } from "../google/crm-assistant-setup.service";
+import { mailCollisionInput } from "../google/mail-collision";
+import { setMailSystemTagsInput, threadInput, mailInquiryInput, setAutoCreateInput, zohoConnectInput, sendZohoMailInput, draftSnapshotInput, draftInput, saveDraftInput, draftAttachmentInput, draftAttachmentDeleteInput, deleteDraftInput, sendDraftInput, sendAttemptInput, sendHistoryInput, recoverSendInput, recipientSuggestionInput, suppressDomainInput, attachmentInput, threadListInput, mailSelectionInput, bulkMessageStateInput, mailCountsInput, threadStateInput, manualLeadInput, markThreadReadInput, bulkThreadStateInput, purgeThreadsInput, calendarEventInput } from "../google/google.contracts";
+import { gmailSentBackfillInput, gmailSentBackfillAccountInput } from "../google/gmail-sent-backfill";
+import { mailAssistInput, mailReadAssistInput } from "../google/../agent/mail-assist.service";
+import { mailSummaryKey, saveMailSummaryInput } from "../google/../agent/mail-summary.service";
+import { salesAnalysisInput } from "../google/../agent/mail-sales-analysis.service";
+import { startComposeInput, applyLibraryInput } from "../google/mail-compose.service";
+import { undoMailStateInput } from "../google/../mail/mail-state-undo";
+import { subordinateAccountsInput, subordinateFoldersInput, subordinateThreadsInput, subordinateThreadInput, subordinateGroupsInput, subordinateFailuresInput, subordinateFailureInput } from "../google/mail-subordinates.contracts";
+import { adviceListInput, adviceRejectInput, adviceAcceptInput, advicePreferenceInput } from "../mail/customer-filing-advice.contracts";
+import { mailCustomerPickerInput, mailCustomerLinkInput, mailCustomerSourceInput, mailResearchHistoryInput, mailResearchSaveInput } from "../mail/mail-customer.contracts";
+import { formListInput, formIdInput, formReminderReadInput, formSettingsInput, formChangeInput } from "../mail/website-inquiry.service";
+import { startGoogleMailboxInput, connectMailboxAccountInput, updateMailboxAccountInput, mailboxAccountIdInput, deleteMailboxAccountInput, selectMailboxSenderInput, saveMailboxAccountGrantInput, saveMailboxAliasInput, mailboxAliasIdInput, verifyMailboxAliasInput } from "../mail-accounts/mail-accounts.contracts";
+import { mailBindingListInput, mailBindingListOutput, mailCustomerCreationListOutput } from "../mail-admin/mail-admin.contracts";
+import { bulkMailItemsInput, scheduleMailInput, bulkMailInput, cancelScheduledMailInput, bulkMailActionInput } from "../mail-automation/mail-automation.contracts";
+import { trackingListPageInput, trackingDetailPageInput } from "../mail-automation/mail-tracking.contracts";
+import { mailContactListInput, mailAddressBookSaveInput, mailAddressBookRemoveInput } from "../mail-contacts/mail-contacts.contracts";
+import { mailImportListPageInput, mailImportId, mailImportEntriesInput, mailImportAction } from "../mail-import/mail-import.contracts";
+import { guideListInput, guideSaveInput, guideRemoveInput } from "../mail-library/sales-guide.service";
+import { guideConfigInput } from "../mail-library/sales-guide-config";
+import { guideImportInput, guideImportStartInput } from "../mail-library/sales-guide-import";
+import { libraryListInput, libraryIdInput, signatureSaveInput, templateSaveInput, templateDeleteInput, templatePreviewInput, libraryAssetInput } from "../mail-library/mail-library.contracts";
+import { organizationSearchInput, saveMailFolderInput, saveMailLabelInput, saveMailRuleInput, saveMailBlacklistInput, deleteMailOrganizationInput, organizeMailInput, reportMailSpamInput } from "../mail-organization/mail-organization.contracts";
+import { pushSubscriptionInput, pushUnsubscribeInput } from "../mail-push/mail-push.contracts";
+import { mailAutoReplyScopeInput, saveMailAutoReplyInput } from "../mail-settings/mail-auto-reply.contracts";
+import { mailboxAccountScopeInput, mailNotificationInput, desktopNotificationInput, savePreferencesInput, resetAccountPreferencesInput, quickTextListInput, quickTextInput, saveQuickTextInput, removeQuickTextInput } from "../mail-settings/mail-settings.contracts";
+import { pendingListInput, pendingChangeInput, workListInput, workIdInput, workChangeInput } from "../mail-work/mail-work.service";
+import { partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
+import { paymentRequestListInput, paymentRequestDetailInput, paymentRequestOptionsInput, paymentRequestSaveInput, paymentRequestSubmitInput, paymentRequestTransitionInput, supplierPaymentInput, supplierPaymentVoidInput, paymentRequestDocumentInput } from "../payment-requests/payment-requests.contracts";
+import { productCategoryCatalogSaveInput, productCategoryCatalogReadInput } from "../products/product-categories.contracts";
+import { productVariantUpdateInput, productVariantsCreateInput, productVariantPreviewInput } from "../products/product-variants.contracts";
+import { productConfigurationVersionInput, productSpecificationValueDeleteInput, productSpecificationValueCreateInput, productSpecificationValueUpdateInput, productSpecificationUpdateInput, productSpecificationGroupUpdateInput, productSpecificationDefinition, productSpecificationGroupDefinition } from "../products/product-configuration.contracts";
+import { productCatalogListInput, productBasicInformationSaveInput, productCatalogDetailInput, productDeleteInput } from "../products/product-basic-information.contracts";
+import { purchaseOrderListInput, purchaseOrderDetailInput, purchaseOrderOptionsInput, purchaseOrderSaveInput, purchaseOrderSubmitInput, purchaseOrderTransitionInput } from "../purchase-orders/purchase-orders.contracts";
+import { mailQuoteSource, mailQuoteAttachment, confirmMailQuote, suggestColumnsInput, mapExcelInput, confirmExcelInput } from "../quotations/excel-quotation.contracts";
+import { quotationList, quotationLookup, quotationKey, revisionInput, convertCustomerQuotationInput } from "../quotations/quotations.contracts";
+import { receiptListInput, receiptDetailInput, receiptOptionsInput, receiptCreateInput, receiptAllocateInput, receiptVoidInput, sampleFeeDetailInput, sampleCreditOptionsInput, sampleFeeConfigureInput, sampleReceiptLinkInput, sampleCreditQueueInput, sampleCreditFulfillInput, sampleCreditRejectInput, sampleCreditReverseInput } from "../receipts/receipts.contracts";
+import { sampleList, sampleKey, sampleCompany, createSample, editSampleRevision, sampleVersion, sampleShipment, sampleDelivery, sampleFeedback } from "../samples/samples.contracts";
+import { setWorkspaceAiInput, saveMailTranslationInput, agentProviderInput, activateAgentProviderInput, deleteAgentProviderInput, setResearchProviderInput } from "../settings/settings.contracts";
+import { shipmentListInput, shipmentDetailInput, shipmentOptionsInput, shipmentSaveInput, shipmentTransitionInput, logisticsListInput, logisticsDetailInput, logisticsSaveInput, logisticsDeleteInput } from "../shipments/shipments.contracts";
 import { ssoProviderListInput, registerSsoProviderInput, deleteSsoProviderInput } from "../sso/sso.contracts";
-import { memberListInput, updateWorkspaceInput, setMemberRoleInput } from "../workspace/workspace.contracts";
+import { supplierListInput, supplierDetailInput, supplierSaveInput, supplierDeleteInput, supplierContactInput, supplierChildDeleteInput, supplierBankInput, supplierAccountNumberInput, supplierQuoteInput, supplierQuoteListInput, supplierComparisonInput } from "../suppliers/suppliers.contracts";
+import { memberListInput, updateWorkspaceInput, setExternalAccessInput, setMemberRoleInput } from "../workspace/workspace.contracts";
+import type { AccessRouter } from "../access/access.router";
+import type { ApproverRestrictionsRouter } from "../access/approver-restrictions.router";
+import type { WorkflowRulesRouter } from "../access/workflow-rules.router";
+import type { AccessHierarchyRouter } from "../access-hierarchy/access-hierarchy.router";
 import type { ActivitiesRouter } from "../activities/activities.router";
 import type { CompaniesRouter } from "../companies/companies.router";
+import type { CustomerDuplicateSettingsRouter } from "../companies/customer-duplicate-settings.router";
+import type { CustomerExportJobsRouter } from "../companies/customer-export-jobs.router";
+import type { CustomerFieldsRouter } from "../companies/customer-fields.router";
+import type { CustomerImportRouter } from "../companies/customer-import.router";
+import type { CustomerMailTrailRouter } from "../companies/customer-mail-trail.router";
+import type { CustomerMatchingRouter } from "../companies/customer-matching.router";
+import type { CustomerOwnershipRouter } from "../companies/customer-ownership.router";
+import type { CustomerPoolOrganizationsRouter } from "../companies/customer-pool-organizations.router";
+import type { CustomerPoolRouter } from "../companies/customer-pool.router";
+import type { CustomerRecycleRouter } from "../companies/customer-recycle.router";
+import type { CustomerResourceSharingRouter } from "../companies/customer-resource-sharing.router";
+import type { CustomerSettingsRouter } from "../companies/customer-settings.router";
 import type { ContactsRouter } from "../contacts/contacts.router";
 import type { ConversationsRouter } from "../conversations/conversations.router";
 import type { DashboardRouter } from "../dashboard/dashboard.router";
 import type { DealsRouter } from "../deals/deals.router";
+import type { ExchangeRatesRouter } from "../deals/exchange-rates.router";
+import type { FundAccountsRouter } from "../deals/fund-accounts.router";
+import type { OrderFeeItemsRouter } from "../deals/order-fee-items.router";
+import type { SalesOrderSettingsRouter } from "../deals/sales-order-settings.router";
+import type { FeedbackRouter } from "../feedback/feedback.router";
+import type { FinanceRouter } from "../finance/finance.router";
+import type { CrmAssistantRouter } from "../google/crm-assistant.router";
 import type { GoogleRouter } from "../google/google.router";
+import type { MailSubordinatesRouter } from "../google/mail-subordinates.router";
+import type { CustomerFilingAdviceRouter } from "../mail/customer-filing-advice.router";
+import type { MailCustomerRouter } from "../mail/mail-customer.router";
+import type { MailSharingRouter } from "../mail/mail-sharing.router";
+import type { WebsiteInquiryRouter } from "../mail/website-inquiry.router";
+import type { MailAccountsRouter } from "../mail-accounts/mail-accounts.router";
+import type { MailAutomationRouter } from "../mail-automation/mail-automation.router";
+import type { MailContactsRouter } from "../mail-contacts/mail-contacts.router";
+import type { MailImportRouter } from "../mail-import/mail-import.router";
+import type { MailLibraryRouter } from "../mail-library/mail-library.router";
+import type { MailOrganizationRouter } from "../mail-organization/mail-organization.router";
+import type { MailPushRouter } from "../mail-push/mail-push.router";
+import type { MailSettingsRouter } from "../mail-settings/mail-settings.router";
+import type { MailWorkRouter } from "../mail-work/mail-work.router";
+import type { PartnerReviewsRouter } from "../partner-reviews/partner-reviews.router";
+import type { PaymentRequestsRouter } from "../payment-requests/payment-requests.router";
+import type { ProductsRouter } from "../products/products.router";
+import type { PurchaseOrdersRouter } from "../purchase-orders/purchase-orders.router";
+import type { QuotationsRouter } from "../quotations/quotations.router";
+import type { ReceiptsRouter } from "../receipts/receipts.router";
+import type { SamplesRouter } from "../samples/samples.router";
 import type { SearchRouter } from "../search/search.router";
 import type { SettingsRouter } from "../settings/settings.router";
+import type { ShipmentsRouter } from "../shipments/shipments.router";
 import type { SsoRouter } from "../sso/sso.router";
+import type { SuppliersRouter } from "../suppliers/suppliers.router";
 import type { UsersRouter } from "../users/users.router";
 import type { WorkspaceRouter } from "../workspace/workspace.router";
 
 const appRouter = t.router({
+  accessQuery: t.router({
+    members: publicProcedure
+      .input(accessQueryMembersInput)
+      .output(accessQueryOptions)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    records: publicProcedure
+      .input(accessQueryRecordsInput)
+      .output(accessQueryOptions)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    check: publicProcedure
+      .input(accessQueryInput)
+      .output(accessQueryOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  access: t.router({
+    myFieldPermissions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["myFieldPermissions"]>>),
+    fieldDisplay: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["fieldDisplay"]>>),
+    saveBuiltinField: publicProcedure
+      .input(saveBuiltinFieldInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["saveBuiltinField"]>>),
+    roleFieldPermissions: publicProcedure
+      .input(readFieldPolicyInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["roleFieldPermissions"]>>),
+    saveRoleFieldPermissions: publicProcedure
+      .input(saveFieldPolicyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["saveRoleFieldPermissions"]>>),
+    recordPermissions: publicProcedure
+      .input(accessRecordInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["recordPermissions"]>>),
+    me: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["me"]>>),
+    overview: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["overview"]>>),
+    effective: publicProcedure
+      .input(accessUserInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["effective"]>>),
+    initialize: publicProcedure
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["initialize"]>>),
+    saveRole: publicProcedure
+      .input(accessRoleInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["saveRole"]>>),
+    assign: publicProcedure
+      .input(accessAssignmentInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["assign"]>>),
+    createTeam: publicProcedure
+      .input(accessTeamInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["createTeam"]>>),
+    disable: publicProcedure
+      .input(accessDisableInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["disable"]>>),
+    preview: publicProcedure
+      .input(accessPreviewInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["preview"]>>),
+    mailImpact: publicProcedure
+      .input(accessMailImpactInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["mailImpact"]>>),
+    setEnabled: publicProcedure
+      .input(accessPolicyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["setEnabled"]>>),
+    createAccount: publicProcedure
+      .input(accessCreateAccountInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["createAccount"]>>),
+    resetPassword: publicProcedure
+      .input(accessResetPasswordInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["resetPassword"]>>),
+    deleteAccount: publicProcedure
+      .input(accessUserInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["deleteAccount"]>>),
+    ownedCustomers: publicProcedure
+      .input(accessUserInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["ownedCustomers"]>>),
+    invite: publicProcedure
+      .input(accessInviteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["invite"]>>),
+    mailboxes: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["mailboxes"]>>),
+    saveMailbox: publicProcedure
+      .input(accessMailboxInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["saveMailbox"]>>),
+    chooseSender: publicProcedure
+      .input(accessSenderInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["chooseSender"]>>),
+    recordShares: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["recordShares"]>>),
+    shareRecord: publicProcedure
+      .input(accessRecordShareInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["shareRecord"]>>)
+    }),
+  approverRestrictions: t.router({
+    list: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ApproverRestrictionsRouter["list"]>>),
+    save: publicProcedure
+      .input(approverRestrictionSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ApproverRestrictionsRouter["save"]>>),
+    remove: publicProcedure
+      .input(approverRestrictionRemoveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ApproverRestrictionsRouter["remove"]>>)
+    }),
+  workflowRules: t.router({
+    list: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkflowRulesRouter["list"]>>),
+    save: publicProcedure
+      .input(workflowRulesSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkflowRulesRouter["save"]>>)
+    }),
+  accessHierarchy: t.router({
+    mailInventory: publicProcedure
+      .input(mailInventoryInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessHierarchyRouter["mailInventory"]>>),
+    departments: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessHierarchyRouter["departments"]>>),
+    presets: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessHierarchyRouter["presets"]>>),
+    saveDepartment: publicProcedure
+      .input(saveDepartmentInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessHierarchyRouter["saveDepartment"]>>),
+    removeDepartment: publicProcedure
+      .input(removeDepartmentInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessHierarchyRouter["removeDepartment"]>>),
+    preview: publicProcedure
+      .input(presetPreviewInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessHierarchyRouter["preview"]>>),
+    applyPresets: publicProcedure
+      .input(applyMailPresetsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessHierarchyRouter["applyPresets"]>>)
+    }),
   activities: t.router({
+    customerTimeline: publicProcedure
+      .input(customerTimelineInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ActivitiesRouter["customerTimeline"]>>),
     timeline: publicProcedure
       .input(timelineInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ActivitiesRouter["timeline"]>>),
@@ -52,32 +322,252 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ActivitiesRouter["create"]>>),
     complete: publicProcedure
       .input(completeInput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ActivitiesRouter["complete"]>>)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ActivitiesRouter["complete"]>>),
+    reschedule: publicProcedure
+      .input(rescheduleInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ActivitiesRouter["reschedule"]>>),
+    templateList: publicProcedure
+      .input(activityTemplateListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ActivitiesRouter["templateList"]>>),
+    templateSave: publicProcedure
+      .input(activityTemplateSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ActivitiesRouter["templateSave"]>>),
+    templateDelete: publicProcedure
+      .input(activityTemplateDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ActivitiesRouter["templateDelete"]>>)
     }),
   companies: t.router({
+    customerAnalysis: publicProcedure
+      .input(customerAnalysisInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["customerAnalysis"]>>),
+    generateCustomerAnalysis: publicProcedure
+      .input(customerAnalysisInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["generateCustomerAnalysis"]>>),
+    listPreference: publicProcedure
+      .input(customerListPreferenceViewInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["listPreference"]>>),
+    saveListPreference: publicProcedure
+      .input(customerListPreferenceInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["saveListPreference"]>>),
+    duplicateSearchPreferences: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["duplicateSearchPreferences"]>>),
+    saveDuplicateSearchPreferences: publicProcedure
+      .input(customerDuplicateSearchPreferenceInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["saveDuplicateSearchPreferences"]>>),
+    mainProductCatalog: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["mainProductCatalog"]>>),
+    acknowledgeScheduleDesktop: publicProcedure
+      .input(customerScheduleDesktopAcknowledgeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["acknowledgeScheduleDesktop"]>>),
+    scheduleEditorPreferences: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["scheduleEditorPreferences"]>>),
+    saveScheduleEditorPreferences: publicProcedure
+      .input(customerScheduleEditorPreferenceInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["saveScheduleEditorPreferences"]>>),
+    scheduleDesktopNotifications: publicProcedure
+      .input(customerScheduleDesktopInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["scheduleDesktopNotifications"]>>),
+    scheduleNotificationPreferences: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["scheduleNotificationPreferences"]>>),
+    saveScheduleNotificationPreferences: publicProcedure
+      .input(customerScheduleNotificationPreferenceInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["saveScheduleNotificationPreferences"]>>),
+    myScheduleReminders: publicProcedure
+      .input(customerScheduleNoticesInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["myScheduleReminders"]>>),
+    markScheduleReminderRead: publicProcedure
+      .input(customerScheduleNoticeReadInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["markScheduleReminderRead"]>>),
+    updateSchedule: publicProcedure
+      .input(customerScheduleUpdateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["updateSchedule"]>>),
+    scheduleHistory: publicProcedure
+      .input(customerScheduleHistoryInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["scheduleHistory"]>>),
+    completeSchedule: publicProcedure
+      .input(customerScheduleCompleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["completeSchedule"]>>),
+    cancelSchedule: publicProcedure
+      .input(customerScheduleCancelInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["cancelSchedule"]>>),
+    scheduleOccurrences: publicProcedure
+      .input(customerScheduleOccurrencesInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["scheduleOccurrences"]>>),
+    scheduleDetail: publicProcedure
+      .input(customerScheduleDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["scheduleDetail"]>>),
+    scheduleParticipantOptions: publicProcedure
+      .input(customerScheduleParticipantsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["scheduleParticipantOptions"]>>),
+    createSchedule: publicProcedure
+      .input(customerScheduleCreateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["createSchedule"]>>),
+    schedules: publicProcedure
+      .input(customerSchedulesInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["schedules"]>>),
+    productTrends: publicProcedure
+      .input(customerProductTrendsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["productTrends"]>>),
+    communicationReport: publicProcedure
+      .input(customerCommunicationReportInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["communicationReport"]>>),
+    communicationAnalytics: publicProcedure
+      .input(customerCommunicationAnalyticsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["communicationAnalytics"]>>),
+    salesAnalytics: publicProcedure
+      .input(customerSalesAnalyticsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["salesAnalytics"]>>),
+    operationHistory: publicProcedure
+      .input(customerPoolTimelineInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["operationHistory"]>>),
+    documentList: publicProcedure
+      .input(customerDocumentListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["documentList"]>>),
+    documentMove: publicProcedure
+      .input(customerDocumentMoveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["documentMove"]>>),
+    documentSelection: publicProcedure
+      .input(customerDocumentSelectionInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["documentSelection"]>>),
+    poolClaimConfiguration: publicProcedure
+      .input(companyIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["poolClaimConfiguration"]>>),
+    claimFromPool: publicProcedure
+      .input(customerPoolClaimInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["claimFromPool"]>>),
+    poolReleaseOptions: publicProcedure
+      .input(companyIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["poolReleaseOptions"]>>),
+    releaseToPool: publicProcedure
+      .input(customerPoolReleaseInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["releaseToPool"]>>),
+    bulkPoolGroupOptions: publicProcedure
+      .input(customerBulkPoolGroupOptionsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["bulkPoolGroupOptions"]>>),
+    applyBulkField: publicProcedure
+      .input(customerBulkFieldInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["applyBulkField"]>>),
+    followUpMentions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["followUpMentions"]>>),
+    markFollowUpMentionRead: publicProcedure
+      .input(customerFollowUpMentionReadInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["markFollowUpMentionRead"]>>),
+    followUpSnippets: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["followUpSnippets"]>>),
+    saveFollowUpSnippets: publicProcedure
+      .input(customerFollowUpSnippetsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["saveFollowUpSnippets"]>>),
+    bulkFollowUp: publicProcedure
+      .input(customerBulkFollowUpInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["bulkFollowUp"]>>),
+    exportSelected: publicProcedure
+      .input(customerExportInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["exportSelected"]>>),
+    segments: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["segments"]>>),
+    monitorStatus: publicProcedure
+      .input(z.object({ scope: z.enum(["all", "mine"]) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["monitorStatus"]>>),
+    applyMonitorFields: publicProcedure
+      .input(z.object({
+			id: z.string().min(1).max(100),
+			companyId: z.string().min(1),
+			fields: z.array(z.string()).min(1).max(9),
+			values: z
+				.record(z.string(), z.string().trim().min(1).max(2000))
+				.optional(),
+		}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["applyMonitorFields"]>>),
+    generateMonitorMail: publicProcedure
+      .input(z.object({
+			id: z.string().min(1).max(100),
+			language: z.enum(["en", "zh"]),
+		}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["generateMonitorMail"]>>),
+    refreshMonitor: publicProcedure
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["refreshMonitor"]>>),
+    ignoreMonitor: publicProcedure
+      .input(z.object({ id: z.string().min(1).max(100) }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["ignoreMonitor"]>>),
+    segmentCounts: publicProcedure
+      .input(z.object({ scope: z.enum(["all", "mine"]) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["segmentCounts"]>>),
+    poolForecast: publicProcedure
+      .input(z.object({ scope: z.enum(["all", "mine"]) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["poolForecast"]>>),
+    saveSegment: publicProcedure
+      .input(customerSegmentSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["saveSegment"]>>),
+    deleteSegment: publicProcedure
+      .input(customerSegmentDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["deleteSegment"]>>),
+    selectionIds: publicProcedure
+      .input(companyListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["selectionIds"]>>),
     list: publicProcedure
       .input(companyListInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["list"]>>),
     byId: publicProcedure
       .input(companyIdInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["byId"]>>),
+    poolGroupOptions: publicProcedure
+      .input(companyIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["poolGroupOptions"]>>),
     options: publicProcedure
       .input(companyOptionsInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["options"]>>),
+    lookup: publicProcedure
+      .input(companyLookupInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["lookup"]>>),
+    followingMembersList: publicProcedure
+      .input(companyIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["followingMembersList"]>>),
+    cancelFollowing: publicProcedure
+      .input(customerFollowingExitInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["cancelFollowing"]>>),
+    shareFollowingMember: publicProcedure
+      .input(customerFollowingShareInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["shareFollowingMember"]>>),
+    followingShareTargets: publicProcedure
+      .input(customerFollowingTargetsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["followingShareTargets"]>>),
+    removeFollowingMember: publicProcedure
+      .input(customerFollowingExitInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["removeFollowingMember"]>>),
+    setFollow: publicProcedure
+      .input(companyFollowInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["setFollow"]>>),
+    setFollows: publicProcedure
+      .input(companyBulkFollowInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["setFollows"]>>),
     aiExtract: publicProcedure
       .input(aiExtractInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["aiExtract"]>>),
+    customerNumberPreview: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["customerNumberPreview"]>>),
+    creationPoolGroups: publicProcedure
+      .input(companyCreationPoolGroupsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["creationPoolGroups"]>>),
     create: publicProcedure
       .input(companyCreateInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["create"]>>),
     update: publicProcedure
       .input(companyUpdateArgs)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["update"]>>),
-    delete: publicProcedure
-      .input(companyIdInput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["delete"]>>),
     duplicates: publicProcedure
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["duplicates"]>>),
+    duplicateSearch: publicProcedure
+      .input(customerDuplicateSearchInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["duplicateSearch"]>>),
+    mergePreview: publicProcedure
+      .input(companyMergeInput.pick({ keepId: true, mergeId: true }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["mergePreview"]>>),
+    mergeBatchPreview: publicProcedure
+      .input(companyMergeBatchPreviewInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["mergeBatchPreview"]>>),
+    mergeBatch: publicProcedure
+      .input(companyMergeBatchInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["mergeBatch"]>>),
     merge: publicProcedure
       .input(companyMergeInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["merge"]>>),
@@ -90,6 +580,448 @@ const appRouter = t.router({
     setPrimaryContact: publicProcedure
       .input(setPrimaryContactInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CompaniesRouter["setPrimaryContact"]>>)
+    }),
+  customerDuplicate: t.router({
+    settings: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerDuplicateSettingsRouter["settings"]>>),
+    save: publicProcedure
+      .input(customerDuplicatePolicy)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerDuplicateSettingsRouter["save"]>>)
+    }),
+  customerExportJobs: t.router({
+    capabilities: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerExportJobsRouter["capabilities"]>>),
+    previewFiltered: publicProcedure
+      .input(customerExportFilteredPreviewInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerExportJobsRouter["previewFiltered"]>>),
+    startFiltered: publicProcedure
+      .input(customerExportFilteredStartInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerExportJobsRouter["startFiltered"]>>),
+    start: publicProcedure
+      .input(customerExportJobStartInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerExportJobsRouter["start"]>>),
+    history: publicProcedure
+      .input(customerExportJobHistoryInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerExportJobsRouter["history"]>>),
+    job: publicProcedure
+      .input(customerExportJobIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerExportJobsRouter["job"]>>),
+    cancel: publicProcedure
+      .input(customerExportJobIdInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerExportJobsRouter["cancel"]>>)
+    }),
+  customerFields: t.router({
+    list: publicProcedure
+      .input(customerFieldListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFieldsRouter["list"]>>),
+    createOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFieldsRouter["createOptions"]>>),
+    save: publicProcedure
+      .input(customerFieldSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFieldsRouter["save"]>>),
+    grid: publicProcedure
+      .input(customerFieldGridInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFieldsRouter["grid"]>>),
+    values: publicProcedure
+      .input(customerFieldValuesLookupInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFieldsRouter["values"]>>),
+    setValues: publicProcedure
+      .input(customerFieldValuesInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFieldsRouter["setValues"]>>),
+    delete: publicProcedure
+      .input(customerFieldDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFieldsRouter["delete"]>>)
+    }),
+  customerImport: t.router({
+    poolGroups: publicProcedure
+      .input(customerImportPoolGroupsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["poolGroups"]>>),
+    remainingApply: publicProcedure
+      .input(customerImportRemainingApplyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["remainingApply"]>>),
+    remainingPreview: publicProcedure
+      .input(customerImportRemainingPreviewInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["remainingPreview"]>>),
+    inspect: publicProcedure
+      .input(customerImportInspectInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["inspect"]>>),
+    run: publicProcedure
+      .input(customerImportRunInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["run"]>>),
+    start: publicProcedure
+      .input(customerImportStartInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["start"]>>),
+    job: publicProcedure
+      .input(customerImportJobInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["job"]>>),
+    cancel: publicProcedure
+      .input(customerImportJobInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["cancel"]>>),
+    errors: publicProcedure
+      .input(customerImportJobInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["errors"]>>),
+    history: publicProcedure
+      .input(customerImportHistoryInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["history"]>>),
+    preview: publicProcedure
+      .input(customerImportInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerImportRouter["preview"]>>)
+    }),
+  customerMailTrail: t.router({
+    tips: publicProcedure
+      .input(customerMailTipsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerMailTrailRouter["tips"]>>),
+    unopenedTips: publicProcedure
+      .input(customerMailTipsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerMailTrailRouter["unopenedTips"]>>),
+    status: publicProcedure
+      .input(z.object({ companyId: z.string().min(1) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerMailTrailRouter["status"]>>),
+    rebuild: publicProcedure
+      .input(z.object({ companyId: z.string().min(1) }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerMailTrailRouter["rebuild"]>>),
+    list: publicProcedure
+      .input(z.object({ companyId: z.string().min(1) }).extend({
+	page: z.number().int().min(1).default(1),
+	pageSize: z.number().int().min(1).max(100).default(30),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerMailTrailRouter["list"]>>)
+    }),
+  customerMatching: t.router({
+    settings: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerMatchingRouter["settings"]>>),
+    catalog: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerMatchingRouter["catalog"]>>),
+    save: publicProcedure
+      .input(customerMatchingSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerMatchingRouter["save"]>>)
+    }),
+  customerOwnership: t.router({
+    targets: publicProcedure
+      .input(customerOwnerTargetInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerOwnershipRouter["targets"]>>),
+    transfer: publicProcedure
+      .input(customerOwnerTransferInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerOwnershipRouter["transfer"]>>),
+    mailCapabilities: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerOwnershipRouter["mailCapabilities"]>>),
+    prepare: publicProcedure
+      .input(customerOwnerPrepareInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerOwnershipRouter["prepare"]>>)
+    }),
+  customerPoolOrganizations: t.router({
+    settings: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["settings"]>>),
+    members: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["members"]>>),
+    ownershipCheck: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["ownershipCheck"]>>),
+    ownershipReviews: publicProcedure
+      .input(poolOrganizationOwnershipReviewsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["ownershipReviews"]>>),
+    ownershipResolve: publicProcedure
+      .input(poolOrganizationOwnershipResolveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["ownershipResolve"]>>),
+    ownershipRebuild: publicProcedure
+      .input(poolOrganizationOwnershipRebuildInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["ownershipRebuild"]>>),
+    ownershipCancel: publicProcedure
+      .input(poolOrganizationOwnershipRebuildInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["ownershipCancel"]>>),
+    duplicateScope: publicProcedure
+      .input(poolOrganizationDuplicateScopeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["duplicateScope"]>>),
+    create: publicProcedure
+      .input(poolOrganizationGroupCreateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["create"]>>),
+    save: publicProcedure
+      .input(poolOrganizationGroupSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["save"]>>),
+    delete: publicProcedure
+      .input(poolOrganizationGroupDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["delete"]>>),
+    configure: publicProcedure
+      .input(poolOrganizationConfigureInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolOrganizationsRouter["configure"]>>)
+    }),
+  customerPool: t.router({
+    groupOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["groupOptions"]>>),
+    updateProfile: publicProcedure
+      .input(customerPoolProfileUpdateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["updateProfile"]>>),
+    composeRecipient: publicProcedure
+      .input(customerPoolDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["composeRecipient"]>>),
+    moveGroups: publicProcedure
+      .input(customerGroupMoveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["moveGroups"]>>),
+    documentList: publicProcedure
+      .input(customerDocumentListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["documentList"]>>),
+    documentMove: publicProcedure
+      .input(customerDocumentMoveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["documentMove"]>>),
+    documentSelection: publicProcedure
+      .input(customerDocumentSelectionInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["documentSelection"]>>),
+    filterOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["filterOptions"]>>),
+    setFollow: publicProcedure
+      .input(customerPoolFollowInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["setFollow"]>>),
+    timeline: publicProcedure
+      .input(customerPoolTimelineInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["timeline"]>>),
+    changes: publicProcedure
+      .input(customerPoolChangesInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["changes"]>>),
+    contactHistory: publicProcedure
+      .input(customerPoolChangesInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["contactHistory"]>>),
+    history: publicProcedure
+      .input(customerPoolHistoryInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["history"]>>),
+    importedMailHistory: publicProcedure
+      .input(customerPoolContactsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["importedMailHistory"]>>),
+    mail: publicProcedure
+      .input(customerPoolMailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["mail"]>>),
+    followups: publicProcedure
+      .input(customerPoolFollowupsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["followups"]>>),
+    contacts: publicProcedure
+      .input(customerPoolContactsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["contacts"]>>),
+    byId: publicProcedure
+      .input(customerPoolDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["byId"]>>),
+    selectionIds: publicProcedure
+      .input(customerPoolListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["selectionIds"]>>),
+    list: publicProcedure
+      .input(customerPoolListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerPoolRouter["list"]>>)
+    }),
+  customerRecycle: t.router({
+    list: publicProcedure
+      .input(customerRecycleListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerRecycleRouter["list"]>>),
+    deletionImpact: publicProcedure
+      .input(customerRecyclePrepareInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerRecycleRouter["deletionImpact"]>>),
+    prepare: publicProcedure
+      .input(customerRecyclePrepareInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerRecycleRouter["prepare"]>>),
+    recycle: publicProcedure
+      .input(customerRecycleTransitionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerRecycleRouter["recycle"]>>),
+    restore: publicProcedure
+      .input(customerRecycleTransitionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerRecycleRouter["restore"]>>),
+    restoreMany: publicProcedure
+      .input(customerRecycleRestoreManyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerRecycleRouter["restoreMany"]>>)
+    }),
+  customerSharing: t.router({
+    list: publicProcedure
+      .input(customerResourceShareListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerResourceSharingRouter["list"]>>),
+    revoke: publicProcedure
+      .input(customerResourceRevokeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerResourceSharingRouter["revoke"]>>)
+    }),
+  customerSettings: t.router({
+    myMailReplyTaskReminders: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["myMailReplyTaskReminders"]>>),
+    myMailReplyTasks: publicProcedure
+      .input(customerFollowTaskListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["myMailReplyTasks"]>>),
+    taskRules: publicProcedure
+      .input(customerFollowTaskRuleListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["taskRules"]>>),
+    mailReplyTaskRuleOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["mailReplyTaskRuleOptions"]>>),
+    mailReplyTaskRules: publicProcedure
+      .input(customerFollowTaskRuleListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["mailReplyTaskRules"]>>),
+    saveMailReplyTaskRule: publicProcedure
+      .input(customerMailReplyTaskRuleSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveMailReplyTaskRule"]>>),
+    deleteMailReplyTaskRule: publicProcedure
+      .input(customerFollowTaskRuleDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deleteMailReplyTaskRule"]>>),
+    capacitySettings: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["capacitySettings"]>>),
+    saveCapacitySettings: publicProcedure
+      .input(customerCapacitySettingsSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveCapacitySettings"]>>),
+    capacityLimits: publicProcedure
+      .input(customerCapacityListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["capacityLimits"]>>),
+    saveCapacityLimits: publicProcedure
+      .input(customerCapacityLimitSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveCapacityLimits"]>>),
+    followTaskRuleOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["followTaskRuleOptions"]>>),
+    myFollowTaskReminders: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["myFollowTaskReminders"]>>),
+    myFollowTasks: publicProcedure
+      .input(customerFollowTaskListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["myFollowTasks"]>>),
+    followTaskRules: publicProcedure
+      .input(customerFollowTaskRuleListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["followTaskRules"]>>),
+    saveFollowTaskRule: publicProcedure
+      .input(customerFollowTaskRuleSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveFollowTaskRule"]>>),
+    deleteFollowTaskRule: publicProcedure
+      .input(customerFollowTaskRuleDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deleteFollowTaskRule"]>>),
+    followRuleSettings: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["followRuleSettings"]>>),
+    saveFollowRuleSettings: publicProcedure
+      .input(customerFollowRulesSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveFollowRuleSettings"]>>),
+    activitySettings: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["activitySettings"]>>),
+    saveActivitySettings: publicProcedure
+      .input(customerActivitySettingsSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveActivitySettings"]>>),
+    intakeBlacklistRules: publicProcedure
+      .input(customerIntakeBlacklistListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["intakeBlacklistRules"]>>),
+    createIntakeBlacklistRule: publicProcedure
+      .input(customerIntakeBlacklistCreateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["createIntakeBlacklistRule"]>>),
+    deleteIntakeBlacklistRule: publicProcedure
+      .input(customerIntakeBlacklistDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deleteIntakeBlacklistRule"]>>),
+    poolRules: publicProcedure
+      .input(customerPoolConfigListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["poolRules"]>>),
+    savePoolRule: publicProcedure
+      .input(customerPoolRuleSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["savePoolRule"]>>),
+    togglePoolRule: publicProcedure
+      .input(customerPoolRuleToggleInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["togglePoolRule"]>>),
+    deletePoolRule: publicProcedure
+      .input(customerPoolVersionedId)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deletePoolRule"]>>),
+    poolMembers: publicProcedure
+      .input(customerPoolConfigListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["poolMembers"]>>),
+    poolSettings: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["poolSettings"]>>),
+    savePoolSettings: publicProcedure
+      .input(customerPoolSettingsSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["savePoolSettings"]>>),
+    poolReasons: publicProcedure
+      .input(customerPoolConfigListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["poolReasons"]>>),
+    savePoolReason: publicProcedure
+      .input(customerPoolReasonSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["savePoolReason"]>>),
+    deletePoolReason: publicProcedure
+      .input(customerPoolVersionedId)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deletePoolReason"]>>),
+    poolClaimLimits: publicProcedure
+      .input(customerPoolConfigListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["poolClaimLimits"]>>),
+    savePoolClaimLimit: publicProcedure
+      .input(customerPoolClaimLimitSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["savePoolClaimLimit"]>>),
+    deletePoolClaimLimit: publicProcedure
+      .input(customerPoolVersionedId)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deletePoolClaimLimit"]>>),
+    poolWhitelist: publicProcedure
+      .input(customerPoolConfigListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["poolWhitelist"]>>),
+    changePoolWhitelist: publicProcedure
+      .input(customerPoolWhitelistInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["changePoolWhitelist"]>>),
+    stages: publicProcedure
+      .input(customerStageListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["stages"]>>),
+    stageOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["stageOptions"]>>),
+    saveStage: publicProcedure
+      .input(customerStageSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveStage"]>>),
+    deleteStage: publicProcedure
+      .input(customerStageDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deleteStage"]>>),
+    businessTypes: publicProcedure
+      .input(customerBusinessTypeListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["businessTypes"]>>),
+    businessTypeOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["businessTypeOptions"]>>),
+    saveBusinessType: publicProcedure
+      .input(customerBusinessTypeSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveBusinessType"]>>),
+    deleteBusinessType: publicProcedure
+      .input(customerBusinessTypeDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deleteBusinessType"]>>),
+    sources: publicProcedure
+      .input(customerSourceListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["sources"]>>),
+    sourceOptions: publicProcedure
+      .input(customerSourceOptionsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["sourceOptions"]>>),
+    sourceTree: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["sourceTree"]>>),
+    addOkkiSources: publicProcedure
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["addOkkiSources"]>>),
+    reorderSources: publicProcedure
+      .input(customerSourceOrderInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["reorderSources"]>>),
+    saveSource: publicProcedure
+      .input(customerSourceSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveSource"]>>),
+    deleteSource: publicProcedure
+      .input(customerSourceDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deleteSource"]>>),
+    groups: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["groups"]>>),
+    tags: publicProcedure
+      .input(customerTagListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["tags"]>>),
+    assignTags: publicProcedure
+      .input(customerTagAssignInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["assignTags"]>>),
+    applyBulkTags: publicProcedure
+      .input(customerTagBulkInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["applyBulkTags"]>>),
+    tagOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["tagOptions"]>>),
+    saveCompanyTag: publicProcedure
+      .input(customerCompanyTagSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveCompanyTag"]>>),
+    savePrivateTag: publicProcedure
+      .input(customerPrivateTagSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["savePrivateTag"]>>),
+    deleteCompanyTag: publicProcedure
+      .input(customerTagDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deleteCompanyTag"]>>),
+    deletePrivateTag: publicProcedure
+      .input(customerTagDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deletePrivateTag"]>>),
+    groupOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["groupOptions"]>>),
+    saveGroup: publicProcedure
+      .input(customerGroupSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["saveGroup"]>>),
+    deleteGroup: publicProcedure
+      .input(customerGroupDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["deleteGroup"]>>),
+    moveGroups: publicProcedure
+      .input(customerGroupMoveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["moveGroups"]>>),
+    assignGroups: publicProcedure
+      .input(customerGroupAssignInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerSettingsRouter["assignGroups"]>>)
     }),
   contacts: t.router({
     list: publicProcedure
@@ -131,12 +1063,57 @@ const appRouter = t.router({
   dashboard: t.router({
     summary: publicProcedure
       .input(dashboardSummaryInput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DashboardRouter["summary"]>>)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DashboardRouter["summary"]>>),
+    tasks: publicProcedure
+      .input(dashboardTaskPageInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DashboardRouter["tasks"]>>),
+    insights: publicProcedure
+      .input(dashboardInsightsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DashboardRouter["insights"]>>),
+    agenda: publicProcedure
+      .input(workbenchAgendaInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DashboardRouter["agenda"]>>),
+    reminderPreferences: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DashboardRouter["reminderPreferences"]>>),
+    saveReminderPreferences: publicProcedure
+      .input(workbenchReminderSettingsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DashboardRouter["saveReminderPreferences"]>>)
     }),
   deals: t.router({
     list: publicProcedure
       .input(dealListInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["list"]>>),
+    orderList: publicProcedure
+      .input(orderListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["orderList"]>>),
+    salesApprovers: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["salesApprovers"]>>),
+    submitSalesOrder: publicProcedure
+      .input(submitSalesOrderInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["submitSalesOrder"]>>),
+    reviewSalesOrder: publicProcedure
+      .input(reviewSalesOrderInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["reviewSalesOrder"]>>),
+    saveSalesMilestone: publicProcedure
+      .input(salesMilestoneInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["saveSalesMilestone"]>>),
+    exportOwnOrders: publicProcedure
+      .input(orderListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["exportOwnOrders"]>>),
+    orderStatusOptions: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["orderStatusOptions"]>>),
+    order: publicProcedure
+      .input(orderIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["order"]>>),
+    orderSampleChoices: publicProcedure
+      .input(orderIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["orderSampleChoices"]>>),
+    setOrderSampleChoices: publicProcedure
+      .input(setOrderSampleChoicesInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["setOrderSampleChoices"]>>),
+    orderDocuments: publicProcedure
+      .input(orderDocumentsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["orderDocuments"]>>),
     byId: publicProcedure
       .input(dealIdInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["byId"]>>),
@@ -165,7 +1142,7 @@ const appRouter = t.router({
       .input(quotationIdInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["deleteQuotation"]>>),
     convertQuotationToOrder: publicProcedure
-      .input(quotationIdInput)
+      .input(quotationToOrderInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["convertQuotationToOrder"]>>),
     samples: publicProcedure
       .input(dealIdInput)
@@ -180,7 +1157,7 @@ const appRouter = t.router({
       .input(sampleIdInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["deleteSample"]>>),
     orders: publicProcedure
-      .input(dealIdInput)
+      .input(orderCollectionInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["orders"]>>),
     createOrder: publicProcedure
       .input(orderCreateInput)
@@ -191,6 +1168,11 @@ const appRouter = t.router({
     deleteOrder: publicProcedure
       .input(orderIdInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["deleteOrder"]>>),
+    paymentPlans: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["paymentPlans"]>>),
+    savePaymentPlan: publicProcedure
+      .input(paymentPlanTemplateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["savePaymentPlan"]>>),
     createPayment: publicProcedure
       .input(paymentCreateInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["createPayment"]>>),
@@ -201,9 +1183,160 @@ const appRouter = t.router({
       .input(paymentIdInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<DealsRouter["deletePayment"]>>)
     }),
+  exchangeRates: t.router({
+    list: publicProcedure
+      .input(exchangeRatePageInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ExchangeRatesRouter["list"]>>),
+    history: publicProcedure
+      .input(exchangeRatePageInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ExchangeRatesRouter["history"]>>),
+    orderDefault: publicProcedure
+      .input(orderExchangeRateInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ExchangeRatesRouter["orderDefault"]>>),
+    saveRate: publicProcedure
+      .input(saveExchangeRateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ExchangeRatesRouter["saveRate"]>>),
+    setRule: publicProcedure
+      .input(setExchangeRateRuleInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ExchangeRatesRouter["setRule"]>>),
+    setAutomation: publicProcedure
+      .input(setExchangeRateAutomationInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ExchangeRatesRouter["setAutomation"]>>),
+    syncToday: publicProcedure
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ExchangeRatesRouter["syncToday"]>>)
+    }),
+  fundAccounts: t.router({
+    list: publicProcedure
+      .input(fundAccountListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FundAccountsRouter["list"]>>),
+    options: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FundAccountsRouter["options"]>>),
+    save: publicProcedure
+      .input(fundAccountSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FundAccountsRouter["save"]>>)
+    }),
+  orderFeeItems: t.router({
+    list: publicProcedure
+      .input(orderFeeItemListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<OrderFeeItemsRouter["list"]>>),
+    options: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<OrderFeeItemsRouter["options"]>>),
+    save: publicProcedure
+      .input(orderFeeItemSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<OrderFeeItemsRouter["save"]>>)
+    }),
+  salesOrderSettings: t.router({
+    get: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SalesOrderSettingsRouter["get"]>>),
+    saveStatus: publicProcedure
+      .input(saveOrderStatusInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SalesOrderSettingsRouter["saveStatus"]>>),
+    deleteStatus: publicProcedure
+      .input(deleteOrderStatusInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SalesOrderSettingsRouter["deleteStatus"]>>),
+    setTransition: publicProcedure
+      .input(setOrderTransitionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SalesOrderSettingsRouter["setTransition"]>>)
+    }),
+  feedback: t.router({
+    unreadSummary: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FeedbackRouter["unreadSummary"]>>),
+    list: publicProcedure
+      .input(feedbackListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FeedbackRouter["list"]>>),
+    detail: publicProcedure
+      .input(feedbackDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FeedbackRouter["detail"]>>),
+    create: publicProcedure
+      .input(feedbackCreateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FeedbackRouter["create"]>>),
+    update: publicProcedure
+      .input(feedbackUpdateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FeedbackRouter["update"]>>),
+    markRead: publicProcedure
+      .input(feedbackMarkReadInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FeedbackRouter["markRead"]>>),
+    markAllRead: publicProcedure
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FeedbackRouter["markAllRead"]>>)
+    }),
+  finance: t.router({
+    receivables: publicProcedure
+      .input(receivablesInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FinanceRouter["receivables"]>>),
+    payables: publicProcedure
+      .input(payablesInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FinanceRouter["payables"]>>),
+    profit: publicProcedure
+      .input(profitInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<FinanceRouter["profit"]>>)
+    }),
+  crmAssistant: t.router({
+    context: publicProcedure
+      .input(assistantContextInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CrmAssistantRouter["context"]>>),
+    draft: publicProcedure
+      .input(assistantDraftInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CrmAssistantRouter["draft"]>>),
+    polish: publicProcedure
+      .input(assistantPolishInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CrmAssistantRouter["polish"]>>),
+    suggestSetup: publicProcedure
+      .input(assistantSetupInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CrmAssistantRouter["suggestSetup"]>>),
+    applySetup: publicProcedure
+      .input(assistantSetupApplyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CrmAssistantRouter["applySetup"]>>),
+    usage: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CrmAssistantRouter["usage"]>>)
+    }),
   google: t.router({
+    mailCollisions: publicProcedure
+      .input(mailCollisionInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["mailCollisions"]>>),
+    setSystemTags: publicProcedure
+      .input(setMailSystemTagsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["setSystemTags"]>>),
+    backfillGmailSent: publicProcedure
+      .input(gmailSentBackfillInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["backfillGmailSent"]>>),
+    gmailSentBackfillState: publicProcedure
+      .input(gmailSentBackfillAccountInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["gmailSentBackfillState"]>>),
+    continueGmailSentBackfill: publicProcedure
+      .input(gmailSentBackfillAccountInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["continueGmailSentBackfill"]>>),
+    inquiryOptions: publicProcedure
+      .input(threadInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["inquiryOptions"]>>),
+    linkInquiry: publicProcedure
+      .input(mailInquiryInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["linkInquiry"]>>),
     status: publicProcedure
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["status"]>>),
+    mailRuntime: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["mailRuntime"]>>),
+    assistMail: publicProcedure
+      .input(mailAssistInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["assistMail"]>>),
+    readMailAssist: publicProcedure
+      .input(mailReadAssistInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["readMailAssist"]>>),
+    mailSummaryHistory: publicProcedure
+      .input(mailSummaryKey)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["mailSummaryHistory"]>>),
+    saveMailSummary: publicProcedure
+      .input(saveMailSummaryInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["saveMailSummary"]>>),
+    ensureSalesAnalysis: publicProcedure
+      .input(salesAnalysisInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["ensureSalesAnalysis"]>>),
+    correspondence: publicProcedure
+      .input(z.object({
+			email: z.string().email(),
+			page: z.number().int().min(0).max(10000).default(0),
+			attachmentsOnly: z.boolean().default(false),
+		}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["correspondence"]>>),
     purgeSyncedData: publicProcedure
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["purgeSyncedData"]>>),
     revokeAccess: publicProcedure
@@ -227,8 +1360,19 @@ const appRouter = t.router({
     sendZohoMail: publicProcedure
       .input(sendZohoMailInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["sendZohoMail"]>>),
+    startCompose: publicProcedure
+      .input(startComposeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["startCompose"]>>),
+    applyLibrary: publicProcedure
+      .input(applyLibraryInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["applyLibrary"]>>),
     drafts: publicProcedure
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["drafts"]>>),
+    refreshDrafts: publicProcedure
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["refreshDrafts"]>>),
+    syncDraft: publicProcedure
+      .input(draftSnapshotInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["syncDraft"]>>),
     draft: publicProcedure
       .input(draftInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["draft"]>>),
@@ -242,11 +1386,25 @@ const appRouter = t.router({
       .input(draftAttachmentDeleteInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["removeDraftAttachment"]>>),
     deleteDraft: publicProcedure
-      .input(draftInput)
+      .input(deleteDraftInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["deleteDraft"]>>),
     sendDraft: publicProcedure
       .input(sendDraftInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["sendDraft"]>>),
+    sendAttempts: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["sendAttempts"]>>),
+    sendAttempt: publicProcedure
+      .input(sendAttemptInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["sendAttempt"]>>),
+    sendHistory: publicProcedure
+      .input(sendHistoryInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["sendHistory"]>>),
+    recoverSend: publicProcedure
+      .input(recoverSendInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["recoverSend"]>>),
+    recipientTimeZone: publicProcedure
+      .input(z.object({ email: z.string().trim().email().max(320) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["recipientTimeZone"]>>),
     recipientSuggestions: publicProcedure
       .input(recipientSuggestionInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["recipientSuggestions"]>>),
@@ -267,7 +1425,14 @@ const appRouter = t.router({
     threads: publicProcedure
       .input(threadListInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["threads"]>>),
+    mailSelection: publicProcedure
+      .input(mailSelectionInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["mailSelection"]>>),
+    bulkMessageState: publicProcedure
+      .input(bulkMessageStateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["bulkMessageState"]>>),
     mailCounts: publicProcedure
+      .input(mailCountsInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["mailCounts"]>>),
     relinkUnmatched: publicProcedure
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["relinkUnmatched"]>>),
@@ -283,12 +1448,24 @@ const appRouter = t.router({
     toggleThreadStar: publicProcedure
       .input(threadStateInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["toggleThreadStar"]>>),
+    setMessagePinned: publicProcedure
+      .input(z.object({ messageId: z.string().min(1), pinned: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["setMessagePinned"]>>),
     trashThread: publicProcedure
       .input(threadStateInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["trashThread"]>>),
     restoreThread: publicProcedure
       .input(threadStateInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["restoreThread"]>>),
+    bulkThreadStateUndoable: publicProcedure
+      .input(bulkThreadStateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["bulkThreadStateUndoable"]>>),
+    undoMailState: publicProcedure
+      .input(undoMailStateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["undoMailState"]>>),
+    purgeThreads: publicProcedure
+      .input(purgeThreadsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["purgeThreads"]>>),
     bulkThreadState: publicProcedure
       .input(bulkThreadStateInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["bulkThreadState"]>>),
@@ -296,14 +1473,688 @@ const appRouter = t.router({
       .input(calendarEventInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<GoogleRouter["event"]>>)
     }),
+  mailSubordinates: t.router({
+    members: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSubordinatesRouter["members"]>>),
+    accounts: publicProcedure
+      .input(subordinateAccountsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSubordinatesRouter["accounts"]>>),
+    labels: publicProcedure
+      .input(subordinateFoldersInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSubordinatesRouter["labels"]>>),
+    folders: publicProcedure
+      .input(subordinateFoldersInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSubordinatesRouter["folders"]>>),
+    threads: publicProcedure
+      .input(subordinateThreadsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSubordinatesRouter["threads"]>>),
+    thread: publicProcedure
+      .input(subordinateThreadInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSubordinatesRouter["thread"]>>),
+    groups: publicProcedure
+      .input(subordinateGroupsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSubordinatesRouter["groups"]>>),
+    failures: publicProcedure
+      .input(subordinateFailuresInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSubordinatesRouter["failures"]>>),
+    failure: publicProcedure
+      .input(subordinateFailureInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSubordinatesRouter["failure"]>>)
+    }),
+  customerFilingAdvice: t.router({
+    owners: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFilingAdviceRouter["owners"]>>),
+    list: publicProcedure
+      .input(adviceListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFilingAdviceRouter["list"]>>),
+    reject: publicProcedure
+      .input(adviceRejectInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFilingAdviceRouter["reject"]>>),
+    accept: publicProcedure
+      .input(adviceAcceptInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFilingAdviceRouter["accept"]>>),
+    preferences: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFilingAdviceRouter["preferences"]>>),
+    savePreferences: publicProcedure
+      .input(advicePreferenceInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<CustomerFilingAdviceRouter["savePreferences"]>>)
+    }),
+  mailCustomer: t.router({
+    picker: publicProcedure
+      .input(mailCustomerPickerInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailCustomerRouter["picker"]>>),
+    linkCustomer: publicProcedure
+      .input(mailCustomerLinkInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailCustomerRouter["linkCustomer"]>>),
+    researchSource: publicProcedure
+      .input(mailCustomerSourceInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailCustomerRouter["researchSource"]>>),
+    researchHistory: publicProcedure
+      .input(mailResearchHistoryInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailCustomerRouter["researchHistory"]>>),
+    saveResearch: publicProcedure
+      .input(mailResearchSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailCustomerRouter["saveResearch"]>>)
+    }),
+  mailSharing: t.router({
+    list: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSharingRouter["list"]>>),
+    distributionOptions: publicProcedure
+      .input(z.object({ messageId: z.string().min(1) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSharingRouter["distributionOptions"]>>),
+    grantMessage: publicProcedure
+      .input(z.object({
+			messageId: z.string().min(1),
+			markRead: z.boolean().default(false),
+			recipients: z
+				.array(
+					z.object({
+						userId: z.string().min(1),
+						mailboxId: z.string().min(1).nullable(),
+					}),
+				)
+				.min(1)
+				.max(100),
+		}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSharingRouter["grantMessage"]>>),
+    grant: publicProcedure
+      .input(z.object({ recipientId: z.string().min(1) }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSharingRouter["grant"]>>),
+    revoke: publicProcedure
+      .input(z.object({ recipientId: z.string().min(1) }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSharingRouter["revoke"]>>)
+    }),
+  websiteInquiry: t.router({
+    list: publicProcedure
+      .input(formListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["list"]>>),
+    detail: publicProcedure
+      .input(formIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["detail"]>>),
+    unreadSummary: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["unreadSummary"]>>),
+    owners: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["owners"]>>),
+    reminderDetail: publicProcedure
+      .input(formIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["reminderDetail"]>>),
+    markReminderRead: publicProcedure
+      .input(formReminderReadInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["markReminderRead"]>>),
+    members: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["members"]>>),
+    settings: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["settings"]>>),
+    getMine: publicProcedure
+      .input(formIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["getMine"]>>),
+    saveSettings: publicProcedure
+      .input(formSettingsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["saveSettings"]>>),
+    change: publicProcedure
+      .input(formChangeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WebsiteInquiryRouter["change"]>>)
+    }),
+  mailAccounts: t.router({
+    googleStatus: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["googleStatus"]>>),
+    startGoogle: publicProcedure
+      .input(startGoogleMailboxInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["startGoogle"]>>),
+    list: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["list"]>>),
+    connect: publicProcedure
+      .input(connectMailboxAccountInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["connect"]>>),
+    update: publicProcedure
+      .input(updateMailboxAccountInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["update"]>>),
+    disconnect: publicProcedure
+      .input(mailboxAccountIdInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["disconnect"]>>),
+    deleteAccount: publicProcedure
+      .input(deleteMailboxAccountInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["deleteAccount"]>>),
+    selectSender: publicProcedure
+      .input(selectMailboxSenderInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["selectSender"]>>),
+    recipients: publicProcedure
+      .input(mailboxAccountIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["recipients"]>>),
+    grants: publicProcedure
+      .input(mailboxAccountIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["grants"]>>),
+    saveGrant: publicProcedure
+      .input(saveMailboxAccountGrantInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["saveGrant"]>>),
+    addAlias: publicProcedure
+      .input(saveMailboxAliasInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["addAlias"]>>),
+    requestAliasVerification: publicProcedure
+      .input(mailboxAliasIdInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["requestAliasVerification"]>>),
+    verifyAlias: publicProcedure
+      .input(verifyMailboxAliasInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["verifyAlias"]>>),
+    removeAlias: publicProcedure
+      .input(mailboxAliasIdInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["removeAlias"]>>),
+    reconcileGoogle: publicProcedure
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["reconcileGoogle"]>>),
+    syncForeground: publicProcedure
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["syncForeground"]>>),
+    syncNow: publicProcedure
+      .input(mailboxAccountIdInput.extend({
+			backfill: z.boolean().default(false),
+		}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAccountsRouter["syncNow"]>>)
+    }),
+  mailAdmin: t.router({
+    bindings: publicProcedure
+      .input(mailBindingListInput)
+      .output(mailBindingListOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    customerCreation: publicProcedure
+      .input(mailBindingListInput)
+      .output(mailCustomerCreationListOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  mailAutomation: t.router({
+    jobsList: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["jobsList"]>>),
+    bulkItems: publicProcedure
+      .input(bulkMailItemsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["bulkItems"]>>),
+    scheduleSend: publicProcedure
+      .input(scheduleMailInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["scheduleSend"]>>),
+    bulkSend: publicProcedure
+      .input(bulkMailInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["bulkSend"]>>),
+    cancelSchedule: publicProcedure
+      .input(cancelScheduledMailInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["cancelSchedule"]>>),
+    bulkAction: publicProcedure
+      .input(bulkMailActionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["bulkAction"]>>),
+    trackingList: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["trackingList"]>>),
+    trackingListPage: publicProcedure
+      .input(trackingListPageInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["trackingListPage"]>>),
+    trackingDetailPage: publicProcedure
+      .input(trackingDetailPageInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["trackingDetailPage"]>>),
+    trackingDetail: publicProcedure
+      .input(z.object({ trackingId: z.string().min(1) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["trackingDetail"]>>),
+    capabilities: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailAutomationRouter["capabilities"]>>)
+    }),
+  mailContacts: t.router({
+    list: publicProcedure
+      .input(mailContactListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailContactsRouter["list"]>>),
+    options: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailContactsRouter["options"]>>),
+    save: publicProcedure
+      .input(mailAddressBookSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailContactsRouter["save"]>>),
+    remove: publicProcedure
+      .input(mailAddressBookRemoveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailContactsRouter["remove"]>>)
+    }),
+  mailImport: t.router({
+    list: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailImportRouter["list"]>>),
+    listPage: publicProcedure
+      .input(mailImportListPageInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailImportRouter["listPage"]>>),
+    get: publicProcedure
+      .input(mailImportId)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailImportRouter["get"]>>),
+    entries: publicProcedure
+      .input(mailImportEntriesInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailImportRouter["entries"]>>),
+    cancel: publicProcedure
+      .input(mailImportAction)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailImportRouter["cancel"]>>),
+    retry: publicProcedure
+      .input(mailImportAction)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailImportRouter["retry"]>>)
+    }),
+  mailLibrary: t.router({
+    salesGuide: publicProcedure
+      .input(guideListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["salesGuide"]>>),
+    guideConfiguration: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["guideConfiguration"]>>),
+    saveGuideConfiguration: publicProcedure
+      .input(guideConfigInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["saveGuideConfiguration"]>>),
+    guideImports: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["guideImports"]>>),
+    inspectGuideImport: publicProcedure
+      .input(guideImportInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["inspectGuideImport"]>>),
+    startGuideImport: publicProcedure
+      .input(guideImportStartInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["startGuideImport"]>>),
+    saveGuide: publicProcedure
+      .input(guideSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["saveGuide"]>>),
+    removeGuide: publicProcedure
+      .input(guideRemoveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["removeGuide"]>>),
+    settings: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["settings"]>>),
+    images: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["images"]>>),
+    templates: publicProcedure
+      .input(libraryListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["templates"]>>),
+    template: publicProcedure
+      .input(libraryIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["template"]>>),
+    saveSignature: publicProcedure
+      .input(signatureSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["saveSignature"]>>),
+    removeSignature: publicProcedure
+      .input(z.object({
+	expectedVersion: z.number().int().min(0),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["removeSignature"]>>),
+    saveTemplate: publicProcedure
+      .input(templateSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["saveTemplate"]>>),
+    removeTemplate: publicProcedure
+      .input(templateDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["removeTemplate"]>>),
+    previewTemplate: publicProcedure
+      .input(templatePreviewInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["previewTemplate"]>>),
+    uploadImage: publicProcedure
+      .input(libraryAssetInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["uploadImage"]>>),
+    removeImage: publicProcedure
+      .input(libraryIdInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailLibraryRouter["removeImage"]>>)
+    }),
+  mailOrganization: t.router({
+    list: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailOrganizationRouter["list"]>>),
+    search: publicProcedure
+      .input(organizationSearchInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailOrganizationRouter["search"]>>),
+    saveFolder: publicProcedure
+      .input(saveMailFolderInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailOrganizationRouter["saveFolder"]>>),
+    saveLabel: publicProcedure
+      .input(saveMailLabelInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailOrganizationRouter["saveLabel"]>>),
+    saveRule: publicProcedure
+      .input(saveMailRuleInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailOrganizationRouter["saveRule"]>>),
+    saveBlacklist: publicProcedure
+      .input(saveMailBlacklistInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailOrganizationRouter["saveBlacklist"]>>),
+    remove: publicProcedure
+      .input(deleteMailOrganizationInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailOrganizationRouter["remove"]>>),
+    organize: publicProcedure
+      .input(organizeMailInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailOrganizationRouter["organize"]>>),
+    reportSpam: publicProcedure
+      .input(reportMailSpamInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailOrganizationRouter["reportSpam"]>>)
+    }),
+  mailPush: t.router({
+    publicKey: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailPushRouter["publicKey"]>>),
+    subscribe: publicProcedure
+      .input(pushSubscriptionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailPushRouter["subscribe"]>>),
+    unsubscribe: publicProcedure
+      .input(pushUnsubscribeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailPushRouter["unsubscribe"]>>)
+    }),
+  mailSettings: t.router({
+    autoReply: publicProcedure
+      .input(mailAutoReplyScopeInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["autoReply"]>>),
+    saveAutoReply: publicProcedure
+      .input(saveMailAutoReplyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["saveAutoReply"]>>),
+    preferences: publicProcedure
+      .input(mailboxAccountScopeInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["preferences"]>>),
+    options: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["options"]>>),
+    notifications: publicProcedure
+      .input(mailNotificationInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["notifications"]>>),
+    desktopNotifications: publicProcedure
+      .input(desktopNotificationInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["desktopNotifications"]>>),
+    savePreferences: publicProcedure
+      .input(savePreferencesInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["savePreferences"]>>),
+    resetAccountPreferences: publicProcedure
+      .input(resetAccountPreferencesInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["resetAccountPreferences"]>>),
+    quickTexts: publicProcedure
+      .input(quickTextListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["quickTexts"]>>),
+    quickText: publicProcedure
+      .input(quickTextInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["quickText"]>>),
+    saveQuickText: publicProcedure
+      .input(saveQuickTextInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["saveQuickText"]>>),
+    removeQuickText: publicProcedure
+      .input(removeQuickTextInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailSettingsRouter["removeQuickText"]>>)
+    }),
+  mailWork: t.router({
+    pendingList: publicProcedure
+      .input(pendingListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["pendingList"]>>),
+    changePending: publicProcedure
+      .input(pendingChangeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["changePending"]>>),
+    pendingSelection: publicProcedure
+      .input(pendingListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["pendingSelection"]>>),
+    list: publicProcedure
+      .input(workListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["list"]>>),
+    summary: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["summary"]>>),
+    detail: publicProcedure
+      .input(workIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["detail"]>>),
+    assignees: publicProcedure
+      .input(workIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["assignees"]>>),
+    personalBaseline: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["personalBaseline"]>>),
+    change: publicProcedure
+      .input(workChangeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["change"]>>)
+    }),
+  partnerReviews: t.router({
+    list: publicProcedure
+      .input(partnerReviewListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PartnerReviewsRouter["list"]>>),
+    decide: publicProcedure
+      .input(partnerReviewDecisionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PartnerReviewsRouter["decide"]>>)
+    }),
+  paymentRequests: t.router({
+    list: publicProcedure
+      .input(paymentRequestListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["list"]>>),
+    detail: publicProcedure
+      .input(paymentRequestDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["detail"]>>),
+    options: publicProcedure
+      .input(paymentRequestOptionsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["options"]>>),
+    save: publicProcedure
+      .input(paymentRequestSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["save"]>>),
+    submit: publicProcedure
+      .input(paymentRequestSubmitInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["submit"]>>),
+    transition: publicProcedure
+      .input(paymentRequestTransitionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["transition"]>>),
+    pay: publicProcedure
+      .input(supplierPaymentInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["pay"]>>),
+    voidPayment: publicProcedure
+      .input(supplierPaymentVoidInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["voidPayment"]>>),
+    deleteDocument: publicProcedure
+      .input(paymentRequestDocumentInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["deleteDocument"]>>)
+    }),
+  products: t.router({
+    saveCategoryCatalog: publicProcedure
+      .input(productCategoryCatalogSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["saveCategoryCatalog"]>>),
+    categoryCatalog: publicProcedure
+      .input(productCategoryCatalogReadInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["categoryCatalog"]>>),
+    updateVariant: publicProcedure
+      .input(productVariantUpdateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["updateVariant"]>>),
+    createVariants: publicProcedure
+      .input(productVariantsCreateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["createVariants"]>>),
+    previewVariants: publicProcedure
+      .input(productVariantPreviewInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["previewVariants"]>>),
+    deleteSpecification: publicProcedure
+      .input(productConfigurationVersionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["deleteSpecification"]>>),
+    deleteSpecificationValue: publicProcedure
+      .input(productSpecificationValueDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["deleteSpecificationValue"]>>),
+    createSpecificationValue: publicProcedure
+      .input(productSpecificationValueCreateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["createSpecificationValue"]>>),
+    updateSpecificationValue: publicProcedure
+      .input(productSpecificationValueUpdateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["updateSpecificationValue"]>>),
+    updateSpecification: publicProcedure
+      .input(productSpecificationUpdateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["updateSpecification"]>>),
+    updateSpecificationGroup: publicProcedure
+      .input(productSpecificationGroupUpdateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["updateSpecificationGroup"]>>),
+    deleteSpecificationGroup: publicProcedure
+      .input(productConfigurationVersionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["deleteSpecificationGroup"]>>),
+    specificationOptions: publicProcedure
+      .input(productCatalogListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["specificationOptions"]>>),
+    specifications: publicProcedure
+      .input(productCatalogListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["specifications"]>>),
+    specificationGroups: publicProcedure
+      .input(productCatalogListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["specificationGroups"]>>),
+    createSpecification: publicProcedure
+      .input(productSpecificationDefinition)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["createSpecification"]>>),
+    createSpecificationGroup: publicProcedure
+      .input(productSpecificationGroupDefinition)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["createSpecificationGroup"]>>),
+    create: publicProcedure
+      .input(productBasicInformationSaveInput.options[0])
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["create"]>>),
+    categoryCounts: publicProcedure
+      .input(productCategoryCatalogReadInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["categoryCounts"]>>),
+    detail: publicProcedure
+      .input(productCatalogDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["detail"]>>),
+    remove: publicProcedure
+      .input(productDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["remove"]>>),
+    list: publicProcedure
+      .input(productCatalogListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["list"]>>),
+    update: publicProcedure
+      .input(productBasicInformationSaveInput.options[1])
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ProductsRouter["update"]>>)
+    }),
+  purchaseOrders: t.router({
+    list: publicProcedure
+      .input(purchaseOrderListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PurchaseOrdersRouter["list"]>>),
+    detail: publicProcedure
+      .input(purchaseOrderDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PurchaseOrdersRouter["detail"]>>),
+    options: publicProcedure
+      .input(purchaseOrderOptionsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PurchaseOrdersRouter["options"]>>),
+    save: publicProcedure
+      .input(purchaseOrderSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PurchaseOrdersRouter["save"]>>),
+    submit: publicProcedure
+      .input(purchaseOrderSubmitInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PurchaseOrdersRouter["submit"]>>),
+    transition: publicProcedure
+      .input(purchaseOrderTransitionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PurchaseOrdersRouter["transition"]>>)
+    }),
+  quotations: t.router({
+    emailSources: publicProcedure
+      .input(mailQuoteSource.pick({ companyId: true }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["emailSources"]>>),
+    parseEmailAttachment: publicProcedure
+      .input(mailQuoteAttachment)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["parseEmailAttachment"]>>),
+    extractFromEmailBody: publicProcedure
+      .input(mailQuoteSource)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["extractFromEmailBody"]>>),
+    confirmEmailImport: publicProcedure
+      .input(confirmMailQuote)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["confirmEmailImport"]>>),
+    suggestColumns: publicProcedure
+      .input(suggestColumnsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["suggestColumns"]>>),
+    fileAvailability: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["fileAvailability"]>>),
+    listTemplates: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["listTemplates"]>>),
+    mapExcel: publicProcedure
+      .input(mapExcelInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["mapExcel"]>>),
+    confirmImport: publicProcedure
+      .input(confirmExcelInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["confirmImport"]>>),
+    list: publicProcedure
+      .input(quotationList)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["list"]>>),
+    lookupItems: publicProcedure
+      .input(quotationLookup)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["lookupItems"]>>),
+    detail: publicProcedure
+      .input(quotationKey)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["detail"]>>),
+    createRevision: publicProcedure
+      .input(revisionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["createRevision"]>>),
+    convertToOrder: publicProcedure
+      .input(convertCustomerQuotationInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<QuotationsRouter["convertToOrder"]>>)
+    }),
+  receipts: t.router({
+    list: publicProcedure
+      .input(receiptListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["list"]>>),
+    detail: publicProcedure
+      .input(receiptDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["detail"]>>),
+    options: publicProcedure
+      .input(receiptOptionsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["options"]>>),
+    create: publicProcedure
+      .input(receiptCreateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["create"]>>),
+    allocate: publicProcedure
+      .input(receiptAllocateInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["allocate"]>>),
+    void: publicProcedure
+      .input(receiptVoidInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["void"]>>),
+    sampleFeeDetail: publicProcedure
+      .input(sampleFeeDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["sampleFeeDetail"]>>),
+    sampleCreditOptions: publicProcedure
+      .input(sampleCreditOptionsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["sampleCreditOptions"]>>),
+    configureSampleFee: publicProcedure
+      .input(sampleFeeConfigureInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["configureSampleFee"]>>),
+    linkSampleReceipt: publicProcedure
+      .input(sampleReceiptLinkInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["linkSampleReceipt"]>>),
+    sampleFeeQueue: publicProcedure
+      .input(sampleCreditQueueInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["sampleFeeQueue"]>>),
+    fulfillSampleFeeCredit: publicProcedure
+      .input(sampleCreditFulfillInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["fulfillSampleFeeCredit"]>>),
+    rejectSampleFeeCredit: publicProcedure
+      .input(sampleCreditRejectInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["rejectSampleFeeCredit"]>>),
+    reverseSampleFeeCredit: publicProcedure
+      .input(sampleCreditReverseInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ReceiptsRouter["reverseSampleFeeCredit"]>>)
+    }),
+  samples: t.router({
+    list: publicProcedure
+      .input(sampleList)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["list"]>>),
+    detail: publicProcedure
+      .input(sampleKey)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["detail"]>>),
+    confirmed: publicProcedure
+      .input(sampleCompany)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["confirmed"]>>),
+    customerOptions: publicProcedure
+      .input(z.object({
+	companyId: z.string().min(1).optional(),
+	q: z.string().trim().max(200).optional(),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["customerOptions"]>>),
+    documentOptions: publicProcedure
+      .input(sampleCompany)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["documentOptions"]>>),
+    create: publicProcedure
+      .input(createSample)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["create"]>>),
+    updateRevision: publicProcedure
+      .input(editSampleRevision)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["updateRevision"]>>),
+    newRevision: publicProcedure
+      .input(sampleVersion)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["newRevision"]>>),
+    recordShipment: publicProcedure
+      .input(sampleShipment)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["recordShipment"]>>),
+    recordDelivery: publicProcedure
+      .input(sampleDelivery)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["recordDelivery"]>>),
+    recordFeedback: publicProcedure
+      .input(sampleFeedback)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["recordFeedback"]>>),
+    archive: publicProcedure
+      .input(sampleVersion)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SamplesRouter["archive"]>>)
+    }),
   search: t.router({
     quick: publicProcedure
       .input(z.object({ q: z.string().default("") }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SearchRouter["quick"]>>)
     }),
   settings: t.router({
+    aiStatus: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["aiStatus"]>>),
+    setWorkspaceAi: publicProcedure
+      .input(setWorkspaceAiInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["setWorkspaceAi"]>>),
     agentProviders: publicProcedure
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["agentProviders"]>>),
+    mailTranslation: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["mailTranslation"]>>),
+    saveMailTranslation: publicProcedure
+      .input(saveMailTranslationInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["saveMailTranslation"]>>),
     saveAgentProvider: publicProcedure
       .input(agentProviderInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["saveAgentProvider"]>>),
@@ -322,6 +2173,35 @@ const appRouter = t.router({
       .input(setResearchProviderInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["setResearchProvider"]>>)
     }),
+  shipments: t.router({
+    list: publicProcedure
+      .input(shipmentListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["list"]>>),
+    detail: publicProcedure
+      .input(shipmentDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["detail"]>>),
+    options: publicProcedure
+      .input(shipmentOptionsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["options"]>>),
+    save: publicProcedure
+      .input(shipmentSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["save"]>>),
+    transition: publicProcedure
+      .input(shipmentTransitionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["transition"]>>),
+    logisticsList: publicProcedure
+      .input(logisticsListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsList"]>>),
+    logisticsDetail: publicProcedure
+      .input(logisticsDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsDetail"]>>),
+    logisticsSave: publicProcedure
+      .input(logisticsSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsSave"]>>),
+    logisticsDelete: publicProcedure
+      .input(logisticsDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsDelete"]>>)
+    }),
   sso: t.router({
     signInOptions: publicProcedure
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SsoRouter["signInOptions"]>>),
@@ -336,6 +2216,47 @@ const appRouter = t.router({
     remove: publicProcedure
       .input(deleteSsoProviderInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SsoRouter["remove"]>>)
+    }),
+  suppliers: t.router({
+    list: publicProcedure
+      .input(supplierListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["list"]>>),
+    export: publicProcedure
+      .input(supplierListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["export"]>>),
+    detail: publicProcedure
+      .input(supplierDetailInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["detail"]>>),
+    save: publicProcedure
+      .input(supplierSaveInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["save"]>>),
+    remove: publicProcedure
+      .input(supplierDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["remove"]>>),
+    saveContact: publicProcedure
+      .input(supplierContactInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["saveContact"]>>),
+    removeContact: publicProcedure
+      .input(supplierChildDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["removeContact"]>>),
+    saveBank: publicProcedure
+      .input(supplierBankInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["saveBank"]>>),
+    removeBank: publicProcedure
+      .input(supplierChildDeleteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["removeBank"]>>),
+    bankNumber: publicProcedure
+      .input(supplierAccountNumberInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["bankNumber"]>>),
+    addQuote: publicProcedure
+      .input(supplierQuoteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["addQuote"]>>),
+    quoteHistory: publicProcedure
+      .input(supplierQuoteListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["quoteHistory"]>>),
+    comparisons: publicProcedure
+      .input(supplierComparisonInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SuppliersRouter["comparisons"]>>)
     }),
   users: t.router({
     me: publicProcedure
@@ -352,6 +2273,9 @@ const appRouter = t.router({
     update: publicProcedure
       .input(updateWorkspaceInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkspaceRouter["update"]>>),
+    setExternalAccess: publicProcedure
+      .input(setExternalAccessInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkspaceRouter["setExternalAccess"]>>),
     setMemberRole: publicProcedure
       .input(setMemberRoleInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkspaceRouter["setMemberRole"]>>)

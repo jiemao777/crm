@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { SessionState } from "eve/client";
+import type { ClientSessionState } from "eve/client";
 import { useRef } from "react";
 import type { Conversation } from "@/components/crm/agent-conversations";
 import { useTRPC } from "@/lib/trpc/client";
@@ -26,10 +26,14 @@ export function useSavedConversation({
 	const save = useMutation(trpc.conversations.save.mutationOptions({}));
 	const written = useRef<string | null>(null);
 
-	const persist = (session: SessionState, messageCount: number): void => {
+	const persist = (
+		session: ClientSessionState | undefined,
+		messageCount: number,
+	): void => {
+		if (!session) return;
 		const sessionId = session.sessionId;
 		if (!sessionId) return;
-		const token = session.continuationToken ?? null;
+		const token = session.inbox ?? null;
 		const streamIndex = session.streamIndex ?? 0;
 		const cursor = `${sessionId}:${token ?? ""}:${streamIndex}:${messageCount}`;
 		if (written.current === cursor) return;
@@ -58,14 +62,14 @@ export function useSavedConversation({
 	};
 
 	return {
-		onSessionChange: (session: SessionState) => {
+		onSessionChange: (session: ClientSessionState | undefined) => {
 			persist(session, conversation?.messageCount ?? 0);
 		},
 		onFinish: (snapshot: {
-			session: SessionState;
-			data: { messages: readonly unknown[] };
+			session?: ClientSessionState;
+			messages: readonly unknown[];
 		}) => {
-			persist(snapshot.session, snapshot.data.messages.length);
+			persist(snapshot.session, snapshot.messages.length);
 		},
 	};
 }

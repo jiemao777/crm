@@ -1,0 +1,4 @@
+BEGIN;
+CREATE TYPE "CustomerAnnualPurchaseBand" AS ENUM ('NONE', 'USD_0_TO_1K', 'USD_1K_TO_5K', 'USD_5K_TO_10K', 'USD_10K_TO_30K', 'USD_30K_TO_50K', 'USD_50K_TO_100K', 'USD_100K_TO_300K', 'USD_300K_TO_500K', 'USD_500K_TO_1M', 'USD_1M_TO_5M', 'USD_OVER_5M');
+ALTER TABLE "company" ADD COLUMN "annualPurchaseBand" "CustomerAnnualPurchaseBand";
+COMMIT;

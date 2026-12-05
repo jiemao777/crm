@@ -197,6 +197,61 @@ describe("completeTask", () => {
 });
 
 describe("scheduleTask", () => {
+	it("deduplicates simultaneous bookings for the same subject", async () => {
+		const bookings = await Promise.all(
+			Array.from({ length: 12 }, (_, index) =>
+				scheduleTask({
+					kind,
+					contactId: "lease-concurrent",
+					reason: `request ${index}`,
+					dueAt: new Date(Date.now() + 60_000),
+				}),
+			),
+		);
+
+		expect(new Set(bookings.map((booking) => booking.id)).size).toBe(1);
+		expect(await db.agentTask.count({ where: { kind } })).toBe(1);
+	});
+
+	it("keeps global, contact and company bookings separate", async () => {
+		const inputs = [
+			{ contactId: "lease-subject-a" },
+			{ contactId: "lease-subject-b" },
+			{ companyId: "lease-subject-a" },
+			{},
+		];
+		const bookings = await Promise.all(
+			inputs.map((subject) =>
+				scheduleTask({
+					...subject,
+					kind,
+					reason: "separate subjects",
+					dueAt: new Date(Date.now() + 60_000),
+				}),
+			),
+		);
+		const global = await scheduleTask({
+			kind,
+			reason: "global reschedule",
+			dueAt: new Date(Date.now() + 120_000),
+		});
+
+		expect(new Set(bookings.map((booking) => booking.id)).size).toBe(4);
+		expect(global.id).toBe(bookings[3]?.id);
+	});
+
+	it("creates a new booking after the previous one finishes", async () => {
+		const input = { kind, reason: "repeat", dueAt: new Date() };
+		const first = await scheduleTask(input);
+		await completeTask(first.id, "finished");
+		const second = await scheduleTask(input);
+
+		expect(second.id).not.toBe(first.id);
+		expect(
+			await db.agentTask.count({ where: { kind, finishedAt: null } }),
+		).toBe(1);
+	});
+
 	it("books work with the agent's own reason", async () => {
 		const dueAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
 		const { id } = await scheduleTask({

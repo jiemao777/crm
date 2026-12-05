@@ -349,6 +349,26 @@ describe("the slug the app is served under", () => {
 		).toBeNull();
 	});
 
+	it("still sends a member the access policy keeps out of settings into the workspace", async () => {
+		stub(async (url) =>
+			url.includes("workspace.get")
+				? json(workspace({ onboarded: true, canRename: false }))
+				: json({ error: { message: "Forbidden" } }, 403),
+		);
+
+		expect(redirectedTo(await proxy(request("/", [SESSION_COOKIE])))).toBe(
+			`/${SLUG}`,
+		);
+		expect(
+			redirectedTo(await proxy(request("/companies", [SESSION_COOKIE]))),
+		).toBe(`/${SLUG}/companies`);
+		expect(
+			redirectedTo(
+				await proxy(request(`/${SLUG}/companies`, [SESSION_COOKIE])),
+			),
+		).toBeNull();
+	});
+
 	it("rewrites nothing when the API could not say what the slug is", async () => {
 		setup({ slug: "" });
 

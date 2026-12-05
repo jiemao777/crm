@@ -50,16 +50,28 @@ function SheetContent({
 	size,
 	showCloseButton,
 	className,
+	onEscapeKeyDown,
 	...props
 }: React.ComponentProps<"div"> & {
 	side?: "top" | "right" | "bottom" | "left";
 	size?: SheetSize;
 	showCloseButton?: boolean;
 	onOpenAutoFocus?: (event: Event) => void;
+	onCloseAutoFocus?: (event: Event) => void;
+	onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }) {
+	const handleEscape = (event: KeyboardEvent) => {
+		if (
+			event.target instanceof Element &&
+			event.target.closest('[data-inline-edit="true"]')
+		)
+			event.preventDefault();
+		onEscapeKeyDown?.(event);
+	};
 	if (useResponsive()) {
 		return (
 			<DrawerContent
+				onEscapeKeyDown={handleEscape}
 				className={cn(
 					"data-[vaul-drawer-direction=bottom]:h-[88dvh]",
 					className,
@@ -72,6 +84,7 @@ function SheetContent({
 	}
 	return (
 		<UISheetContent
+			onEscapeKeyDown={handleEscape}
 			side={side}
 			size={size}
 			showCloseButton={showCloseButton}
@@ -83,11 +96,14 @@ function SheetContent({
 	);
 }
 
-function SheetHeader(props: React.ComponentProps<"div">) {
+function SheetHeader({
+	expanded,
+	...props
+}: React.ComponentProps<"div"> & { expanded?: boolean }) {
 	return useResponsive() ? (
 		<DrawerHeader {...props} />
 	) : (
-		<UISheetHeader {...props} />
+		<UISheetHeader expanded={expanded} {...props} />
 	);
 }
 
@@ -95,6 +111,7 @@ function SheetTitle(props: {
 	className?: string;
 	size?: "default" | "lg";
 	children?: React.ReactNode;
+	tabIndex?: number;
 }) {
 	return useResponsive() ? (
 		<DrawerTitle {...props} />

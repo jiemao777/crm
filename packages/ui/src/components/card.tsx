@@ -1,11 +1,29 @@
 import { cn } from "@crm/ui/lib/utils";
 import type * as React from "react";
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+function Card({
+	className,
+	variant = "default",
+	compact = false,
+	...props
+}: React.ComponentProps<"div"> & {
+	variant?: "default" | "workspace" | "workbench" | "settings";
+	compact?: boolean;
+}) {
 	return (
 		<div
 			data-slot="card"
-			className={cn("flex flex-col gap-3", className)}
+			data-variant={variant === "settings" ? variant : undefined}
+			className={cn(
+				"flex min-w-0 flex-col gap-3",
+				variant === "workspace" &&
+					"rounded-lg bg-card p-4 [&>[data-slot=card-panel]]:border-0 [&_[data-slot=card-title]]:text-base [&_[data-slot=card-title]]:font-semibold [&_[data-slot=card-panel-empty]]:text-sm",
+				variant === "workbench" &&
+					"gap-4 rounded-workbench border border-workbench-card-border bg-card p-4 transition-colors hover:border-primary/40 sm:p-5 [&>[data-slot=card-panel]]:border-0 [&_[data-slot=card-title]]:text-base [&_[data-slot=card-title]]:font-semibold [&_[data-slot=card-panel-empty]]:text-sm [&>[data-slot=card-header]]:border-b [&>[data-slot=card-header]]:border-workbench-card-border [&>[data-slot=card-header]]:pb-3",
+				compact &&
+					"gap-1 p-3 [&_[data-slot=card-description]]:sr-only [&_[data-slot=empty]]:py-1",
+				className,
+			)}
 			{...props}
 		/>
 	);
@@ -73,12 +91,21 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
-function CardPanel({ className, ...props }: React.ComponentProps<"div">) {
+function CardPanel({
+	className,
+	size = "default",
+	...props
+}: React.ComponentProps<"div"> & { size?: "default" | "compact" | "auto" }) {
 	return (
 		<div
 			data-slot="card-panel"
 			className={cn(
-				"flex h-80 min-h-0 flex-col overflow-hidden rounded-lg border bg-card",
+				"flex min-h-0 flex-col rounded-lg border bg-card",
+				size === "compact"
+					? "max-h-80 overflow-auto"
+					: size === "auto"
+						? ""
+						: "h-80 overflow-hidden",
 				className,
 			)}
 			{...props}

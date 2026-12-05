@@ -14,7 +14,7 @@ import { formatDay, fromDay, toDay } from "@crm/ui/lib/format";
 import { cn } from "@crm/ui/lib/utils";
 import type { VariantProps } from "class-variance-authority";
 import { useState } from "react";
-import { enUS, zhCN } from "react-day-picker/locale";
+import { enUS, zhCN, zhTW } from "react-day-picker/locale";
 
 export type DatePickerProps = {
 	id?: string;
@@ -22,7 +22,9 @@ export type DatePickerProps = {
 	onChange: (next: string) => void;
 	placeholder?: string;
 	clearLabel?: string;
-	locale?: "en-US" | "zh-CN";
+	locale?: "en-US" | "zh-CN" | "zh-TW";
+	defaultOpen?: boolean;
+	onOpenChange?: (open: boolean) => void;
 } & VariantProps<typeof selectTriggerVariants>;
 
 export function DatePicker({
@@ -33,19 +35,29 @@ export function DatePicker({
 	clearLabel = "Clear",
 	locale,
 	variant,
+	defaultOpen = false,
+	onOpenChange,
 }: DatePickerProps) {
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(defaultOpen);
 	const selected = fromDay(value);
-	const calendarLocale = locale === "zh-CN" ? zhCN : enUS;
+	const calendarLocale =
+		locale === "zh-CN" ? zhCN : locale === "zh-TW" ? zhTW : enUS;
 	const thisYear = new Date().getFullYear();
 
 	const choose = (next: string) => {
 		setOpen(false);
 		if (next !== (value ?? "")) onChange(next);
+		onOpenChange?.(false);
 	};
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover
+			open={open}
+			onOpenChange={(next) => {
+				setOpen(next);
+				onOpenChange?.(next);
+			}}
+		>
 			<PopoverTrigger asChild>
 				<button
 					type="button"

@@ -16,12 +16,16 @@ const message = (parts: unknown[], role: "user" | "assistant" = "assistant") =>
 	({ id: "m1", role, parts }) as unknown as EveMessage;
 
 const tool = (
-	toolName: string,
+	name: string,
 	extra: Record<string, unknown> = {},
 ): Record<string, unknown> => ({
-	type: "dynamic-tool",
-	toolName,
-	state: "output-available",
+	type: "tool",
+	callId: `call_${name}`,
+	stepIndex: 0,
+	kind: "tool",
+	name,
+	label: name,
+	state: "completed",
 	...extra,
 });
 
@@ -51,8 +55,9 @@ describe("toTranscript", () => {
 		const streaming = toTranscript([
 			message([
 				tool("get_linkedin_profile", {
-					state: "input-available",
-					toolCallId: "call_1",
+					state: "streaming",
+					inputText: "{",
+					callId: "call_1",
 				}),
 			]),
 		]);
@@ -60,8 +65,8 @@ describe("toTranscript", () => {
 			message([
 				{ type: "text", text: "Checking." },
 				tool("get_linkedin_profile", {
-					state: "output-available",
-					toolCallId: "call_1",
+					state: "completed",
+					callId: "call_1",
 					output: { found: true },
 				}),
 			]),
@@ -81,7 +86,7 @@ describe("toTranscript", () => {
 
 	it("marks a tool that has not returned as pending", () => {
 		const grouped = toTranscript([
-			message([tool("get_linkedin_profile", { state: "input-available" })]),
+			message([tool("get_linkedin_profile", { state: "running" })]),
 		]);
 
 		expect(grouped[0]?.items[0]).toMatchObject({ kind: "did", pending: true });
@@ -126,7 +131,7 @@ describe("outcomeTone", () => {
 
 	it("reads a failed call as a warning", () => {
 		expect(
-			outcomeTone(tool("research_person", { state: "output-error" }) as never),
+			outcomeTone(tool("research_person", { state: "failed" }) as never),
 		).toBe("warning");
 	});
 
@@ -182,37 +187,81 @@ describe("sourcesOf", () => {
 });
 
 describe("pendingQuestion", () => {
-	const request = {
-		requestId: "req_1",
-		prompt: "Which one?",
-		options: [{ id: "a", label: "The first" }],
-	};
-
-	it("finds a question the agent is parked on", () => {
-		const found = pendingQuestion([
-			message([
-				{
-					type: "dynamic-tool",
-					toolName: "ask_question",
-					toolMetadata: { eve: { inputRequest: request } },
-				},
-			]),
-		]);
-
-		expect(found?.requestId).toBe("req_1");
+	const interaction = (extra: Record<string, unknown> = {}) => ({
+		interactionId: "int_1",
+		turnId: "t1",
+		stepIndex: 0,
+		request: {
+			kind: "question",
+			prompt: "Which one?",
+			options: [{ id: "a", label: "The first" }],
+		},
+		status: "open",
+		...extra,
 	});
 
-	it("ignores a question from an earlier message that has moved on", () => {
-		const asked = message([
-			{
-				type: "dynamic-tool",
-				toolName: "ask_question",
-				toolMetadata: { eve: { inputRequest: request } },
-			},
+	it("finds a question the agent is waiting on", () => {
+		const found = pendingQuestion([
+			message([{ type: "interaction", ...interaction() }]),
 		]);
-		const answered = message([{ type: "text", text: "Thanks." }]);
 
-		expect(pendingQuestion([asked, answered])).toBeNull();
+		expect(found?.interactionId).toBe("int_1");
+	});
+
+	it("ignores a question that has settled or been answered", () => {
+		expect(
+			pendingQuestion([
+				message([
+					{
+						type: "interaction",
+						...interaction({ status: "settled", outcome: "accepted" }),
+					},
+				]),
+			]),
+		).toBeNull();
+		expect(
+			pendingQuestion([
+				message([
+					{
+						type: "interaction",
+						...interaction({ answer: { interactionId: "int_1", optionId: "a" } }),
+					},
+				]),
+			]),
+		).toBeNull();
+	});
+
+	it("keeps an unanswered approval visible after a plain text follow-up", () => {
+		const approval = interaction({
+			request: {
+				kind: "approval",
+				prompt: "Record this?",
+				options: [
+					{ id: "approve", label: "Approve" },
+					{ id: "deny", label: "Deny" },
+				],
+			},
+		});
+		const asked = message([
+			tool("record_fact", { state: "approval", interaction: approval }),
+		]);
+		const followup = message([{ type: "text", text: "整理客户资料" }], "user");
+		expect(pendingQuestion([asked, followup, message([])])).toEqual(
+			approval as never,
+		);
+	});
+
+	it("does not offer a sign-in as a question", () => {
+		expect(
+			pendingQuestion([
+				message([
+					{
+						type: "interaction",
+						...interaction({ request: { kind: "sign-in", prompt: "Sign in" } }),
+					},
+				]),
+			]),
+		).toBeNull();
 	});
 
 	it("finds nothing in an empty transcript", () => {

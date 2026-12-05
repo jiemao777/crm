@@ -1,0 +1,3684 @@
+{
+  "AccessAudit": {},
+  "AccessInvitation": {},
+  "AccessMailboxGrant": {},
+  "AccessMember": {},
+  "AccessPolicy": {},
+  "AccessRecordShare": {},
+  "AccessRole": {
+    "fieldPolicy": {
+      "model": "AccessRoleFieldPolicy",
+      "list": false,
+      "optional": true
+    }
+  },
+  "AccessRoleFieldPolicy": {
+    "role": {
+      "model": "AccessRole",
+      "list": false,
+      "optional": false
+    }
+  },
+  "AccessTeam": {
+    "parent": {
+      "model": "AccessTeam",
+      "list": false,
+      "optional": true
+    },
+    "children": {
+      "model": "AccessTeam",
+      "list": true,
+      "optional": false
+    }
+  },
+  "Account": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": true
+    }
+  },
+  "Activity": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    },
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": true
+    },
+    "linkedContacts": {
+      "model": "ActivityContact",
+      "list": true,
+      "optional": false
+    },
+    "deal": {
+      "model": "Deal",
+      "list": false,
+      "optional": true
+    },
+    "createdBy": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "emailThread": {
+      "model": "EmailThread",
+      "list": false,
+      "optional": true
+    },
+    "calendarEvent": {
+      "model": "CalendarEvent",
+      "list": false,
+      "optional": true
+    }
+  },
+  "ActivityContact": {
+    "activity": {
+      "model": "Activity",
+      "list": false,
+      "optional": false
+    },
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": false
+    }
+  },
+  "ActivityTemplate": {},
+  "AgentConversation": {
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": true
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    },
+    "deal": {
+      "model": "Deal",
+      "list": false,
+      "optional": true
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "AgentEvent": {},
+  "AgentModelProvider": {
+    "activeSetting": {
+      "model": "AppSetting",
+      "list": false,
+      "optional": true
+    }
+  },
+  "AgentTask": {
+    "deal": {
+      "model": "Deal",
+      "list": false,
+      "optional": true
+    },
+    "emailThread": {
+      "model": "EmailThread",
+      "list": false,
+      "optional": true
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    }
+  },
+  "ApproverRestriction": {},
+  "AppSetting": {
+    "agentProvider": {
+      "model": "AgentModelProvider",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CalendarAttendee": {
+    "event": {
+      "model": "CalendarEvent",
+      "list": false,
+      "optional": false
+    },
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CalendarEvent": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    },
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": true
+    },
+    "attendees": {
+      "model": "CalendarAttendee",
+      "list": true,
+      "optional": false
+    },
+    "activity": {
+      "model": "Activity",
+      "list": false,
+      "optional": true
+    },
+    "syncs": {
+      "model": "CalendarEventSync",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CalendarEventSync": {
+    "event": {
+      "model": "CalendarEvent",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "Company": {
+    "websiteInquiries": {
+      "model": "WebsiteInquiry",
+      "list": true,
+      "optional": false
+    },
+    "quotations": {
+      "model": "Quotation",
+      "list": true,
+      "optional": false
+    },
+    "samples": {
+      "model": "Sample",
+      "list": true,
+      "optional": false
+    },
+    "monitorSignals": {
+      "model": "CustomerMonitorSignal",
+      "list": true,
+      "optional": false
+    },
+    "filingAdvices": {
+      "model": "CustomerFilingAdvice",
+      "list": true,
+      "optional": false
+    },
+    "mailTrailRebuilds": {
+      "model": "CustomerMailTrailRebuild",
+      "list": true,
+      "optional": false
+    },
+    "mailTrailEntries": {
+      "model": "CustomerMailTrailEntry",
+      "list": true,
+      "optional": false
+    },
+    "poolGroup": {
+      "model": "CustomerPoolGroup",
+      "list": false,
+      "optional": true
+    },
+    "poolOwnershipReview": {
+      "model": "CustomerPoolOwnershipReview",
+      "list": false,
+      "optional": true
+    },
+    "importRow": {
+      "model": "CustomerImportRow",
+      "list": false,
+      "optional": true
+    },
+    "owner": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "followingMembers": {
+      "model": "CustomerFollower",
+      "list": true,
+      "optional": false
+    },
+    "primaryContact": {
+      "model": "Contact",
+      "list": false,
+      "optional": true
+    },
+    "enrichment": {
+      "model": "CompanyEnrichment",
+      "list": false,
+      "optional": true
+    },
+    "businessType": {
+      "model": "CustomerBusinessType",
+      "list": false,
+      "optional": true
+    },
+    "customerStage": {
+      "model": "CustomerStage",
+      "list": false,
+      "optional": true
+    },
+    "poolEvents": {
+      "model": "CustomerPoolEvent",
+      "list": true,
+      "optional": false
+    },
+    "historyEvents": {
+      "model": "CustomerHistoryEvent",
+      "list": true,
+      "optional": false
+    },
+    "documents": {
+      "model": "CustomerDocument",
+      "list": true,
+      "optional": false
+    },
+    "documentFolders": {
+      "model": "CustomerDocumentFolder",
+      "list": true,
+      "optional": false
+    },
+    "followTasks": {
+      "model": "CustomerFollowTask",
+      "list": true,
+      "optional": false
+    },
+    "poolNotifications": {
+      "model": "CustomerPoolNotification",
+      "list": true,
+      "optional": false
+    },
+    "resourceShares": {
+      "model": "CustomerResourceShare",
+      "list": true,
+      "optional": false
+    },
+    "sourceDetail": {
+      "model": "CustomerSourceDetail",
+      "list": false,
+      "optional": true
+    },
+    "contacts": {
+      "model": "Contact",
+      "list": true,
+      "optional": false
+    },
+    "conversations": {
+      "model": "AgentConversation",
+      "list": true,
+      "optional": false
+    },
+    "deals": {
+      "model": "Deal",
+      "list": true,
+      "optional": false
+    },
+    "salesOrders": {
+      "model": "SalesOrder",
+      "list": true,
+      "optional": false
+    },
+    "shipments": {
+      "model": "Shipment",
+      "list": true,
+      "optional": false
+    },
+    "activities": {
+      "model": "Activity",
+      "list": true,
+      "optional": false
+    },
+    "emailThreads": {
+      "model": "EmailThread",
+      "list": true,
+      "optional": false
+    },
+    "calendarEvents": {
+      "model": "CalendarEvent",
+      "list": true,
+      "optional": false
+    },
+    "customerSchedules": {
+      "model": "CustomerSchedule",
+      "list": true,
+      "optional": false
+    },
+    "customerGroups": {
+      "model": "CustomerGroupMembership",
+      "list": true,
+      "optional": false
+    },
+    "customerFollows": {
+      "model": "CustomerFollow",
+      "list": true,
+      "optional": false
+    },
+    "customerTags": {
+      "model": "CustomerTagAssignment",
+      "list": true,
+      "optional": false
+    },
+    "recycleEntry": {
+      "model": "CustomerRecycleEntry",
+      "list": false,
+      "optional": true
+    },
+    "recycleState": {
+      "model": "CustomerRecycleState",
+      "list": false,
+      "optional": true
+    },
+    "receipts": {
+      "model": "Receipt",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CompanyEnrichment": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    }
+  },
+  "Contact": {
+    "filingAdvices": {
+      "model": "CustomerFilingAdvice",
+      "list": true,
+      "optional": false
+    },
+    "brief": {
+      "model": "ContactBrief",
+      "list": false,
+      "optional": true
+    },
+    "facts": {
+      "model": "ContactFact",
+      "list": true,
+      "optional": false
+    },
+    "conversations": {
+      "model": "AgentConversation",
+      "list": true,
+      "optional": false
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    },
+    "owner": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "primaryOf": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    },
+    "deals": {
+      "model": "DealContact",
+      "list": true,
+      "optional": false
+    },
+    "activities": {
+      "model": "Activity",
+      "list": true,
+      "optional": false
+    },
+    "linkedActivities": {
+      "model": "ActivityContact",
+      "list": true,
+      "optional": false
+    },
+    "emailThreads": {
+      "model": "EmailThread",
+      "list": true,
+      "optional": false
+    },
+    "calendarEvents": {
+      "model": "CalendarEvent",
+      "list": true,
+      "optional": false
+    },
+    "eventAttendance": {
+      "model": "CalendarAttendee",
+      "list": true,
+      "optional": false
+    }
+  },
+  "ContactBrief": {
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": false
+    }
+  },
+  "ContactFact": {
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": false
+    },
+    "decidedBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CrmAiCall": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerActivitySettings": {},
+  "CustomerBuiltinFieldPolicy": {},
+  "CustomerBusinessType": {
+    "companies": {
+      "model": "Company",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerCapacityLimit": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerCapacitySettings": {},
+  "CustomerDocument": {
+    "sourceQuotations": {
+      "model": "Quotation",
+      "list": true,
+      "optional": false
+    },
+    "sampleRevisions": {
+      "model": "SampleRevisionDocument",
+      "list": true,
+      "optional": false
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    },
+    "folder": {
+      "model": "CustomerDocumentFolder",
+      "list": false,
+      "optional": true
+    },
+    "scheduleAttachments": {
+      "model": "CustomerScheduleAttachment",
+      "list": true,
+      "optional": false
+    },
+    "orderGeneration": {
+      "model": "SalesOrderDocumentGeneration",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CustomerDocumentFolder": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "parent": {
+      "model": "CustomerDocumentFolder",
+      "list": false,
+      "optional": true
+    },
+    "children": {
+      "model": "CustomerDocumentFolder",
+      "list": true,
+      "optional": false
+    },
+    "documents": {
+      "model": "CustomerDocument",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerDuplicateSearchPreference": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerDuplicateSettings": {},
+  "CustomerExportJob": {
+    "createdBy": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "items": {
+      "model": "CustomerExportJobItem",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerExportJobItem": {
+    "job": {
+      "model": "CustomerExportJob",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerFieldDefinition": {},
+  "CustomerFilingAdvice": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "thread": {
+      "model": "EmailThread",
+      "list": false,
+      "optional": false
+    },
+    "sourceMessage": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    },
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CustomerFilingAdvicePreference": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerFollow": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerFollower": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerFollowRuleSettings": {},
+  "CustomerFollowTask": {
+    "rule": {
+      "model": "CustomerFollowTaskRule",
+      "list": false,
+      "optional": false
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CustomerFollowTaskRule": {
+    "tasks": {
+      "model": "CustomerFollowTask",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerFollowUpMention": {},
+  "CustomerGroup": {
+    "parent": {
+      "model": "CustomerGroup",
+      "list": false,
+      "optional": true
+    },
+    "children": {
+      "model": "CustomerGroup",
+      "list": true,
+      "optional": false
+    },
+    "memberships": {
+      "model": "CustomerGroupMembership",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerGroupMembership": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "group": {
+      "model": "CustomerGroup",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerHistoryEvent": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerImportJob": {
+    "rows": {
+      "model": "CustomerImportRow",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerImportRow": {
+    "job": {
+      "model": "CustomerImportJob",
+      "list": false,
+      "optional": false
+    },
+    "importedCompany": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CustomerIntakeBlacklist": {},
+  "CustomerListPreference": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerMailReplyEvent": {
+    "sourceSync": {
+      "model": "EmailMessageSync",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerMailReplyTask": {
+    "rule": {
+      "model": "CustomerMailReplyTaskRule",
+      "list": false,
+      "optional": false
+    },
+    "sourceSync": {
+      "model": "EmailMessageSync",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CustomerMailReplyTaskRule": {
+    "tasks": {
+      "model": "CustomerMailReplyTask",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerMailTrailEntry": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerMailTrailRebuild": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerMatchingSettings": {},
+  "CustomerMonitorRun": {
+    "signals": {
+      "model": "CustomerMonitorSignal",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerMonitorSignal": {
+    "run": {
+      "model": "CustomerMonitorRun",
+      "list": false,
+      "optional": false
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerNumberSequence": {},
+  "CustomerOwnerTransferReceipt": {},
+  "CustomerPoolClaimLimit": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerPoolEvent": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "reason": {
+      "model": "CustomerPoolReason",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CustomerPoolGroup": {
+    "members": {
+      "model": "CustomerPoolGroupMember",
+      "list": true,
+      "optional": false
+    },
+    "companies": {
+      "model": "Company",
+      "list": true,
+      "optional": false
+    },
+    "defaultFor": {
+      "model": "CustomerPoolOrganizationSettings",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CustomerPoolGroupMember": {
+    "group": {
+      "model": "CustomerPoolGroup",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerPoolNotification": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerPoolOrganizationSettings": {
+    "defaultGroup": {
+      "model": "CustomerPoolGroup",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CustomerPoolOwnershipReview": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerPoolReason": {
+    "events": {
+      "model": "CustomerPoolEvent",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerPoolRule": {},
+  "CustomerPoolRuleRun": {},
+  "CustomerPoolSettings": {},
+  "CustomerPoolWhitelist": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerRecycleEntry": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerRecycleReceipt": {},
+  "CustomerRecycleState": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerResourceShare": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "recipient": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerSchedule": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    },
+    "createdBy": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "participants": {
+      "model": "CustomerScheduleParticipant",
+      "list": true,
+      "optional": false
+    },
+    "reminderNotices": {
+      "model": "CustomerScheduleReminderNotice",
+      "list": true,
+      "optional": false
+    },
+    "attachments": {
+      "model": "CustomerScheduleAttachment",
+      "list": true,
+      "optional": false
+    },
+    "occurrenceEdits": {
+      "model": "CustomerScheduleOccurrenceEdit",
+      "list": true,
+      "optional": false
+    },
+    "occurrenceEdit": {
+      "model": "CustomerScheduleOccurrenceEdit",
+      "list": false,
+      "optional": true
+    }
+  },
+  "CustomerScheduleAttachment": {
+    "schedule": {
+      "model": "CustomerSchedule",
+      "list": false,
+      "optional": false
+    },
+    "document": {
+      "model": "CustomerDocument",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerScheduleEditorPreference": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerScheduleNotificationPreference": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerScheduleOccurrenceEdit": {
+    "parent": {
+      "model": "CustomerSchedule",
+      "list": false,
+      "optional": false
+    },
+    "replacement": {
+      "model": "CustomerSchedule",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerScheduleParticipant": {
+    "schedule": {
+      "model": "CustomerSchedule",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerScheduleReminderNotice": {
+    "schedule": {
+      "model": "CustomerSchedule",
+      "list": false,
+      "optional": false
+    },
+    "recipient": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerSegment": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "CustomerSource": {
+    "parent": {
+      "model": "CustomerSource",
+      "list": false,
+      "optional": true
+    },
+    "children": {
+      "model": "CustomerSource",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerSourceDetail": {
+    "companies": {
+      "model": "Company",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerStage": {
+    "companies": {
+      "model": "Company",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerTag": {
+    "assignments": {
+      "model": "CustomerTagAssignment",
+      "list": true,
+      "optional": false
+    }
+  },
+  "CustomerTagAssignment": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "tag": {
+      "model": "CustomerTag",
+      "list": false,
+      "optional": false
+    }
+  },
+  "Deal": {
+    "emailThreads": {
+      "model": "EmailThread",
+      "list": true,
+      "optional": false
+    },
+    "conversations": {
+      "model": "AgentConversation",
+      "list": true,
+      "optional": false
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "owner": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "contacts": {
+      "model": "DealContact",
+      "list": true,
+      "optional": false
+    },
+    "activities": {
+      "model": "Activity",
+      "list": true,
+      "optional": false
+    },
+    "agentTasks": {
+      "model": "AgentTask",
+      "list": true,
+      "optional": false
+    },
+    "quotations": {
+      "model": "Quotation",
+      "list": true,
+      "optional": false
+    },
+    "samples": {
+      "model": "Sample",
+      "list": true,
+      "optional": false
+    },
+    "salesOrders": {
+      "model": "SalesOrder",
+      "list": true,
+      "optional": false
+    }
+  },
+  "DealContact": {
+    "deal": {
+      "model": "Deal",
+      "list": false,
+      "optional": false
+    },
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": false
+    }
+  },
+  "EmailAttachment": {
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    }
+  },
+  "EmailDraft": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "thread": {
+      "model": "EmailThread",
+      "list": false,
+      "optional": true
+    },
+    "currentAttempt": {
+      "model": "EmailSendAttempt",
+      "list": false,
+      "optional": true
+    },
+    "sendAttempts": {
+      "model": "EmailSendAttempt",
+      "list": true,
+      "optional": false
+    },
+    "attachments": {
+      "model": "EmailDraftAttachment",
+      "list": true,
+      "optional": false
+    },
+    "providerDraft": {
+      "model": "MailProviderDraft",
+      "list": false,
+      "optional": true
+    },
+    "sendJobs": {
+      "model": "MailSendJob",
+      "list": true,
+      "optional": false
+    }
+  },
+  "EmailDraftAttachment": {
+    "draft": {
+      "model": "EmailDraft",
+      "list": false,
+      "optional": false
+    }
+  },
+  "EmailMessage": {
+    "websiteInquiry": {
+      "model": "WebsiteInquiry",
+      "list": false,
+      "optional": true
+    },
+    "sourceQuotations": {
+      "model": "Quotation",
+      "list": true,
+      "optional": false
+    },
+    "distributions": {
+      "model": "MailDistribution",
+      "list": true,
+      "optional": false
+    },
+    "filingAdvices": {
+      "model": "CustomerFilingAdvice",
+      "list": true,
+      "optional": false
+    },
+    "mailTrailEntries": {
+      "model": "CustomerMailTrailEntry",
+      "list": true,
+      "optional": false
+    },
+    "autoReplyEvents": {
+      "model": "MailAutoReplyEvent",
+      "list": true,
+      "optional": false
+    },
+    "readReceipts": {
+      "model": "MailReadReceipt",
+      "list": true,
+      "optional": false
+    },
+    "thread": {
+      "model": "EmailThread",
+      "list": false,
+      "optional": false
+    },
+    "zohoMailboxFolder": {
+      "model": "ZohoMailboxFolder",
+      "list": false,
+      "optional": true
+    },
+    "replyParent": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": true
+    },
+    "replies": {
+      "model": "EmailMessage",
+      "list": true,
+      "optional": false
+    },
+    "attachments": {
+      "model": "EmailAttachment",
+      "list": true,
+      "optional": false
+    },
+    "syncs": {
+      "model": "EmailMessageSync",
+      "list": true,
+      "optional": false
+    },
+    "folderCopies": {
+      "model": "EmailMessageFolder",
+      "list": true,
+      "optional": false
+    },
+    "personalStates": {
+      "model": "MailPersonalState",
+      "list": true,
+      "optional": false
+    },
+    "summaries": {
+      "model": "MailSummary",
+      "list": true,
+      "optional": false
+    },
+    "personalLabels": {
+      "model": "MailLabelMessage",
+      "list": true,
+      "optional": false
+    }
+  },
+  "EmailMessageFolder": {
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    },
+    "folder": {
+      "model": "ZohoMailboxFolder",
+      "list": false,
+      "optional": false
+    }
+  },
+  "EmailMessageSync": {
+    "customerReplyTasks": {
+      "model": "CustomerMailReplyTask",
+      "list": true,
+      "optional": false
+    },
+    "customerReplyEvent": {
+      "model": "CustomerMailReplyEvent",
+      "list": false,
+      "optional": true
+    },
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": true
+    },
+    "folder": {
+      "model": "MailboxAccountFolder",
+      "list": false,
+      "optional": true
+    },
+    "labels": {
+      "model": "EmailMessageSyncLabel",
+      "list": true,
+      "optional": false
+    }
+  },
+  "EmailMessageSyncLabel": {
+    "sync": {
+      "model": "EmailMessageSync",
+      "list": false,
+      "optional": false
+    },
+    "folder": {
+      "model": "MailboxAccountFolder",
+      "list": false,
+      "optional": false
+    }
+  },
+  "EmailSendAttempt": {
+    "readReceipts": {
+      "model": "MailReadReceipt",
+      "list": true,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "draft": {
+      "model": "EmailDraft",
+      "list": false,
+      "optional": true
+    },
+    "currentDraft": {
+      "model": "EmailDraft",
+      "list": false,
+      "optional": true
+    },
+    "attachments": {
+      "model": "EmailSendAttemptAttachment",
+      "list": true,
+      "optional": false
+    },
+    "tracking": {
+      "model": "MailTracking",
+      "list": false,
+      "optional": true
+    }
+  },
+  "EmailSendAttemptAttachment": {
+    "attempt": {
+      "model": "EmailSendAttempt",
+      "list": false,
+      "optional": false
+    }
+  },
+  "EmailThread": {
+    "filingAdvices": {
+      "model": "CustomerFilingAdvice",
+      "list": true,
+      "optional": false
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    },
+    "contact": {
+      "model": "Contact",
+      "list": false,
+      "optional": true
+    },
+    "deal": {
+      "model": "Deal",
+      "list": false,
+      "optional": true
+    },
+    "messages": {
+      "model": "EmailMessage",
+      "list": true,
+      "optional": false
+    },
+    "activity": {
+      "model": "Activity",
+      "list": false,
+      "optional": true
+    },
+    "drafts": {
+      "model": "EmailDraft",
+      "list": true,
+      "optional": false
+    },
+    "agentTasks": {
+      "model": "AgentTask",
+      "list": true,
+      "optional": false
+    },
+    "work": {
+      "model": "MailWork",
+      "list": false,
+      "optional": true
+    }
+  },
+  "FumengTradeAttachment": {
+    "salesOrder": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": true
+    },
+    "logisticsCompany": {
+      "model": "LogisticsCompany",
+      "list": false,
+      "optional": true
+    }
+  },
+  "FundAccount": {
+    "supplierPayments": {
+      "model": "SupplierPayment",
+      "list": true,
+      "optional": false
+    },
+    "receipts": {
+      "model": "Receipt",
+      "list": true,
+      "optional": false
+    }
+  },
+  "Invitation": {
+    "organization": {
+      "model": "Organization",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "LogisticsBankAccount": {
+    "logisticsCompany": {
+      "model": "LogisticsCompany",
+      "list": false,
+      "optional": false
+    }
+  },
+  "LogisticsCompany": {
+    "contacts": {
+      "model": "LogisticsContact",
+      "list": true,
+      "optional": false
+    },
+    "bankAccounts": {
+      "model": "LogisticsBankAccount",
+      "list": true,
+      "optional": false
+    },
+    "shipments": {
+      "model": "Shipment",
+      "list": true,
+      "optional": false
+    },
+    "archiveAttachments": {
+      "model": "FumengTradeAttachment",
+      "list": true,
+      "optional": false
+    }
+  },
+  "LogisticsContact": {
+    "logisticsCompany": {
+      "model": "LogisticsCompany",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailAddressBookEntry": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailAutoDistributionConfig": {},
+  "MailAutoDistributionEvent": {},
+  "MailAutoReplyDelivery": {
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailAutoReplyEvent": {
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": false
+    },
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailAutoReplyPreference": {
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailAutoReplyRecipientState": {
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailBlacklist": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailboxAccount": {
+    "providerDrafts": {
+      "model": "MailProviderDraft",
+      "list": true,
+      "optional": false
+    },
+    "readReceipts": {
+      "model": "MailReadReceipt",
+      "list": true,
+      "optional": false
+    },
+    "autoReplyPreference": {
+      "model": "MailAutoReplyPreference",
+      "list": false,
+      "optional": true
+    },
+    "autoReplyRecipientStates": {
+      "model": "MailAutoReplyRecipientState",
+      "list": true,
+      "optional": false
+    },
+    "autoReplyDeliveries": {
+      "model": "MailAutoReplyDelivery",
+      "list": true,
+      "optional": false
+    },
+    "autoReplyEvents": {
+      "model": "MailAutoReplyEvent",
+      "list": true,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "legacyZohoMailbox": {
+      "model": "ZohoMailbox",
+      "list": false,
+      "optional": true
+    },
+    "oauthAccount": {
+      "model": "Account",
+      "list": false,
+      "optional": true
+    },
+    "aliases": {
+      "model": "MailboxAlias",
+      "list": true,
+      "optional": false
+    },
+    "grants": {
+      "model": "MailboxAccountGrant",
+      "list": true,
+      "optional": false
+    },
+    "folders": {
+      "model": "MailboxAccountFolder",
+      "list": true,
+      "optional": false
+    },
+    "syncs": {
+      "model": "MailboxSync",
+      "list": true,
+      "optional": false
+    },
+    "messageSyncs": {
+      "model": "EmailMessageSync",
+      "list": true,
+      "optional": false
+    }
+  },
+  "MailboxAccountFolder": {
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": false
+    },
+    "messageSyncs": {
+      "model": "EmailMessageSync",
+      "list": true,
+      "optional": false
+    },
+    "labels": {
+      "model": "EmailMessageSyncLabel",
+      "list": true,
+      "optional": false
+    }
+  },
+  "MailboxAccountGrant": {
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": false
+    },
+    "recipient": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailboxAlias": {
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailboxShare": {
+    "owner": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "recipient": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailboxSync": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": true
+    }
+  },
+  "MailBulkJob": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "jobs": {
+      "model": "MailSendJob",
+      "list": true,
+      "optional": false
+    }
+  },
+  "MailCopyDeletion": {},
+  "MailDistribution": {
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailFolder": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "parent": {
+      "model": "MailFolder",
+      "list": false,
+      "optional": true
+    },
+    "children": {
+      "model": "MailFolder",
+      "list": true,
+      "optional": false
+    },
+    "states": {
+      "model": "MailPersonalState",
+      "list": true,
+      "optional": false
+    }
+  },
+  "MailImportEntry": {
+    "job": {
+      "model": "MailImportJob",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailImportJob": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "entries": {
+      "model": "MailImportEntry",
+      "list": true,
+      "optional": false
+    }
+  },
+  "MailLabel": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "messages": {
+      "model": "MailLabelMessage",
+      "list": true,
+      "optional": false
+    }
+  },
+  "MailLabelMessage": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "label": {
+      "model": "MailLabel",
+      "list": false,
+      "optional": false
+    },
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailLibraryAsset": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailOwnerTransferConfig": {},
+  "MailOwnerTransferGrant": {},
+  "MailOwnerTransferJob": {},
+  "MailPersonalState": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    },
+    "folder": {
+      "model": "MailFolder",
+      "list": false,
+      "optional": true
+    }
+  },
+  "MailPreference": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailProviderDraft": {
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": false
+    },
+    "draft": {
+      "model": "EmailDraft",
+      "list": false,
+      "optional": true
+    }
+  },
+  "MailPushSubscription": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailQuickText": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailReadReceipt": {
+    "attempt": {
+      "model": "EmailSendAttempt",
+      "list": false,
+      "optional": false
+    },
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    },
+    "mailboxAccount": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailResearchRun": {
+    "source": {
+      "model": "MailResearchSource",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailResearchSource": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "runs": {
+      "model": "MailResearchRun",
+      "list": true,
+      "optional": false
+    }
+  },
+  "MailRule": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailSalesAnalysis": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailSendJob": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "draft": {
+      "model": "EmailDraft",
+      "list": false,
+      "optional": false
+    },
+    "bulk": {
+      "model": "MailBulkJob",
+      "list": false,
+      "optional": true
+    }
+  },
+  "MailSignature": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailSummary": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailTemplate": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailTracking": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "attempt": {
+      "model": "EmailSendAttempt",
+      "list": false,
+      "optional": false
+    },
+    "events": {
+      "model": "MailTrackingEvent",
+      "list": true,
+      "optional": false
+    }
+  },
+  "MailTrackingEvent": {
+    "tracking": {
+      "model": "MailTracking",
+      "list": false,
+      "optional": false
+    }
+  },
+  "MailWork": {
+    "thread": {
+      "model": "EmailThread",
+      "list": false,
+      "optional": false
+    },
+    "owner": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "events": {
+      "model": "MailWorkEvent",
+      "list": true,
+      "optional": false
+    }
+  },
+  "MailWorkEvent": {
+    "work": {
+      "model": "MailWork",
+      "list": false,
+      "optional": false
+    }
+  },
+  "Member": {
+    "organization": {
+      "model": "Organization",
+      "list": false,
+      "optional": false
+    },
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "OrderExchangeRate": {
+    "updatedBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    }
+  },
+  "OrderExchangeRateRule": {},
+  "OrderFeeItem": {
+    "orderFees": {
+      "model": "SalesOrderFee",
+      "list": true,
+      "optional": false
+    }
+  },
+  "OrderFundAccount": {
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    }
+  },
+  "OrderPaymentPlan": {
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    },
+    "paymentPlan": {
+      "model": "PaymentPlanTemplate",
+      "list": false,
+      "optional": false
+    }
+  },
+  "Organization": {
+    "partnerReviewPolicy": {
+      "model": "PartnerReviewPolicy",
+      "list": false,
+      "optional": true
+    },
+    "productCategoryCatalog": {
+      "model": "ProductCategoryCatalog",
+      "list": false,
+      "optional": true
+    },
+    "products": {
+      "model": "ProductCatalogEntry",
+      "list": true,
+      "optional": false
+    },
+    "productNumberSequence": {
+      "model": "ProductNumberSequence",
+      "list": false,
+      "optional": true
+    },
+    "productSpecificationGroups": {
+      "model": "ProductSpecificationGroup",
+      "list": true,
+      "optional": false
+    },
+    "productSpecifications": {
+      "model": "ProductSpecification",
+      "list": true,
+      "optional": false
+    },
+    "members": {
+      "model": "Member",
+      "list": true,
+      "optional": false
+    },
+    "invitations": {
+      "model": "Invitation",
+      "list": true,
+      "optional": false
+    }
+  },
+  "PartnerReview": {
+    "applicant": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "reviewer": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    }
+  },
+  "PartnerReviewPolicy": {
+    "organization": {
+      "model": "Organization",
+      "list": false,
+      "optional": false
+    },
+    "reviewer": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    }
+  },
+  "Payment": {
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    },
+    "receiptAllocation": {
+      "model": "ReceiptAllocation",
+      "list": false,
+      "optional": true
+    }
+  },
+  "PaymentPlanTemplate": {
+    "orders": {
+      "model": "OrderPaymentPlan",
+      "list": true,
+      "optional": false
+    }
+  },
+  "PaymentRequest": {
+    "owner": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "submittedBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "approver": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "backupApprover": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "approvedBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "supplier": {
+      "model": "Supplier",
+      "list": false,
+      "optional": true
+    },
+    "purchaseOrder": {
+      "model": "PurchaseOrder",
+      "list": false,
+      "optional": true
+    },
+    "orders": {
+      "model": "PaymentRequestOrder",
+      "list": true,
+      "optional": false
+    },
+    "payments": {
+      "model": "SupplierPayment",
+      "list": true,
+      "optional": false
+    },
+    "history": {
+      "model": "PaymentRequestHistory",
+      "list": true,
+      "optional": false
+    },
+    "documents": {
+      "model": "PaymentRequestDocument",
+      "list": true,
+      "optional": false
+    }
+  },
+  "PaymentRequestDocument": {
+    "paymentRequest": {
+      "model": "PaymentRequest",
+      "list": false,
+      "optional": false
+    }
+  },
+  "PaymentRequestHistory": {
+    "paymentRequest": {
+      "model": "PaymentRequest",
+      "list": false,
+      "optional": false
+    }
+  },
+  "PaymentRequestOrder": {
+    "paymentRequest": {
+      "model": "PaymentRequest",
+      "list": false,
+      "optional": false
+    },
+    "salesOrder": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    }
+  },
+  "PaymentRequestSequence": {},
+  "ProductBundleItem": {
+    "parent": {
+      "model": "ProductCatalogEntry",
+      "list": false,
+      "optional": false
+    },
+    "child": {
+      "model": "ProductCatalogEntry",
+      "list": false,
+      "optional": false
+    },
+    "variant": {
+      "model": "ProductVariant",
+      "list": false,
+      "optional": true
+    }
+  },
+  "ProductCatalogEntry": {
+    "variants": {
+      "model": "ProductVariant",
+      "list": true,
+      "optional": false
+    },
+    "supplierProducts": {
+      "model": "SupplierProduct",
+      "list": true,
+      "optional": false
+    },
+    "purchaseItems": {
+      "model": "PurchaseOrderItem",
+      "list": true,
+      "optional": false
+    },
+    "salesOrderItems": {
+      "model": "SalesOrderItem",
+      "list": true,
+      "optional": false
+    },
+    "quotationItems": {
+      "model": "QuotationItem",
+      "list": true,
+      "optional": false
+    },
+    "sampleItems": {
+      "model": "SampleItem",
+      "list": true,
+      "optional": false
+    },
+    "pricing": {
+      "model": "ProductPricing",
+      "list": false,
+      "optional": true
+    },
+    "bundleItems": {
+      "model": "ProductBundleItem",
+      "list": true,
+      "optional": false
+    },
+    "usedInBundles": {
+      "model": "ProductBundleItem",
+      "list": true,
+      "optional": false
+    },
+    "organization": {
+      "model": "Organization",
+      "list": false,
+      "optional": false
+    }
+  },
+  "ProductCategoryCatalog": {
+    "organization": {
+      "model": "Organization",
+      "list": false,
+      "optional": false
+    }
+  },
+  "ProductNumberSequence": {
+    "organization": {
+      "model": "Organization",
+      "list": false,
+      "optional": false
+    }
+  },
+  "ProductPriceTier": {
+    "pricing": {
+      "model": "ProductPricing",
+      "list": false,
+      "optional": false
+    }
+  },
+  "ProductPricing": {
+    "product": {
+      "model": "ProductCatalogEntry",
+      "list": false,
+      "optional": false
+    },
+    "tiers": {
+      "model": "ProductPriceTier",
+      "list": true,
+      "optional": false
+    }
+  },
+  "ProductSpecification": {
+    "organization": {
+      "model": "Organization",
+      "list": false,
+      "optional": false
+    },
+    "group": {
+      "model": "ProductSpecificationGroup",
+      "list": false,
+      "optional": true
+    },
+    "values": {
+      "model": "ProductSpecificationValue",
+      "list": true,
+      "optional": false
+    },
+    "variantSelections": {
+      "model": "ProductVariantSelection",
+      "list": true,
+      "optional": false
+    }
+  },
+  "ProductSpecificationGroup": {
+    "organization": {
+      "model": "Organization",
+      "list": false,
+      "optional": false
+    },
+    "specifications": {
+      "model": "ProductSpecification",
+      "list": true,
+      "optional": false
+    }
+  },
+  "ProductSpecificationValue": {
+    "specification": {
+      "model": "ProductSpecification",
+      "list": false,
+      "optional": false
+    },
+    "variantSelections": {
+      "model": "ProductVariantSelection",
+      "list": true,
+      "optional": false
+    }
+  },
+  "ProductVariant": {
+    "product": {
+      "model": "ProductCatalogEntry",
+      "list": false,
+      "optional": false
+    },
+    "selections": {
+      "model": "ProductVariantSelection",
+      "list": true,
+      "optional": false
+    },
+    "usedInBundles": {
+      "model": "ProductBundleItem",
+      "list": true,
+      "optional": false
+    }
+  },
+  "ProductVariantSelection": {
+    "variant": {
+      "model": "ProductVariant",
+      "list": false,
+      "optional": false
+    },
+    "specification": {
+      "model": "ProductSpecification",
+      "list": false,
+      "optional": false
+    },
+    "value": {
+      "model": "ProductSpecificationValue",
+      "list": false,
+      "optional": false
+    }
+  },
+  "PurchaseOrder": {
+    "owner": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "submittedBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "approver": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "backupApprover": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "approvedBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "supplier": {
+      "model": "Supplier",
+      "list": false,
+      "optional": true
+    },
+    "items": {
+      "model": "PurchaseOrderItem",
+      "list": true,
+      "optional": false
+    },
+    "history": {
+      "model": "PurchaseOrderStatusHistory",
+      "list": true,
+      "optional": false
+    },
+    "paymentRequests": {
+      "model": "PaymentRequest",
+      "list": true,
+      "optional": false
+    }
+  },
+  "PurchaseOrderItem": {
+    "order": {
+      "model": "PurchaseOrder",
+      "list": false,
+      "optional": false
+    },
+    "salesOrderItem": {
+      "model": "SalesOrderItem",
+      "list": false,
+      "optional": true
+    },
+    "product": {
+      "model": "ProductCatalogEntry",
+      "list": false,
+      "optional": true
+    },
+    "supplierProduct": {
+      "model": "SupplierProduct",
+      "list": false,
+      "optional": true
+    }
+  },
+  "PurchaseOrderSequence": {},
+  "PurchaseOrderStatusHistory": {
+    "order": {
+      "model": "PurchaseOrder",
+      "list": false,
+      "optional": false
+    }
+  },
+  "Quotation": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "deal": {
+      "model": "Deal",
+      "list": false,
+      "optional": true
+    },
+    "parentQuotation": {
+      "model": "Quotation",
+      "list": false,
+      "optional": true
+    },
+    "revisions": {
+      "model": "Quotation",
+      "list": true,
+      "optional": false
+    },
+    "sourceDocument": {
+      "model": "CustomerDocument",
+      "list": false,
+      "optional": true
+    },
+    "sourceEmailMessage": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": true
+    },
+    "createdBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "items": {
+      "model": "QuotationItem",
+      "list": true,
+      "optional": false
+    },
+    "salesOrder": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": true
+    }
+  },
+  "QuotationItem": {
+    "quotation": {
+      "model": "Quotation",
+      "list": false,
+      "optional": false
+    },
+    "product": {
+      "model": "ProductCatalogEntry",
+      "list": false,
+      "optional": true
+    }
+  },
+  "RateLimit": {},
+  "Receipt": {
+    "createdBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "voidedBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "sample": {
+      "model": "Sample",
+      "list": false,
+      "optional": true
+    },
+    "fundAccount": {
+      "model": "FundAccount",
+      "list": false,
+      "optional": false
+    },
+    "allocations": {
+      "model": "ReceiptAllocation",
+      "list": true,
+      "optional": false
+    }
+  },
+  "ReceiptAllocation": {
+    "receipt": {
+      "model": "Receipt",
+      "list": false,
+      "optional": false
+    },
+    "salesOrder": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    },
+    "payment": {
+      "model": "Payment",
+      "list": false,
+      "optional": true
+    },
+    "sampleFeeCreditRequest": {
+      "model": "SampleFeeCreditRequest",
+      "list": false,
+      "optional": true
+    }
+  },
+  "ReceiptSequence": {},
+  "SalesGuideConfig": {},
+  "SalesGuideImport": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SalesGuideItem": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SalesOrder": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "deal": {
+      "model": "Deal",
+      "list": false,
+      "optional": true
+    },
+    "quotation": {
+      "model": "Quotation",
+      "list": false,
+      "optional": true
+    },
+    "statusOption": {
+      "model": "SalesOrderStatusOption",
+      "list": false,
+      "optional": true
+    },
+    "performanceOwner": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "merchandiser": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "fumengContract": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": true
+    },
+    "fumengCurrentOrder": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": true
+    },
+    "paymentPlan": {
+      "model": "OrderPaymentPlan",
+      "list": false,
+      "optional": true
+    },
+    "fundAccount": {
+      "model": "OrderFundAccount",
+      "list": false,
+      "optional": true
+    },
+    "sampleRevisions": {
+      "model": "SalesOrderSampleRevision",
+      "list": true,
+      "optional": false
+    },
+    "items": {
+      "model": "SalesOrderItem",
+      "list": true,
+      "optional": false
+    },
+    "milestones": {
+      "model": "SalesOrderMilestone",
+      "list": true,
+      "optional": false
+    },
+    "approvalEvents": {
+      "model": "SalesOrderApprovalEvent",
+      "list": true,
+      "optional": false
+    },
+    "statusHistory": {
+      "model": "SalesOrderStatusHistory",
+      "list": true,
+      "optional": false
+    },
+    "shipmentOrders": {
+      "model": "ShipmentOrder",
+      "list": true,
+      "optional": false
+    },
+    "archiveAttachments": {
+      "model": "FumengTradeAttachment",
+      "list": true,
+      "optional": false
+    },
+    "fees": {
+      "model": "SalesOrderFee",
+      "list": true,
+      "optional": false
+    },
+    "payments": {
+      "model": "Payment",
+      "list": true,
+      "optional": false
+    },
+    "paymentRequestOrders": {
+      "model": "PaymentRequestOrder",
+      "list": true,
+      "optional": false
+    },
+    "receiptAllocations": {
+      "model": "ReceiptAllocation",
+      "list": true,
+      "optional": false
+    },
+    "sampleFeeCreditRequests": {
+      "model": "SampleFeeCreditRequest",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SalesOrderApprovalEvent": {
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SalesOrderBlockedTransition": {
+    "from": {
+      "model": "SalesOrderStatusOption",
+      "list": false,
+      "optional": false
+    },
+    "to": {
+      "model": "SalesOrderStatusOption",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SalesOrderDocumentGeneration": {
+    "templateVersion": {
+      "model": "SalesOrderDocumentTemplateVersion",
+      "list": false,
+      "optional": false
+    },
+    "document": {
+      "model": "CustomerDocument",
+      "list": false,
+      "optional": true
+    }
+  },
+  "SalesOrderDocumentNumberReservation": {},
+  "SalesOrderDocumentSequence": {},
+  "SalesOrderDocumentTemplate": {
+    "revisions": {
+      "model": "SalesOrderDocumentTemplateVersion",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SalesOrderDocumentTemplateVersion": {
+    "template": {
+      "model": "SalesOrderDocumentTemplate",
+      "list": false,
+      "optional": false
+    },
+    "generations": {
+      "model": "SalesOrderDocumentGeneration",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SalesOrderFee": {
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    },
+    "feeItem": {
+      "model": "OrderFeeItem",
+      "list": false,
+      "optional": true
+    }
+  },
+  "SalesOrderItem": {
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    },
+    "product": {
+      "model": "ProductCatalogEntry",
+      "list": false,
+      "optional": true
+    },
+    "purchaseItems": {
+      "model": "PurchaseOrderItem",
+      "list": true,
+      "optional": false
+    },
+    "shipmentItems": {
+      "model": "ShipmentItem",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SalesOrderMilestone": {
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SalesOrderSampleRevision": {
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    },
+    "revision": {
+      "model": "SampleRevision",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SalesOrderStatusHistory": {
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SalesOrderStatusOption": {
+    "orders": {
+      "model": "SalesOrder",
+      "list": true,
+      "optional": false
+    },
+    "blockedOutgoing": {
+      "model": "SalesOrderBlockedTransition",
+      "list": true,
+      "optional": false
+    },
+    "blockedIncoming": {
+      "model": "SalesOrderBlockedTransition",
+      "list": true,
+      "optional": false
+    }
+  },
+  "Sample": {
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "deal": {
+      "model": "Deal",
+      "list": false,
+      "optional": true
+    },
+    "receipts": {
+      "model": "Receipt",
+      "list": true,
+      "optional": false
+    },
+    "feeCreditRequests": {
+      "model": "SampleFeeCreditRequest",
+      "list": true,
+      "optional": false
+    },
+    "items": {
+      "model": "SampleItem",
+      "list": true,
+      "optional": false
+    },
+    "revisions": {
+      "model": "SampleRevision",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SampleFeeCreditRequest": {
+    "sample": {
+      "model": "Sample",
+      "list": false,
+      "optional": false
+    },
+    "salesOrder": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    },
+    "allocations": {
+      "model": "ReceiptAllocation",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SampleItem": {
+    "sample": {
+      "model": "Sample",
+      "list": false,
+      "optional": false
+    },
+    "revision": {
+      "model": "SampleRevision",
+      "list": false,
+      "optional": true
+    },
+    "product": {
+      "model": "ProductCatalogEntry",
+      "list": false,
+      "optional": true
+    }
+  },
+  "SampleRevision": {
+    "sample": {
+      "model": "Sample",
+      "list": false,
+      "optional": false
+    },
+    "items": {
+      "model": "SampleItem",
+      "list": true,
+      "optional": false
+    },
+    "documents": {
+      "model": "SampleRevisionDocument",
+      "list": true,
+      "optional": false
+    },
+    "orders": {
+      "model": "SalesOrderSampleRevision",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SampleRevisionDocument": {
+    "revision": {
+      "model": "SampleRevision",
+      "list": false,
+      "optional": false
+    },
+    "document": {
+      "model": "CustomerDocument",
+      "list": false,
+      "optional": false
+    }
+  },
+  "Session": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "Shipment": {
+    "owner": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "company": {
+      "model": "Company",
+      "list": false,
+      "optional": false
+    },
+    "logisticsCompany": {
+      "model": "LogisticsCompany",
+      "list": false,
+      "optional": true
+    },
+    "orders": {
+      "model": "ShipmentOrder",
+      "list": true,
+      "optional": false
+    },
+    "items": {
+      "model": "ShipmentItem",
+      "list": true,
+      "optional": false
+    },
+    "history": {
+      "model": "ShipmentStatusHistory",
+      "list": true,
+      "optional": false
+    }
+  },
+  "ShipmentItem": {
+    "shipment": {
+      "model": "Shipment",
+      "list": false,
+      "optional": false
+    },
+    "orderLink": {
+      "model": "ShipmentOrder",
+      "list": false,
+      "optional": false
+    },
+    "salesOrderItem": {
+      "model": "SalesOrderItem",
+      "list": false,
+      "optional": true
+    }
+  },
+  "ShipmentOrder": {
+    "shipment": {
+      "model": "Shipment",
+      "list": false,
+      "optional": false
+    },
+    "order": {
+      "model": "SalesOrder",
+      "list": false,
+      "optional": false
+    },
+    "items": {
+      "model": "ShipmentItem",
+      "list": true,
+      "optional": false
+    }
+  },
+  "ShipmentSequence": {},
+  "ShipmentStatusHistory": {
+    "shipment": {
+      "model": "Shipment",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SsoProvider": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    }
+  },
+  "Supplier": {
+    "contacts": {
+      "model": "SupplierContact",
+      "list": true,
+      "optional": false
+    },
+    "accounts": {
+      "model": "SupplierBankAccount",
+      "list": true,
+      "optional": false
+    },
+    "products": {
+      "model": "SupplierProduct",
+      "list": true,
+      "optional": false
+    },
+    "documents": {
+      "model": "SupplierDocument",
+      "list": true,
+      "optional": false
+    },
+    "purchaseOrders": {
+      "model": "PurchaseOrder",
+      "list": true,
+      "optional": false
+    },
+    "paymentRequests": {
+      "model": "PaymentRequest",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SupplierBankAccount": {
+    "supplier": {
+      "model": "Supplier",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SupplierContact": {
+    "supplier": {
+      "model": "Supplier",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SupplierDocument": {
+    "supplier": {
+      "model": "Supplier",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SupplierPayment": {
+    "paidBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "voidedBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "paymentRequest": {
+      "model": "PaymentRequest",
+      "list": false,
+      "optional": true
+    },
+    "fundAccount": {
+      "model": "FundAccount",
+      "list": false,
+      "optional": true
+    }
+  },
+  "SupplierProduct": {
+    "supplier": {
+      "model": "Supplier",
+      "list": false,
+      "optional": false
+    },
+    "product": {
+      "model": "ProductCatalogEntry",
+      "list": false,
+      "optional": false
+    },
+    "prices": {
+      "model": "SupplierProductPrice",
+      "list": true,
+      "optional": false
+    },
+    "purchaseItems": {
+      "model": "PurchaseOrderItem",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SupplierProductPrice": {
+    "supplierProduct": {
+      "model": "SupplierProduct",
+      "list": false,
+      "optional": false
+    }
+  },
+  "SuppressedContact": {},
+  "SuppressedDomain": {},
+  "SystemFeedback": {
+    "author": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "resolvedBy": {
+      "model": "User",
+      "list": false,
+      "optional": true
+    },
+    "attachments": {
+      "model": "SystemFeedbackAttachment",
+      "list": true,
+      "optional": false
+    }
+  },
+  "SystemFeedbackAttachment": {
+    "feedback": {
+      "model": "SystemFeedback",
+      "list": false,
+      "optional": false
+    }
+  },
+  "User": {
+    "websiteInquiryReminderReads": {
+      "model": "WebsiteInquiryReminderRead",
+      "list": true,
+      "optional": false
+    },
+    "createdQuotations": {
+      "model": "Quotation",
+      "list": true,
+      "optional": false
+    },
+    "purchaseOrderAsOwner": {
+      "model": "PurchaseOrder",
+      "list": true,
+      "optional": false
+    },
+    "purchaseOrderAsSubmittedBy": {
+      "model": "PurchaseOrder",
+      "list": true,
+      "optional": false
+    },
+    "purchaseOrderAsApprover": {
+      "model": "PurchaseOrder",
+      "list": true,
+      "optional": false
+    },
+    "purchaseOrderAsBackupApprover": {
+      "model": "PurchaseOrder",
+      "list": true,
+      "optional": false
+    },
+    "purchaseOrderAsApprovedBy": {
+      "model": "PurchaseOrder",
+      "list": true,
+      "optional": false
+    },
+    "paymentRequestAsOwner": {
+      "model": "PaymentRequest",
+      "list": true,
+      "optional": false
+    },
+    "paymentRequestAsSubmittedBy": {
+      "model": "PaymentRequest",
+      "list": true,
+      "optional": false
+    },
+    "paymentRequestAsApprover": {
+      "model": "PaymentRequest",
+      "list": true,
+      "optional": false
+    },
+    "paymentRequestAsBackupApprover": {
+      "model": "PaymentRequest",
+      "list": true,
+      "optional": false
+    },
+    "paymentRequestAsApprovedBy": {
+      "model": "PaymentRequest",
+      "list": true,
+      "optional": false
+    },
+    "supplierPaymentAsPaidBy": {
+      "model": "SupplierPayment",
+      "list": true,
+      "optional": false
+    },
+    "supplierPaymentAsVoidedBy": {
+      "model": "SupplierPayment",
+      "list": true,
+      "optional": false
+    },
+    "shipmentAsOwner": {
+      "model": "Shipment",
+      "list": true,
+      "optional": false
+    },
+    "receiptAsCreatedBy": {
+      "model": "Receipt",
+      "list": true,
+      "optional": false
+    },
+    "receiptAsVoidedBy": {
+      "model": "Receipt",
+      "list": true,
+      "optional": false
+    },
+    "designatedPartnerReviews": {
+      "model": "PartnerReviewPolicy",
+      "list": true,
+      "optional": false
+    },
+    "submittedPartnerReviews": {
+      "model": "PartnerReview",
+      "list": true,
+      "optional": false
+    },
+    "decidedPartnerReviews": {
+      "model": "PartnerReview",
+      "list": true,
+      "optional": false
+    },
+    "crmAiCalls": {
+      "model": "CrmAiCall",
+      "list": true,
+      "optional": false
+    },
+    "mailResearchSources": {
+      "model": "MailResearchSource",
+      "list": true,
+      "optional": false
+    },
+    "mailSalesAnalyses": {
+      "model": "MailSalesAnalysis",
+      "list": true,
+      "optional": false
+    },
+    "salesGuideItems": {
+      "model": "SalesGuideItem",
+      "list": true,
+      "optional": false
+    },
+    "salesGuideImports": {
+      "model": "SalesGuideImport",
+      "list": true,
+      "optional": false
+    },
+    "filingAdvices": {
+      "model": "CustomerFilingAdvice",
+      "list": true,
+      "optional": false
+    },
+    "filingAdvicePreference": {
+      "model": "CustomerFilingAdvicePreference",
+      "list": false,
+      "optional": true
+    },
+    "mailTrailRebuilds": {
+      "model": "CustomerMailTrailRebuild",
+      "list": true,
+      "optional": false
+    },
+    "mailTrailEntries": {
+      "model": "CustomerMailTrailEntry",
+      "list": true,
+      "optional": false
+    },
+    "customerPoolMemberships": {
+      "model": "CustomerPoolGroupMember",
+      "list": true,
+      "optional": false
+    },
+    "customerDuplicateSearchPreference": {
+      "model": "CustomerDuplicateSearchPreference",
+      "list": false,
+      "optional": true
+    },
+    "workbenchReminderPreference": {
+      "model": "WorkbenchReminderPreference",
+      "list": false,
+      "optional": true
+    },
+    "customerListPreferences": {
+      "model": "CustomerListPreference",
+      "list": true,
+      "optional": false
+    },
+    "sessions": {
+      "model": "Session",
+      "list": true,
+      "optional": false
+    },
+    "accounts": {
+      "model": "Account",
+      "list": true,
+      "optional": false
+    },
+    "ownedCompanies": {
+      "model": "Company",
+      "list": true,
+      "optional": false
+    },
+    "customerFollows": {
+      "model": "CustomerFollow",
+      "list": true,
+      "optional": false
+    },
+    "customerFollowing": {
+      "model": "CustomerFollower",
+      "list": true,
+      "optional": false
+    },
+    "customerPoolClaimLimits": {
+      "model": "CustomerPoolClaimLimit",
+      "list": true,
+      "optional": false
+    },
+    "customerPoolWhitelist": {
+      "model": "CustomerPoolWhitelist",
+      "list": false,
+      "optional": true
+    },
+    "customerCapacityLimit": {
+      "model": "CustomerCapacityLimit",
+      "list": false,
+      "optional": true
+    },
+    "customerResourceShares": {
+      "model": "CustomerResourceShare",
+      "list": true,
+      "optional": false
+    },
+    "customerSegments": {
+      "model": "CustomerSegment",
+      "list": true,
+      "optional": false
+    },
+    "customerExportJobs": {
+      "model": "CustomerExportJob",
+      "list": true,
+      "optional": false
+    },
+    "createdCustomerSchedules": {
+      "model": "CustomerSchedule",
+      "list": true,
+      "optional": false
+    },
+    "customerScheduleParticipants": {
+      "model": "CustomerScheduleParticipant",
+      "list": true,
+      "optional": false
+    },
+    "customerScheduleReminderNotices": {
+      "model": "CustomerScheduleReminderNotice",
+      "list": true,
+      "optional": false
+    },
+    "customerScheduleNotificationPreference": {
+      "model": "CustomerScheduleNotificationPreference",
+      "list": false,
+      "optional": true
+    },
+    "customerScheduleEditorPreference": {
+      "model": "CustomerScheduleEditorPreference",
+      "list": false,
+      "optional": true
+    },
+    "mailReadReceipts": {
+      "model": "MailReadReceipt",
+      "list": true,
+      "optional": false
+    },
+    "ownedContacts": {
+      "model": "Contact",
+      "list": true,
+      "optional": false
+    },
+    "ownedDeals": {
+      "model": "Deal",
+      "list": true,
+      "optional": false
+    },
+    "performanceOrders": {
+      "model": "SalesOrder",
+      "list": true,
+      "optional": false
+    },
+    "merchandisedOrders": {
+      "model": "SalesOrder",
+      "list": true,
+      "optional": false
+    },
+    "updatedOrderExchangeRates": {
+      "model": "OrderExchangeRate",
+      "list": true,
+      "optional": false
+    },
+    "activities": {
+      "model": "Activity",
+      "list": true,
+      "optional": false
+    },
+    "mailboxSyncs": {
+      "model": "MailboxSync",
+      "list": true,
+      "optional": false
+    },
+    "zohoMailbox": {
+      "model": "ZohoMailbox",
+      "list": false,
+      "optional": true
+    },
+    "emailMessageSyncs": {
+      "model": "EmailMessageSync",
+      "list": true,
+      "optional": false
+    },
+    "mailboxSharesGiven": {
+      "model": "MailboxShare",
+      "list": true,
+      "optional": false
+    },
+    "mailboxSharesReceived": {
+      "model": "MailboxShare",
+      "list": true,
+      "optional": false
+    },
+    "emailDrafts": {
+      "model": "EmailDraft",
+      "list": true,
+      "optional": false
+    },
+    "emailSendAttempts": {
+      "model": "EmailSendAttempt",
+      "list": true,
+      "optional": false
+    },
+    "mailSignature": {
+      "model": "MailSignature",
+      "list": false,
+      "optional": true
+    },
+    "mailAddressBookEntries": {
+      "model": "MailAddressBookEntry",
+      "list": true,
+      "optional": false
+    },
+    "mailTemplates": {
+      "model": "MailTemplate",
+      "list": true,
+      "optional": false
+    },
+    "mailPushSubscriptions": {
+      "model": "MailPushSubscription",
+      "list": true,
+      "optional": false
+    },
+    "mailPersonalStates": {
+      "model": "MailPersonalState",
+      "list": true,
+      "optional": false
+    },
+    "mailSummaries": {
+      "model": "MailSummary",
+      "list": true,
+      "optional": false
+    },
+    "mailWorkAssignments": {
+      "model": "MailWork",
+      "list": true,
+      "optional": false
+    },
+    "mailLibraryAssets": {
+      "model": "MailLibraryAsset",
+      "list": true,
+      "optional": false
+    },
+    "calendarEventSyncs": {
+      "model": "CalendarEventSync",
+      "list": true,
+      "optional": false
+    },
+    "factDecisions": {
+      "model": "ContactFact",
+      "list": true,
+      "optional": false
+    },
+    "conversations": {
+      "model": "AgentConversation",
+      "list": true,
+      "optional": false
+    },
+    "agentTasks": {
+      "model": "AgentTask",
+      "list": true,
+      "optional": false
+    },
+    "mailPreference": {
+      "model": "MailPreference",
+      "list": false,
+      "optional": true
+    },
+    "mailQuickTexts": {
+      "model": "MailQuickText",
+      "list": true,
+      "optional": false
+    },
+    "mailboxAccounts": {
+      "model": "MailboxAccount",
+      "list": true,
+      "optional": false
+    },
+    "mailboxAccountGrants": {
+      "model": "MailboxAccountGrant",
+      "list": true,
+      "optional": false
+    },
+    "mailFolders": {
+      "model": "MailFolder",
+      "list": true,
+      "optional": false
+    },
+    "mailLabels": {
+      "model": "MailLabel",
+      "list": true,
+      "optional": false
+    },
+    "mailLabelMessages": {
+      "model": "MailLabelMessage",
+      "list": true,
+      "optional": false
+    },
+    "mailRules": {
+      "model": "MailRule",
+      "list": true,
+      "optional": false
+    },
+    "mailBlacklist": {
+      "model": "MailBlacklist",
+      "list": true,
+      "optional": false
+    },
+    "mailSendJobs": {
+      "model": "MailSendJob",
+      "list": true,
+      "optional": false
+    },
+    "mailBulkJobs": {
+      "model": "MailBulkJob",
+      "list": true,
+      "optional": false
+    },
+    "mailImportJobs": {
+      "model": "MailImportJob",
+      "list": true,
+      "optional": false
+    },
+    "mailTracking": {
+      "model": "MailTracking",
+      "list": true,
+      "optional": false
+    },
+    "members": {
+      "model": "Member",
+      "list": true,
+      "optional": false
+    },
+    "invitations": {
+      "model": "Invitation",
+      "list": true,
+      "optional": false
+    },
+    "ssoproviders": {
+      "model": "SsoProvider",
+      "list": true,
+      "optional": false
+    },
+    "systemFeedbacksAuthored": {
+      "model": "SystemFeedback",
+      "list": true,
+      "optional": false
+    },
+    "systemFeedbacksResolved": {
+      "model": "SystemFeedback",
+      "list": true,
+      "optional": false
+    }
+  },
+  "Verification": {},
+  "WebsiteInquiry": {
+    "message": {
+      "model": "EmailMessage",
+      "list": false,
+      "optional": false
+    },
+    "reminderReads": {
+      "model": "WebsiteInquiryReminderRead",
+      "list": true,
+      "optional": false
+    },
+    "linkedCompany": {
+      "model": "Company",
+      "list": false,
+      "optional": true
+    }
+  },
+  "WebsiteInquiryReminderRead": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "inquiry": {
+      "model": "WebsiteInquiry",
+      "list": false,
+      "optional": false
+    }
+  },
+  "WebsiteInquirySettings": {},
+  "WorkbenchReminderPreference": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    }
+  },
+  "WorkflowNumberPrefix": {},
+  "WorkflowRules": {},
+  "WorkspaceProfile": {},
+  "ZohoMailbox": {
+    "user": {
+      "model": "User",
+      "list": false,
+      "optional": false
+    },
+    "folders": {
+      "model": "ZohoMailboxFolder",
+      "list": true,
+      "optional": false
+    },
+    "account": {
+      "model": "MailboxAccount",
+      "list": false,
+      "optional": true
+    }
+  },
+  "ZohoMailboxFolder": {
+    "mailbox": {
+      "model": "ZohoMailbox",
+      "list": false,
+      "optional": false
+    },
+    "messages": {
+      "model": "EmailMessage",
+      "list": true,
+      "optional": false
+    },
+    "copies": {
+      "model": "EmailMessageFolder",
+      "list": true,
+      "optional": false
+    }
+  }
+}

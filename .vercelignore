@@ -22,6 +22,10 @@ node_modules
 .eve
 dist
 .vercel/output
+.next-*
+.scratch
+.pi-runtime
+.tmp
 
 # Nothing here affects the build.
 docs/images

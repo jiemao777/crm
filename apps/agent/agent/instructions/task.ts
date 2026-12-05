@@ -1,48 +1,10 @@
 import { defineDynamic, defineInstructions } from "eve/instructions";
-import { focusOn, setBudget } from "../lib/focus";
-import { sessionPreamble } from "../lib/preamble";
+import { sessionContext } from "../lib/session-context";
 
-export default defineDynamic({
-	events: {
-		"session.started": async (_event, ctx) => {
-			const attributes = ctx.session.auth.current?.attributes ?? {};
-			const budget = asNumber(attributes.budget);
-			const kind = asString(attributes.taskKind);
-
-			if (budget) setBudget(budget);
-
-			const { markdown, focus } = await sessionPreamble(
-				{
-					contactId: asString(attributes.contactId),
-					companyId: asString(attributes.companyId),
-					dealId: asString(attributes.dealId),
-					emailThreadId: asString(attributes.emailThreadId),
-				},
-				{
-					dispatched: Boolean(kind),
-					kind,
-					reason: asString(attributes.reason),
-					budget,
-					allowCreate: asBoolean(attributes.allowCreate),
-				},
-			);
-
-			focusOn({ ...focus, sessionId: ctx.session.id });
-
-			return defineInstructions({ markdown });
-		},
-	},
+export default defineDynamic(async (ctx) => {
+	const markdown = await ctx.memo("session-preamble", async () => {
+		const { markdown } = await sessionContext(ctx.session);
+		return markdown;
+	});
+	return markdown ? defineInstructions({ content: markdown }) : null;
 });
-
-function asString(value: unknown): string | null {
-	return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function asNumber(value: unknown): number | null {
-	const parsed = typeof value === "string" ? Number(value) : value;
-	return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : null;
-}
-
-function asBoolean(value: unknown): boolean {
-	return value === true || value === "true";
-}

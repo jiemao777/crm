@@ -4,6 +4,7 @@ datasource db {
 
 generator client {
   provider               = "prisma-client"
+  previewFeatures        = ["views", "partialIndexes"]
   output                 = "../src/generated/prisma"
   runtime                = "nodejs"
   moduleFormat           = "esm"
@@ -12,37 +13,275 @@ generator client {
 }
 
 model User {
-  id            String    @id
-  name          String
-  email         String
-  emailVerified Boolean   @default(false)
-  image         String?
-  passwordHash  String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
+  customerAnalysisReports CustomerAnalysisReport[]
+  websiteInquiryReminderReads WebsiteInquiryReminderRead[]
+  createdQuotations Quotation[]
+  purchaseOrderAsOwner PurchaseOrder[] @relation("PurchaseOrderOwner")
+  purchaseOrderAsSubmittedBy PurchaseOrder[] @relation("PurchaseOrderSubmittedBy")
+  purchaseOrderAsApprover PurchaseOrder[] @relation("PurchaseOrderApprover")
+  purchaseOrderAsBackupApprover PurchaseOrder[] @relation("PurchaseOrderBackupApprover")
+  purchaseOrderAsApprovedBy PurchaseOrder[] @relation("PurchaseOrderApprovedBy")
+  paymentRequestAsOwner PaymentRequest[] @relation("PaymentRequestOwner")
+  paymentRequestAsSubmittedBy PaymentRequest[] @relation("PaymentRequestSubmittedBy")
+  paymentRequestAsApprover PaymentRequest[] @relation("PaymentRequestApprover")
+  paymentRequestAsBackupApprover PaymentRequest[] @relation("PaymentRequestBackupApprover")
+  paymentRequestAsApprovedBy PaymentRequest[] @relation("PaymentRequestApprovedBy")
+  supplierPaymentAsPaidBy SupplierPayment[] @relation("SupplierPaymentPaidBy")
+  supplierPaymentAsVoidedBy SupplierPayment[] @relation("SupplierPaymentVoidedBy")
+  shipmentAsOwner Shipment[] @relation("ShipmentOwner")
+  receiptAsCreatedBy Receipt[] @relation("ReceiptCreatedBy")
+  receiptAsVoidedBy Receipt[] @relation("ReceiptVoidedBy")
+  designatedPartnerReviews PartnerReviewPolicy[]
+  submittedPartnerReviews PartnerReview[] @relation("PartnerReviewApplicant")
+  decidedPartnerReviews PartnerReview[] @relation("PartnerReviewReviewer")
+  crmAiCalls                        CrmAiCall[]
+  mailResearchSources               MailResearchSource[]
+  mailSalesAnalyses                 MailSalesAnalysis[]
+  salesGuideItems                   SalesGuideItem[]
+  salesGuideImports                 SalesGuideImport[]
+  filingAdvices                     CustomerFilingAdvice[]
+  filingAdvicePreference            CustomerFilingAdvicePreference?
+  mailTrailRebuilds                 CustomerMailTrailRebuild[]
+  mailTrailEntries                  CustomerMailTrailEntry[]
+  customerPoolMemberships           CustomerPoolGroupMember[]
+  customerDuplicateSearchPreference CustomerDuplicateSearchPreference?
+  workbenchReminderPreference       WorkbenchReminderPreference?
+  customerListPreferences           CustomerListPreference[]
+  id                                String                             @id
+  name                              String
+  email                             String
+  emailVerified                     Boolean                            @default(false)
+  image                             String?
+  passwordHash                      String?
+  disabledAt                        DateTime?
+  createdAt                         DateTime                           @default(now())
+  updatedAt                         DateTime                           @updatedAt
+  sessions                          Session[]
+  accounts                          Account[]
 
-  ownedCompanies     Company[]           @relation("CompanyOwner")
-  ownedContacts      Contact[]           @relation("ContactOwner")
-  ownedDeals         Deal[]              @relation("DealOwner")
-  activities         Activity[]          @relation("ActivityAuthor")
-  mailboxSyncs       MailboxSync[]
-  zohoMailbox        ZohoMailbox?
-  emailMessageSyncs  EmailMessageSync[]
-  emailDrafts        EmailDraft[]
-  calendarEventSyncs CalendarEventSync[]
-  factDecisions      ContactFact[]       @relation("FactDecider")
-  conversations      AgentConversation[] @relation("ConversationOwner")
-  agentTasks         AgentTask[]
+  ownedCompanies                         Company[]                               @relation("CompanyOwner")
+  customerFollows                        CustomerFollow[]
+  customerFollowing                      CustomerFollower[]
+  customerPoolClaimLimits                CustomerPoolClaimLimit[]
+  customerPoolWhitelist                  CustomerPoolWhitelist?
+  customerCapacityLimit                  CustomerCapacityLimit?
+  customerResourceShares                 CustomerResourceShare[]
+  customerSegments                       CustomerSegment[]
+  customerExportJobs                     CustomerExportJob[]
+  createdCustomerSchedules               CustomerSchedule[]                      @relation("CustomerScheduleCreator")
+  customerScheduleParticipants           CustomerScheduleParticipant[]
+  customerScheduleReminderNotices        CustomerScheduleReminderNotice[]
+  customerScheduleNotificationPreference CustomerScheduleNotificationPreference?
+  customerScheduleEditorPreference       CustomerScheduleEditorPreference?
+  mailReadReceipts                       MailReadReceipt[]
+  ownedContacts                          Contact[]                               @relation("ContactOwner")
+  ownedDeals                             Deal[]                                  @relation("DealOwner")
+  performanceOrders                      SalesOrder[]                            @relation("OrderPerformanceOwner")
+  merchandisedOrders                     SalesOrder[]                            @relation("OrderMerchandiser")
+  updatedOrderExchangeRates              OrderExchangeRate[]
+  activities                             Activity[]                              @relation("ActivityAuthor")
+  mailboxSyncs                           MailboxSync[]
+  zohoMailbox                            ZohoMailbox?
+  emailMessageSyncs                      EmailMessageSync[]
+  mailboxSharesGiven                     MailboxShare[]                          @relation("MailboxShareOwner")
+  mailboxSharesReceived                  MailboxShare[]                          @relation("MailboxShareRecipient")
+  emailDrafts                            EmailDraft[]
+  emailSendAttempts                      EmailSendAttempt[]
+  mailSignature                          MailSignature?
+  mailAddressBookEntries                 MailAddressBookEntry[]
+  mailTemplates                          MailTemplate[]
+  mailPushSubscriptions                  MailPushSubscription[]
+  mailPersonalStates                     MailPersonalState[]
+  mailSummaries                          MailSummary[]
+  mailWorkAssignments                    MailWork[]
+  mailLibraryAssets                      MailLibraryAsset[]
+  calendarEventSyncs                     CalendarEventSync[]
+  factDecisions                          ContactFact[]                           @relation("FactDecider")
+  conversations                          AgentConversation[]                     @relation("ConversationOwner")
+  agentTasks                             AgentTask[]
+  mailPreference                         MailPreference?
+  mailQuickTexts                         MailQuickText[]
+  mailboxAccounts                        MailboxAccount[]
+  mailboxAccountGrants                   MailboxAccountGrant[]
+  mailFolders                            MailFolder[]
+  mailLabels                             MailLabel[]
+  mailLabelMessages                      MailLabelMessage[]
+  mailRules                              MailRule[]
+  mailBlacklist                          MailBlacklist[]
+  mailSendJobs                           MailSendJob[]
+  mailBulkJobs                           MailBulkJob[]
+  mailImportJobs                         MailImportJob[]
+  mailTracking                           MailTracking[]
 
   members     Member[]
   invitations Invitation[]
 
-  ssoproviders SsoProvider[]
+  ssoproviders            SsoProvider[]
+  systemFeedbacksAuthored SystemFeedback[] @relation("SystemFeedbackAuthor")
+  systemFeedbacksResolved SystemFeedback[] @relation("SystemFeedbackResolver")
 
   @@unique([email])
   @@map("user")
+}
+
+model MailSalesAnalysis {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email          String
+  kind           String
+  sourceHash     String
+  sourceIds      String[]
+  sourceVersions Json
+  requestKey     String    @unique
+  slotKey        String?   @unique
+  status         String    @default("pending")
+  body           String?
+  error          String?
+  leaseUntil     DateTime
+  createdAt      DateTime  @default(now())
+  completedAt    DateTime?
+
+  @@index([userId, email, kind, createdAt])
+  @@map("mailSalesAnalysis")
+}
+
+model AccessPolicy {
+  id        String   @id
+  enabled   Boolean  @default(false)
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("accessPolicy")
+}
+
+model CustomerBuiltinFieldPolicy {
+  fieldKey  String   @id
+  visible   Boolean  @default(true)
+  required  Boolean  @default(false)
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@map("customerBuiltinFieldPolicy")
+}
+
+model AccessRoleFieldPolicy {
+  roleId    String     @id
+  role      AccessRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  rules     Json
+  version   Int        @default(1)
+  updatedAt DateTime   @updatedAt
+
+  @@map("accessRoleFieldPolicy")
+}
+
+model AccessRole {
+  fieldPolicy AccessRoleFieldPolicy?
+  id          String                 @id @default(cuid())
+  name        String                 @unique
+  grants      Json
+  version     Int                    @default(0)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  @@map("accessRole")
+}
+
+model AccessMember {
+  userId         String   @id
+  roleIds        String[] @default([])
+  teamIds        String[] @default([])
+  managedTeamIds String[] @default([])
+  version        Int      @default(0)
+  updatedAt      DateTime @updatedAt
+
+  @@map("accessMember")
+}
+
+model AccessTeam {
+  id        String       @id @default(cuid())
+  name      String       @unique
+  parentId  String?
+  parent    AccessTeam?  @relation("AccessDepartmentTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  AccessTeam[] @relation("AccessDepartmentTree")
+  version   Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([parentId])
+  @@map("accessTeam")
+}
+
+model AccessRecordShare {
+  id        String   @id @default(cuid())
+  resource  String
+  recordId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([resource, recordId, userId])
+  @@index([userId, resource])
+  @@map("accessRecordShare")
+}
+
+model AccessMailboxGrant {
+  id          String  @id @default(cuid())
+  ownerId     String
+  recipientId String
+  canRead     Boolean @default(false)
+  canSend     Boolean @default(false)
+  canDownload Boolean @default(false)
+  version     Int     @default(0)
+
+  @@unique([ownerId, recipientId])
+  @@map("accessMailboxGrant")
+}
+
+model AccessInvitation {
+  id         String    @id @default(cuid())
+  email      String    @unique
+  roleIds    String[]  @default([])
+  teamIds    String[]  @default([])
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@map("accessInvitation")
+}
+
+model AccessAudit {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  targetId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("accessAudit")
+}
+
+model ApproverRestriction {
+  approverId   String   @id
+  submitterIds String[] @default([])
+  version      Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("approverRestriction")
+}
+
+model MailboxShare {
+  ownerId     String
+  recipientId String
+  owner       User     @relation("MailboxShareOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  recipient   User     @relation("MailboxShareRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([ownerId, recipientId])
+  @@index([recipientId])
+  @@map("mailboxShare")
 }
 
 model Session {
@@ -64,11 +303,11 @@ model Session {
 }
 
 model Account {
-  id                    String    @id
+  id                    String          @id
   accountId             String
   providerId            String
   userId                String
-  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   accessToken           String?
   refreshToken          String?
   idToken               String?
@@ -76,8 +315,9 @@ model Account {
   refreshTokenExpiresAt DateTime?
   scope                 String?
   password              String?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  mailboxAccount        MailboxAccount?
 
   @@index([userId])
   @@map("account")
@@ -127,6 +367,28 @@ enum CustomerType {
   CUSTOMER
 }
 
+enum CustomerPurchaseIntent {
+  UNKNOWN
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum CustomerAnnualPurchaseBand {
+  NONE
+  USD_0_TO_1K
+  USD_1K_TO_5K
+  USD_5K_TO_10K
+  USD_10K_TO_30K
+  USD_30K_TO_50K
+  USD_50K_TO_100K
+  USD_100K_TO_300K
+  USD_300K_TO_500K
+  USD_500K_TO_1M
+  USD_1M_TO_5M
+  USD_OVER_5M
+}
+
 enum Incoterm {
   EXW
   FOB
@@ -171,11 +433,27 @@ enum RecordSource {
 }
 
 model Company {
-  id          String  @id @default(cuid())
-  name        String
-  domain      String? @unique
-  website     String?
-  description String?
+  analysisReports CustomerAnalysisReport[]
+  websiteInquiries WebsiteInquiry[]
+  quotations Quotation[]
+  samples    Sample[]
+  monitorSignals      CustomerMonitorSignal[]
+  filingAdvices       CustomerFilingAdvice[]
+  mailTrailRebuilds   CustomerMailTrailRebuild[]
+  mailTrailEntries    CustomerMailTrailEntry[]
+  poolGroupId         String?
+  poolGroup           CustomerPoolGroup?           @relation(fields: [poolGroupId], references: [id], onDelete: Restrict)
+  poolOwnershipReview CustomerPoolOwnershipReview?
+  shortName           String?
+  customerNumber      String?
+  address             String?
+  importRowId         String?                      @unique
+  importRow           CustomerImportRow?           @relation("ImportedCompany", fields: [importRowId], references: [id], onDelete: SetNull)
+  id                  String                       @id @default(cuid())
+  name                String
+  domain              String?
+  website             String?
+  description         String?
 
   logoUrl     String?
   logoDarkUrl String?
@@ -192,6 +470,7 @@ model Company {
   countryCode String?
 
   phone       String?
+  fax         String? @db.VarChar(200)
   email       String?
   linkedinUrl String?
   twitterUrl  String?
@@ -200,40 +479,505 @@ model Company {
   careersUrl  String?
 
   ownerId          String?
-  owner            User?    @relation("CompanyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  primaryContactId String?  @unique
-  primaryContact   Contact? @relation("PrimaryContact", fields: [primaryContactId], references: [id], onDelete: SetNull)
+  owner            User?              @relation("CompanyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  followingVersion Int                @default(0)
+  followingMembers CustomerFollower[]
+  primaryContactId String?            @unique
+  primaryContact   Contact?           @relation("PrimaryContact", fields: [primaryContactId], references: [id], onDelete: SetNull)
 
   enrichmentStatus EnrichmentStatus   @default(PENDING)
   enrichedAt       DateTime?
   enrichmentError  String?
   enrichment       CompanyEnrichment?
 
-  source          RecordSource @default(MANUAL)
-  customerType    CustomerType @default(LEAD)
-  customerLevel   String?
-  leadSource      String?
-  productInterest String?
-  targetMarkets   String?
-  language        String?
-  timezone        String?
+  source                 RecordSource                @default(MANUAL)
+  customerType           CustomerType                @default(LEAD)
+  customerLevel          String?
+  customerStarRating     Int?
+  businessTypeId         String?
+  businessType           CustomerBusinessType?       @relation(fields: [businessTypeId], references: [id], onDelete: Restrict)
+  customerStageId        String?
+  customerStage          CustomerStage?              @relation(fields: [customerStageId], references: [id], onDelete: Restrict)
+  poolState              CustomerPoolState           @default(PRIVATE)
+  poolVersion            Int                         @default(1)
+  poolEnteredAt          DateTime?
+  poolEntryMethod        CustomerPoolEntryMethod?
+  poolPreviousOwnerId    String?
+  poolEvents             CustomerPoolEvent[]
+  historyEvents          CustomerHistoryEvent[]
+  documents              CustomerDocument[]
+  documentFolders        CustomerDocumentFolder[]
+  followTasks            CustomerFollowTask[]
+  poolNotifications      CustomerPoolNotification[]
+  resourceShares         CustomerResourceShare[]
+  leadSource             String?
+  additionalLeadSources  String[]                    @default([])
+  sourceDetailId         String?
+  sourceDetail           CustomerSourceDetail?       @relation(fields: [sourceDetailId], references: [id], onDelete: Restrict)
+  sourceDuplicateFlag    Boolean?
+  productInterest        String?
+  mainProductCategoryIds String[]                    @default([])
+  purchaseIntent         CustomerPurchaseIntent?
+  annualPurchaseBand     CustomerAnnualPurchaseBand?
+  targetMarkets          String?
+  language               String?
+  timezone               String?
 
   lastActivityAt DateTime?
 
-  contacts       Contact[]           @relation("CompanyContacts")
-  conversations  AgentConversation[]
-  deals          Deal[]
-  activities     Activity[]
-  emailThreads   EmailThread[]
-  calendarEvents CalendarEvent[]
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
+  contacts           Contact[]                 @relation("CompanyContacts")
+  conversations      AgentConversation[]
+  deals              Deal[]
+  salesOrders        SalesOrder[]
+  shipments          Shipment[]
+  activities         Activity[]
+  emailThreads       EmailThread[]
+  calendarEvents     CalendarEvent[]
+  customerSchedules  CustomerSchedule[]
+  customerGroups     CustomerGroupMembership[]
+  customerFollows    CustomerFollow[]
+  customerTags       CustomerTagAssignment[]
+  recycleEntry       CustomerRecycleEntry?
+  recycleState       CustomerRecycleState?
+  createdAt          DateTime                  @default(now())
+  customerArchivedAt DateTime?
+  updatedAt          DateTime                  @updatedAt
+  customFields       Json?
+  fumengLegacyId     String?                   @unique
+
+  receipts Receipt[]
 
   @@index([ownerId])
+  @@index([poolGroupId, poolState, id])
+  @@index([poolState, poolEnteredAt, id])
+  @@index([poolState, poolEntryMethod])
   @@index([name])
   @@index([customerType])
+  @@index([additionalLeadSources], type: Gin)
   @@index([lastActivityAt])
+  @@index([domain])
   @@map("company")
+}
+
+model CustomerMonitorRun {
+  id          String                  @id @default(cuid())
+  userId      String
+  status      String                  @default("QUEUED")
+  accessHash  String
+  cursor      String?
+  processed   Int                     @default(0)
+  leaseToken  String?
+  leaseUntil  DateTime?
+  checkedAt   DateTime                @default(now())
+  completedAt DateTime?
+  error       String?
+  modelId     String?
+  version     String                  @default("customer-monitor-v1")
+  signals     CustomerMonitorSignal[]
+
+  @@index([userId, status, checkedAt])
+  @@map("customerMonitorRun")
+}
+
+model CustomerMonitorSignal {
+  id         String             @id @default(cuid())
+  runId      String
+  run        CustomerMonitorRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  companyId  String
+  company    Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category   String
+  subgroup   String?
+  priority   String
+  summary    String
+  reason     String
+  action     String
+  dueAt      DateTime?
+  confidence Float
+  proposals  Json               @default("[]")
+  evidence   Json
+  inputHash  String
+  ignoredAt  DateTime?
+
+  @@unique([runId, companyId, category])
+  @@index([runId, category, ignoredAt])
+  @@map("customerMonitorSignal")
+}
+
+model CustomerSourceDetail {
+  id         String    @id @default(cuid())
+  provider   String    @db.VarChar(100)
+  externalId String    @db.VarChar(200)
+  name       String    @db.VarChar(500)
+  inactive   Boolean   @default(false)
+  companies  Company[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([provider, externalId])
+  @@map("customerSourceDetail")
+}
+
+model CustomerRecycleEntry {
+  companyId   String   @id
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  deletedAt   DateTime @default(now())
+  deletedById String
+  version     Int      @default(1)
+
+  @@index([deletedAt, companyId])
+  @@index([deletedById, deletedAt, companyId])
+  @@map("customerRecycleEntry")
+}
+
+model CustomerRecycleReceipt {
+  actorId         String
+  requestId       String
+  companyId       String
+  operation       String
+  expectedVersion Int
+  resultVersion   Int
+  createdAt       DateTime @default(now())
+
+  @@id([actorId, requestId])
+  @@index([companyId, createdAt])
+  @@map("customerRecycleReceipt")
+}
+
+model CustomerRecycleState {
+  companyId String  @id
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  version   Int     @default(1)
+
+  @@map("customerRecycleState")
+}
+
+enum CustomerPoolState {
+  PRIVATE
+  PUBLIC
+}
+
+enum CustomerPoolEntryMethod {
+  MANUAL
+  RULE
+  WORKFLOW
+  CUSTOMER_CONNECT
+}
+
+enum CustomerPoolEventKind {
+  RELEASE
+  CLAIM
+  AUTO_RELEASE
+}
+
+enum CustomerPoolClaimPeriod {
+  DAY
+  WEEK
+  MONTH
+  YEAR
+}
+
+enum CustomerPoolRuleRunStatus {
+  PENDING
+  RUNNING
+  COMPLETE
+  FAILED
+}
+
+model CustomerPoolRuleRun {
+  id          String                    @id @default(cuid())
+  ruleId      String
+  ruleVersion Int
+  checkedAt   DateTime
+  cursor      String?
+  status      CustomerPoolRuleRunStatus @default(PENDING)
+  leaseId     String?                   @db.Uuid
+  leaseUntil  DateTime?
+  attempts    Int                       @default(0)
+  failureCode String?                   @db.VarChar(64)
+  version     Int                       @default(1)
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  @@unique([ruleId, ruleVersion, checkedAt])
+  @@index([status, leaseUntil, createdAt])
+  @@map("customerPoolRuleRun")
+}
+
+model CustomerPoolNotification {
+  id              String    @id @default(cuid())
+  companyId       String
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ruleId          String
+  ruleVersion     Int
+  settingsVersion Int
+  poolVersion     Int
+  recipientId     String
+  identity        String    @db.Char(64)
+  status          String    @default("PENDING") @db.VarChar(16)
+  checkedAt       DateTime
+  horizon         DateTime
+  deliveredAt     DateTime?
+  sendLeaseId     String?   @db.Uuid
+  sendLeaseUntil  DateTime?
+  senderEmail     String?
+  recipientEmail  String?
+  companyName     String?
+  messageDate     DateTime?
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status, createdAt, id])
+  @@index([ruleId, companyId])
+  @@index([sendLeaseUntil])
+  @@map("customerPoolNotification")
+}
+
+model CustomerPoolRule {
+  id             String   @id @default(cuid())
+  name           String   @db.VarChar(500)
+  enabled        Boolean
+  target         Json
+  condition      String   @db.VarChar(32)
+  days           Int
+  startsAt       DateTime
+  createdById    String
+  configuredById String
+  version        Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([enabled, startsAt, id])
+  @@map("customerPoolRule")
+}
+
+enum CustomerResourceShareKind {
+  ORDERS
+  MAIL
+  CALENDAR
+}
+
+model CustomerResourceShare {
+  id          String                    @id @default(cuid())
+  companyId   String
+  company     Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   User                      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  kind        CustomerResourceShareKind
+  grantedById String
+  version     Int                       @default(1)
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  @@unique([companyId, recipientId, kind])
+  @@index([recipientId, kind])
+  @@map("customerResourceShare")
+}
+
+model CustomerOwnerTransferReceipt {
+  id        String   @id @default(cuid())
+  actorId   String
+  requestId String   @db.Uuid
+  inputHash String
+  result    Json
+  createdAt DateTime @default(now())
+
+  @@unique([actorId, requestId])
+  @@map("customerOwnerTransferReceipt")
+}
+
+enum CustomerCapacityOverflow {
+  KEEP_OWNER
+  ASSIGN_USER
+  PUBLIC_POOL
+  REJECT
+}
+
+model CustomerCapacitySettings {
+  id             String                   @id
+  overflow       CustomerCapacityOverflow
+  fallbackUserId String?
+  version        Int                      @default(1)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  @@map("customerCapacitySettings")
+}
+
+model CustomerCapacityLimit {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quantity  Int?
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("customerCapacityLimit")
+}
+
+model CustomerPoolSettings {
+  id                            String   @id
+  cooldownEnabled               Boolean
+  cooldownDays                  Int?
+  showHistoricalDealsAfterClaim Boolean
+  showContactsInPool            Boolean
+  releaseReasonRequired         Boolean
+  notificationLeadDays          Int?
+  hideDisabledWhitelistMembers  Boolean
+  timezone                      String
+  version                       Int      @default(1)
+  createdAt                     DateTime @default(now())
+  updatedAt                     DateTime @updatedAt
+
+  @@map("customerPoolSettings")
+}
+
+model CustomerPoolReason {
+  id        String              @id @default(cuid())
+  name      String              @db.VarChar(50)
+  position  Int                 @default(0)
+  version   Int                 @default(1)
+  events    CustomerPoolEvent[]
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@index([position, id])
+  @@map("customerPoolReason")
+}
+
+model CustomerPoolClaimLimit {
+  id        String                  @id @default(cuid())
+  userId    String
+  user      User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quantity  Int
+  period    CustomerPoolClaimPeriod
+  version   Int                     @default(1)
+  createdAt DateTime                @default(now())
+  updatedAt DateTime                @updatedAt
+
+  @@unique([userId])
+  @@map("customerPoolClaimLimit")
+}
+
+model CustomerPoolWhitelist {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@map("customerPoolWhitelist")
+}
+
+model CustomerPoolEvent {
+  id              String                @id @default(cuid())
+  companyId       String
+  company         Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  kind            CustomerPoolEventKind
+  actorId         String
+  requestId       String                @db.Uuid
+  requestHash     String                @db.Char(64)
+  previousOwnerId String?
+  nextOwnerId     String?
+  reasonId        String?
+  reason          CustomerPoolReason?   @relation(fields: [reasonId], references: [id], onDelete: SetNull)
+  reasonName      String?               @db.VarChar(50)
+  ruleId          String?
+  settingsVersion Int
+  poolVersion     Int
+  createdAt       DateTime              @default(now())
+
+  @@unique([actorId, requestId])
+  @@unique([companyId, poolVersion])
+  @@index([actorId, kind, createdAt])
+  @@index([nextOwnerId, kind, createdAt])
+  @@index([companyId, createdAt, id])
+  @@map("customerPoolEvent")
+}
+
+enum CustomerHistoryKind {
+  COMPANY_EDIT
+  CONTACT_CREATE
+  CONTACT_EDIT
+}
+
+model CustomerHistoryEvent {
+  id        String              @id @default(cuid())
+  companyId String
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kind      CustomerHistoryKind
+  actorId   String
+  actorName String?
+  contactId String?
+  changes   Json
+  createdAt DateTime            @default(now())
+
+  @@index([companyId, createdAt, id])
+  @@index([companyId, kind, createdAt, id])
+  @@map("customerHistoryEvent")
+}
+
+enum CustomerDocumentStatus {
+  PENDING
+  READY
+  DELETING
+  DELETED
+}
+
+enum CustomerDocumentSource {
+  MANUAL
+  MAIL
+  SALES_ORDER
+}
+
+model CustomerDocument {
+  sourceQuotations Quotation[]
+  sampleRevisions  SampleRevisionDocument[]
+  id                  String                        @id @default(cuid())
+  companyId           String?
+  company             Company?                      @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  folderId            String?
+  folder              CustomerDocumentFolder?       @relation(fields: [folderId, companyId], references: [id, companyId], onDelete: NoAction, onUpdate: NoAction)
+  name                String
+  contentType         String
+  byteSize            BigInt
+  sha256              String
+  storageKey          String                        @unique
+  uploadedById        String
+  source              CustomerDocumentSource        @default(MANUAL)
+  sourceAttachmentId  String?
+  sourceOrderId       String?
+  archiveRequestId    String?                       @unique
+  status              CustomerDocumentStatus        @default(PENDING)
+  version             Int                           @default(1)
+  createdAt           DateTime                      @default(now())
+  updatedAt           DateTime                      @updatedAt
+  deletedAt           DateTime?
+  scheduleAttachments CustomerScheduleAttachment[]
+  orderGeneration     SalesOrderDocumentGeneration?
+
+  @@unique([id, companyId])
+  @@index([companyId, status, createdAt, id])
+  @@index([companyId, source, status, createdAt, id])
+  @@index([status, updatedAt, id])
+  @@map("customerDocument")
+}
+
+model CustomerDocumentFolder {
+  id        String                   @id @default(cuid())
+  companyId String
+  company   Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    CustomerDocumentFolder?  @relation("DocumentFolderTree", fields: [parentId, companyId], references: [id, companyId], onDelete: NoAction, onUpdate: NoAction)
+  children  CustomerDocumentFolder[] @relation("DocumentFolderTree")
+  documents CustomerDocument[]
+  name      String
+  version   Int                      @default(1)
+  createdAt DateTime                 @default(now())
+  updatedAt DateTime                 @updatedAt
+
+  @@unique([id, companyId])
+  @@unique([companyId, parentId, name])
+  @@index([companyId, parentId, createdAt, id])
+  @@map("customerDocumentFolder")
 }
 
 model CompanyEnrichment {
@@ -246,17 +990,318 @@ model CompanyEnrichment {
   @@map("companyEnrichment")
 }
 
+model CustomerSegment {
+  id             String              @id @default(cuid())
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  normalizedName String
+  kind           CustomerSegmentKind @default(MANUAL)
+  note           String?
+  filters        Json
+  version        Int                 @default(1)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([userId, normalizedName])
+  @@index([userId, createdAt])
+  @@map("customerSegment")
+}
+
+enum CustomerSegmentKind {
+  MANUAL
+  AI
+}
+
+enum CustomerFieldType {
+  TEXT
+  NUMBER
+  DATE
+}
+
+model CustomerFieldDefinition {
+  id             String            @id @default(cuid())
+  name           String
+  normalizedName String            @unique
+  type           CustomerFieldType
+  required       Boolean           @default(false)
+  visible        Boolean           @default(true)
+  editable       Boolean           @default(true)
+  position       Int               @default(0)
+  version        Int               @default(1)
+  createdById    String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([visible, position])
+  @@map("customerFieldDefinition")
+}
+
+model CustomerFollower {
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grantedById String?
+  createdAt   DateTime @default(now())
+
+  @@id([companyId, userId])
+  @@index([userId, createdAt])
+  @@map("customerFollower")
+}
+
+model CustomerFollow {
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([companyId, userId])
+  @@index([userId, createdAt])
+  @@map("customerFollow")
+}
+
+model CustomerStage {
+  id        String    @id @default(cuid())
+  name      String    @db.VarChar(32)
+  color     String    @db.VarChar(7)
+  position  Int       @default(0)
+  version   Int       @default(1)
+  companies Company[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([position, id])
+  @@map("customerStage")
+}
+
+model CustomerBusinessType {
+  id        String    @id @default(cuid())
+  name      String    @db.VarChar(32)
+  position  Int       @default(0)
+  version   Int       @default(1)
+  companies Company[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([position, id])
+  @@map("customerBusinessType")
+}
+
+model CustomerGroup {
+  id          String                    @id @default(cuid())
+  name        String
+  parentId    String?
+  parent      CustomerGroup?            @relation("CustomerGroupTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children    CustomerGroup[]           @relation("CustomerGroupTree")
+  position    Int                       @default(0)
+  version     Int                       @default(1)
+  createdById String
+  memberships CustomerGroupMembership[]
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  @@index([parentId, position])
+  @@map("customerGroup")
+}
+
+model CustomerGroupMembership {
+  companyId   String
+  groupId     String
+  company     Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  group       CustomerGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  createdById String
+  createdAt   DateTime      @default(now())
+
+  @@id([companyId, groupId])
+  @@index([groupId])
+  @@map("customerGroupMembership")
+}
+
+enum CustomerTagScope {
+  COMPANY
+  PRIVATE
+}
+
+enum CustomerSourceTarget {
+  LEAD
+  CUSTOMER
+  DEAL
+}
+
+enum CustomerImportJobStatus {
+  READY
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+  CANCELED
+}
+
+enum CustomerImportRowStatus {
+  PENDING
+  IMPORTED
+  FAILED
+}
+
+enum CustomerExportJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+model CustomerExportJob {
+  id               String                  @id @default(cuid())
+  createdById      String
+  createdBy        User                    @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  requestId        String
+  inputHash        String
+  name             String
+  configuration    Json
+  status           CustomerExportJobStatus @default(QUEUED)
+  total            Int
+  attempts         Int                     @default(0)
+  leaseToken       String?
+  leaseExpiresAt   DateTime?
+  resultStorageKey String?
+  resultSha256     String?
+  resultByteSize   BigInt?
+  failureCode      String?
+  completedAt      DateTime?
+  items            CustomerExportJobItem[]
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@unique([createdById, requestId])
+  @@index([createdById, createdAt, id])
+  @@index([status, leaseExpiresAt, createdAt])
+  @@map("customerExportJob")
+}
+
+model CustomerExportJobItem {
+  id               String            @id @default(cuid())
+  jobId            String
+  job              CustomerExportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  ordinal          Int
+  companyId        String
+  renderedAttempt  Int?
+  primaryContactId String?
+
+  @@unique([jobId, ordinal])
+  @@unique([jobId, companyId])
+  @@map("customerExportJobItem")
+}
+
+model CustomerImportJob {
+  id             String                  @id @default(cuid())
+  createdById    String
+  requestId      String
+  inputHash      String
+  headers        String[]
+  status         CustomerImportJobStatus @default(READY)
+  leaseToken     String?
+  leaseExpiresAt DateTime?
+  rows           CustomerImportRow[]
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@unique([createdById, requestId])
+  @@index([createdById, createdAt])
+  @@map("customerImportJob")
+}
+
+model CustomerImportRow {
+  id                    String                  @id @default(cuid())
+  jobId                 String
+  job                   CustomerImportJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  recordNumber          Int
+  data                  Json?
+  rawValues             String[]
+  errors                String[]
+  status                CustomerImportRowStatus @default(PENDING)
+  agentEventsDispatched Boolean                 @default(false)
+  importedCompany       Company?                @relation("ImportedCompany")
+  companyId             String?
+  contactId             String?
+  contactCreated        Boolean                 @default(false)
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  @@unique([jobId, recordNumber])
+  @@index([jobId, status])
+  @@map("customerImportRow")
+}
+
+model CustomerSource {
+  id             String                 @id @default(cuid())
+  parentId       String?
+  parent         CustomerSource?        @relation("CustomerSourceChildren", fields: [parentId], references: [id], onDelete: Restrict)
+  children       CustomerSource[]       @relation("CustomerSourceChildren")
+  name           String
+  normalizedName String                 @unique
+  targets        CustomerSourceTarget[]
+  enabled        Boolean                @default(true)
+  position       Int                    @default(0)
+  version        Int                    @default(1)
+  createdById    String
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@index([enabled, position])
+  @@index([parentId, position])
+  @@map("customerSource")
+}
+
+model CustomerTag {
+  id          String                  @id @default(cuid())
+  name        String
+  color       String
+  scope       CustomerTagScope
+  ownerId     String?
+  version     Int                     @default(1)
+  createdById String
+  assignments CustomerTagAssignment[]
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  @@index([scope, ownerId])
+  @@map("customerTag")
+}
+
+model CustomerTagAssignment {
+  companyId   String
+  tagId       String
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  tag         CustomerTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdById String
+  createdAt   DateTime    @default(now())
+
+  @@id([companyId, tagId])
+  @@index([tagId])
+  @@map("customerTagAssignment")
+}
+
 model Contact {
-  id          String  @id @default(cuid())
-  firstName   String
-  lastName    String?
-  email       String? @unique
-  phone       String?
-  title       String?
-  linkedinUrl String?
-  twitterUrl  String?
-  githubUrl   String?
-  imageUrl    String?
+  filingAdvices CustomerFilingAdvice[]
+  facebookUrl   String?
+  gender        String?
+  notes         String?
+  id            String                 @id @default(cuid())
+  firstName     String
+  lastName      String?
+  nickname      String?
+  email         String?
+  phone         String?
+  title         String?
+  seniority     String?
+  birthday      DateTime?              @db.Date
+  linkedinUrl   String?
+  twitterUrl    String?
+  githubUrl     String?
+  imageUrl      String?
 
   socialsCheckedAt DateTime?
 
@@ -278,17 +1323,21 @@ model Contact {
 
   lastActivityAt DateTime?
 
-  deals           DealContact[]
-  activities      Activity[]
-  emailThreads    EmailThread[]
-  calendarEvents  CalendarEvent[]
-  eventAttendance CalendarAttendee[]
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  deals            DealContact[]
+  activities       Activity[]
+  linkedActivities ActivityContact[]
+  emailThreads     EmailThread[]
+  calendarEvents   CalendarEvent[]
+  eventAttendance  CalendarAttendee[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  customFields Json?
 
   @@index([companyId])
   @@index([ownerId])
   @@index([lastActivityAt])
+  @@index([email])
   @@map("contact")
 }
 
@@ -336,6 +1385,21 @@ model ContactFact {
   @@map("contactFact")
 }
 
+model CustomerAnalysisReport {
+  userId      String
+  companyId   String
+  language    String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceHash  String
+  report      Json
+  generatedAt DateTime
+
+  @@id([userId, companyId, language])
+  @@index([companyId])
+  @@map("customerAnalysisReport")
+}
+
 model ContactBrief {
   contactId String  @id
   contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
@@ -353,16 +1417,17 @@ model ContactBrief {
 }
 
 model AgentTask {
-  id            String       @id @default(cuid())
-  contactId     String?
-  companyId     String?
-  dealId        String?
-  deal          Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  emailThreadId String?
-  emailThread   EmailThread? @relation(fields: [emailThreadId], references: [id], onDelete: Cascade)
-  userId        String?
-  user          User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  allowCreate   Boolean      @default(false)
+  id              String       @id @default(cuid())
+  contactId       String?
+  companyId       String?
+  dealId          String?
+  deal            Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  emailThreadId   String?
+  emailThread     EmailThread? @relation(fields: [emailThreadId], references: [id], onDelete: Cascade)
+  calendarEventId String?
+  userId          String?
+  user            User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  allowCreate     Boolean      @default(false)
 
   kind   String
   reason String
@@ -385,8 +1450,25 @@ model AgentTask {
   @@index([contactId])
   @@index([dealId])
   @@index([emailThreadId])
+  @@index([calendarEventId])
   @@index([userId])
   @@map("agentTask")
+}
+
+model CrmAiCall {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task         String   @db.VarChar(24)
+  succeeded    Boolean
+  provider     String?  @db.VarChar(100)
+  modelId      String?  @db.VarChar(200)
+  inputTokens  Int?
+  outputTokens Int?
+  occurredAt   DateTime @default(now())
+
+  @@index([userId, occurredAt(sort: Desc)])
+  @@map("crmAiCall")
 }
 
 model AgentEvent {
@@ -434,8 +1516,10 @@ model AgentConversation {
 
 model Deal {
   id            String              @id @default(cuid())
+  emailThreads  EmailThread[]
   conversations AgentConversation[]
   name          String
+  leadSource    String?
   inquiryNo     String?             @unique
   companyId     String
   company       Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -469,8 +1553,8 @@ model Deal {
   score                 Int?
   scoreSummary          String?
   scoredAt              DateTime?
-  forecastContext       String?       @db.Text
-  forecastContextManual String?       @db.Text
+  forecastContext       String?   @db.Text
+  forecastContextManual String?   @db.Text
   forecastUpdatedAt     DateTime?
 
   contacts    DealContact[]
@@ -482,6 +1566,7 @@ model Deal {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
+  @@unique([id, companyId])
   @@index([companyId])
   @@index([ownerId])
   @@index([stage])
@@ -490,31 +1575,67 @@ model Deal {
   @@map("deal")
 }
 
+enum QuotationSourceType {
+  CRM
+  EXCEL
+  WORD
+  EMAIL_TEXT
+}
+
 model Quotation {
-  id              String          @id @default(cuid())
-  quoteNumber     String          @unique
-  dealId          String
-  deal            Deal            @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  version         Int
-  status          QuotationStatus @default(DRAFT)
-  currency        String          @default("USD")
-  incoterm        Incoterm?
-  originPort      String?
-  destinationPort String?
-  paymentTerms    String?
-  leadTimeDays    Int?
-  validUntil      DateTime?
-  notes           String?
-  subtotal        Decimal         @default(0) @db.Decimal(14, 2)
-  total           Decimal         @default(0) @db.Decimal(14, 2)
-  sentAt          DateTime?
+  id                  String          @id @default(cuid())
+  quoteNumber         String          @unique
+  companyId           String
+  company             Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dealId              String?
+  deal                Deal? @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  sourceType          QuotationSourceType @default(CRM)
+  exchangeRate        Decimal? @db.Decimal(14, 4)
+  parentQuotationId   String?
+  parentQuotation     Quotation? @relation("QuotationRevision", fields: [parentQuotationId], references: [id], onDelete: SetNull)
+  revisions           Quotation[] @relation("QuotationRevision")
+  rootQuotationId     String?
+  originalQuoteNumber String?
+  sourceDocumentId    String?
+  sourceDocument      CustomerDocument? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+  sourceEmailMessageId String?
+  sourceEmailMessage  EmailMessage? @relation(fields: [sourceEmailMessageId], references: [id], onDelete: SetNull)
+  sourceSummary       String?
+  revisionDiff        Json?
+  rowVersion          Int @default(1)
+  createdById         String?
+  createdBy           User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  version             Int
+  status              QuotationStatus @default(DRAFT)
+  currency            String          @default("USD")
+  incoterm            Incoterm?
+  originPort          String?
+  destinationPort     String?
+  paymentTerms        String?
+  leadTimeDays        Int?
+  validUntil          DateTime?
+  notes               String?
+  customerReference   String?
+  quotationDate       DateTime?       @db.Date
+  paymentNetDays      Int?
+  deliveryTerms       String?
+  packingRequirements String?
+  subtotal            Decimal         @default(0) @db.Decimal(18, 4)
+  total               Decimal         @default(0) @db.Decimal(18, 4)
+  sentAt              DateTime?
 
-  items     QuotationItem[]
+  items      QuotationItem[]
   salesOrder SalesOrder?
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
 
-  @@unique([dealId, version])
+  @@unique([dealId, version], where: raw("\"dealId\" IS NOT NULL"))
+  @@unique([rootQuotationId, version], where: raw("\"dealId\" IS NULL"))
+  @@index([companyId, quotationDate])
+  @@index([rootQuotationId])
+  @@index([parentQuotationId])
+  @@index([sourceDocumentId])
+  @@index([sourceEmailMessageId])
   @@index([dealId, status])
   @@index([validUntil])
   @@map("quotation")
@@ -531,26 +1652,134 @@ enum SampleStatus {
 
 model Sample {
   id     String       @id @default(cuid())
-  dealId String
-  deal   Deal         @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  companyId String
+  company Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dealId String?
+  deal   Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  kind SampleKind     @default(STOCK)
+  rowVersion Int      @default(1)
+  archivedAt DateTime?
   status SampleStatus @default(REQUESTED)
 
-  product     String
-  variant     String?
-  quantity    Int       @default(1)
-  shipTo      String?
-  courier     String?
-  trackingNo  String?
-  shippedAt   DateTime?
-  deliveredAt DateTime?
-  notes       String?
+  product          String
+  variant          String?
+  quantity         Int                 @default(1)
+  shipTo           String?
+  courier          String?
+  trackingNo       String?
+  shippedAt        DateTime?
+  deliveredAt      DateTime?
+  notes            String?
+  sampleDate       DateTime?           @db.Date
+  freightPayer     SampleFreightPayer?
+  sampleCost       Decimal?            @db.Decimal(18, 4)
+  currency         String?
+  feeAmount        Decimal?            @db.Decimal(14, 2)
+  feeCurrency      String?
+  feeCreditEligible Boolean            @default(false)
+  feeVersion       Int                  @default(1)
+  receipts         Receipt[]
+  feeCreditRequests SampleFeeCreditRequest[]
+  customerFeedback String?
+  feedbackDate     DateTime?           @db.Date
+  items            SampleItem[]
+  revisions        SampleRevision[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([dealId])
+  @@index([companyId, archivedAt, updatedAt])
   @@index([status])
   @@map("sample")
+}
+
+enum SampleKind {
+  STOCK
+  CUSTOM
+}
+
+model SampleRevision {
+  id String @id @default(cuid())
+  sampleId String
+  sample Sample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+  version Int
+  status SampleStatus @default(REQUESTED)
+  product String
+  variant String?
+  quantity Int
+  requirements String?
+  notes String?
+  shipTo String?
+  courier String?
+  trackingNo String?
+  shippedAt DateTime?
+  deliveredAt DateTime?
+  customerFeedback String?
+  feedbackDate DateTime? @db.Date
+  confirmedAt DateTime?
+  confirmedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items SampleItem[]
+  documents SampleRevisionDocument[]
+  orders SalesOrderSampleRevision[]
+
+  @@unique([sampleId, version])
+  @@index([status, deliveredAt])
+  @@map("sampleRevision")
+}
+
+model SampleRevisionDocument {
+  revisionId String
+  revision SampleRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  documentId String
+  document CustomerDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@id([revisionId, documentId])
+  @@index([documentId])
+  @@map("sampleRevisionDocument")
+}
+
+model SalesOrderSampleRevision {
+  orderId String
+  order SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  revisionId String
+  revision SampleRevision @relation(fields: [revisionId], references: [id], onDelete: NoAction)
+
+  @@id([orderId, revisionId])
+  @@index([revisionId])
+  @@map("salesOrderSampleRevision")
+}
+
+enum SampleFreightPayer {
+  COMPANY
+  CUSTOMER
+  SHARED
+}
+
+model SampleItem {
+  id            String               @id @default(cuid())
+  sampleId      String
+  sample        Sample               @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+  revisionId    String?
+  revision      SampleRevision?      @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  lineNo        Int
+  productId     String?
+  product       ProductCatalogEntry? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName   String
+  specification String?
+  unit          String?
+  quantity      Decimal              @db.Decimal(18, 4)
+  unitPrice     Decimal?             @db.Decimal(18, 6)
+  notes         String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@unique([revisionId, lineNo])
+  @@index([sampleId])
+  @@index([productId])
+  @@map("sampleItem")
 }
 
 enum SalesOrderStatus {
@@ -564,33 +1793,285 @@ enum SalesOrderStatus {
   CANCELLED
 }
 
+enum SalesOrderApprovalState {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum SalesOrderMilestoneStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
 model SalesOrder {
-  id          String           @id @default(cuid())
-  orderNumber String           @unique
-  dealId      String
-  deal        Deal             @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  quotationId String?          @unique
-  quotation   Quotation?       @relation(fields: [quotationId], references: [id], onDelete: SetNull)
-  status      SalesOrderStatus @default(DRAFT)
+  receivableBalance FinanceReceivable?
+  profitBalance FinanceProfit?
+  id             String                  @id @default(cuid())
+  orderNumber    String                  @unique
+  companyId      String
+  company        Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dealId         String?
+  deal           Deal?                   @relation(fields: [dealId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: Cascade)
+  quotationId    String?                 @unique
+  quotation      Quotation?              @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  sourceQuotationRootId String?
+  sourceQuotationNumber String?
+  sourceQuotationVersion Int?
+  status         SalesOrderStatus        @default(DRAFT)
+  statusOptionId String?
+  statusOption   SalesOrderStatusOption? @relation(fields: [statusOptionId], references: [id], onDelete: SetNull)
 
-  currency        String    @default("USD")
-  totalAmount     Decimal   @db.Decimal(14, 2)
-  incoterm        Incoterm?
-  paymentTerms    String?
-  productionStart DateTime?
-  productionEnd   DateTime?
-  shipDate        DateTime?
-  deliveryDate    DateTime?
-  notes           String?
+  currency               String                   @default("USD")
+  totalAmount            Decimal                  @db.Decimal(14, 2)
+  exchangeRate           Decimal?                 @db.Decimal(14, 4)
+  additionCostAmount     Decimal?                 @db.Decimal(14, 2)
+  feeVersion             Int                      @default(0)
+  importedReceivedCny    Decimal?                 @db.Decimal(16, 2)
+  importedOutstandingCny Decimal?                 @db.Decimal(16, 2)
+  incoterm               Incoterm?
+  paymentTerms           String?
+  productionStart        DateTime?
+  productionEnd          DateTime?
+  shipDate               DateTime?
+  deliveryDate           DateTime?
+  notes                  String?
+  packingRequirements    String?
+  deliveryTerms          String?
+  portOfLoading          String?
+  portOfDischarge        String?
+  expectedCompletionDate DateTime?                @db.Date
+  expectedDeliveryDate   DateTime?                @db.Date
+  estimatedCost          Decimal?                 @db.Decimal(18, 4)
+  legacySource           LegacySource?
+  legacySourceId         String?
+  legacyNumber           String?
+  legacyOwnerId          String?
+  legacyPayload          Json?
+  approvalState          SalesOrderApprovalState?
+  approvalRound          Int                      @default(0)
+  submittedById          String?
+  approverId             String?
+  fallbackApproverId     String?
 
-  items     SalesOrderItem[]
-  payments  Payment[]
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  performanceOwnerId String?
+  performanceOwner   User?             @relation("OrderPerformanceOwner", fields: [performanceOwnerId], references: [id], onDelete: SetNull)
+  merchandiserId     String?
+  merchandiser       User?             @relation("OrderMerchandiser", fields: [merchandiserId], references: [id], onDelete: SetNull)
+  fumengContractId   String?           @unique
+  fumengContract     SalesOrder?       @relation("FumengContractLink", fields: [fumengContractId], references: [id], onDelete: SetNull)
+  fumengCurrentOrder SalesOrder?       @relation("FumengContractLink")
+  orderName          String?
+  orderDate          DateTime?
+  customerAddress    String?           @db.VarChar(10000)
+  priceTermsNote     String?
+  paymentMethodNote  String?
+  paymentPlan        OrderPaymentPlan?
+  fundAccount        OrderFundAccount?
+  sampleRevisions    SalesOrderSampleRevision[]
 
+  items              SalesOrderItem[]
+  milestones         SalesOrderMilestone[]
+  approvalEvents     SalesOrderApprovalEvent[]
+  statusHistory      SalesOrderStatusHistory[]
+  shipmentOrders     ShipmentOrder[]
+  archiveAttachments FumengTradeAttachment[]
+  fees               SalesOrderFee[]
+  payments           Payment[]
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  paymentRequestOrders PaymentRequestOrder[]
+  receiptAllocations   ReceiptAllocation[]
+  sampleFeeCreditRequests SampleFeeCreditRequest[]
+
+  @@unique([id, companyId])
+  @@unique([legacySource, legacySourceId])
   @@index([dealId])
+  @@index([companyId])
   @@index([status])
+  @@index([statusOptionId])
+  @@index([performanceOwnerId])
+  @@index([merchandiserId])
+  @@index([legacySource, legacyOwnerId])
+  @@index([approverId, approvalState])
+  @@index([fallbackApproverId, approvalState])
   @@map("salesOrder")
+}
+
+model SalesOrderMilestone {
+  id             String                    @id @default(cuid())
+  orderId        String
+  order          SalesOrder                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  code           String
+  name           String
+  sortOrder      Int                       @default(0)
+  plannedDate    DateTime?                 @db.Date
+  actualDate     DateTime?                 @db.Date
+  dueDate        DateTime?                 @db.Date
+  ownerId        String?
+  status         SalesOrderMilestoneStatus @default(PENDING)
+  note           String?
+  legacySourceId String?                   @unique
+  legacyPayload  Json?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  @@index([orderId, sortOrder])
+  @@map("salesOrderMilestone")
+}
+
+model SalesOrderApprovalEvent {
+  id             String     @id @default(cuid())
+  orderId        String
+  order          SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  round          Int
+  event          String
+  actorId        String?
+  reviewerId     String?
+  comment        String?
+  overrideReason String?
+  legacySourceId String?    @unique
+  legacyPayload  Json?
+  createdAt      DateTime   @default(now())
+
+  @@index([orderId, createdAt])
+  @@map("salesOrderApprovalEvent")
+}
+
+model SalesOrderStatusHistory {
+  id             String     @id @default(cuid())
+  orderId        String
+  order          SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus     String?
+  toStatus       String
+  actorId        String?
+  note           String?
+  legacySourceId String?    @unique
+  legacyPayload  Json?
+  createdAt      DateTime   @default(now())
+
+  @@index([orderId, createdAt])
+  @@map("salesOrderStatusHistory")
+}
+
+model SalesOrderStatusOption {
+  id              String                        @id @default(cuid())
+  name            String                        @unique
+  phase           SalesOrderStatus
+  sortOrder       Int
+  version         Int                           @default(1)
+  sourceId        String?                       @unique
+  orders          SalesOrder[]
+  blockedOutgoing SalesOrderBlockedTransition[] @relation("BlockedOrderTransitionsFrom")
+  blockedIncoming SalesOrderBlockedTransition[] @relation("BlockedOrderTransitionsTo")
+  createdAt       DateTime                      @default(now())
+  updatedAt       DateTime                      @updatedAt
+
+  @@index([sortOrder])
+  @@map("salesOrderStatusOption")
+}
+
+model SalesOrderBlockedTransition {
+  fromId String
+  toId   String
+  from   SalesOrderStatusOption @relation("BlockedOrderTransitionsFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to     SalesOrderStatusOption @relation("BlockedOrderTransitionsTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@id([fromId, toId])
+  @@index([toId])
+  @@map("salesOrderBlockedTransition")
+}
+
+model OrderExchangeRate {
+  currency      String   @db.VarChar(3)
+  effectiveDate DateTime @db.Date
+  rate          Decimal  @db.Decimal(14, 4)
+  source        String   @default("MANUAL")
+  sourcePublishedAt DateTime?
+  version       Int      @default(1)
+  updatedById   String?
+  updatedBy     User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt     DateTime @updatedAt
+
+  @@id([currency, effectiveDate])
+  @@index([effectiveDate(sort: Desc), currency])
+  @@index([updatedById])
+  @@map("orderExchangeRate")
+}
+
+model OrderExchangeRateRule {
+  id        String   @id
+  enabled   Boolean  @default(true)
+  autoSyncEnabled Boolean @default(true)
+  appreciationThresholdPercent Decimal @default(1) @db.Decimal(6, 2)
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@map("orderExchangeRateRule")
+}
+
+model PaymentPlanTemplate {
+  id           String             @id @default(cuid())
+  name         String             @unique
+  installments Json
+  version      Int                @default(1)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  orders       OrderPaymentPlan[]
+
+  @@map("paymentPlanTemplate")
+}
+
+model OrderPaymentPlan {
+  orderId         String              @id
+  order           SalesOrder          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  paymentPlanId   String
+  paymentPlan     PaymentPlanTemplate @relation(fields: [paymentPlanId], references: [id], onDelete: Restrict)
+  templateVersion Int
+  name            String
+  installments    Json
+
+  @@index([paymentPlanId])
+  @@map("orderPaymentPlan")
+}
+
+model FundAccount {
+  id              String   @id @default(cuid())
+  name            String   @db.VarChar(100)
+  normalizedName  String   @unique @db.VarChar(200)
+  holder          String   @db.VarChar(300)
+  bank            String   @db.VarChar(300)
+  number          String   @db.VarChar(200)
+  address         String?  @db.VarChar(2000)
+  moreInformation String?  @db.VarChar(10000)
+  active          Boolean  @default(true)
+  version         Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  supplierPayments SupplierPayment[]
+  receipts         Receipt[]
+
+  @@map("fundAccount")
+}
+
+model OrderFundAccount {
+  orderId         String     @id
+  order           SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sourceId        String
+  sourceVersion   Int
+  name            String     @db.VarChar(100)
+  holder          String     @db.VarChar(300)
+  bank            String     @db.VarChar(300)
+  number          String     @db.VarChar(200)
+  address         String?    @db.VarChar(2000)
+  moreInformation String?    @db.VarChar(10000)
+
+  @@map("orderFundAccount")
 }
 
 enum PaymentKind {
@@ -613,41 +2094,411 @@ model Payment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  receiptAllocation ReceiptAllocation?
+
   @@index([orderId])
   @@index([expectedAt])
   @@map("payment")
 }
 
+model OrderFeeItem {
+  id             String          @id @default(cuid())
+  name           String
+  normalizedName String          @unique
+  description    String?
+  active         Boolean         @default(true)
+  version        Int             @default(1)
+  orderFees      SalesOrderFee[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@map("orderFeeItem")
+}
+
+model SalesOrderFee {
+  id        String        @id @default(cuid())
+  orderId   String
+  order     SalesOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  feeItemId String?
+  feeItem   OrderFeeItem? @relation(fields: [feeItemId], references: [id], onDelete: Restrict)
+  name      String
+  amount    Decimal       @db.Decimal(14, 2)
+  position  Int
+  legacy    Boolean       @default(false)
+
+  @@index([orderId, position])
+  @@index([feeItemId])
+  @@map("salesOrderFee")
+}
+
+model FumengTradeAttachment {
+  id                 String            @id
+  salesOrderId       String?
+  salesOrder         SalesOrder?       @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  logisticsCompanyId String?
+  logisticsCompany   LogisticsCompany? @relation(fields: [logisticsCompanyId], references: [id], onDelete: Restrict)
+  name               String
+  contentType        String
+  byteSize           BigInt
+  sha256             String
+  storageKey         String            @unique
+  createdAt          DateTime
+
+  @@index([salesOrderId, createdAt, id])
+  @@index([logisticsCompanyId, createdAt, id])
+  @@map("fumengTradeAttachment")
+}
+
 model SalesOrderItem {
-  id          String     @id @default(cuid())
-  orderId     String
-  order       SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  sku         String?
-  description String
-  quantity    Decimal    @db.Decimal(14, 3)
-  unitPrice   Decimal    @db.Decimal(14, 2)
-  totalPrice  Decimal    @db.Decimal(14, 2)
+  id             String               @id @default(cuid())
+  orderId        String
+  order          SalesOrder           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String?
+  product        ProductCatalogEntry? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  sku            String?
+  description    String
+  productName    String?
+  specification  String?
+  unit           String?
+  notes          String?
+  legacySourceId String?              @unique
+  legacyPayload  Json?
+  quantity       Decimal              @db.Decimal(18, 4)
+  unitPrice      Decimal              @db.Decimal(18, 6)
+  totalPrice     Decimal              @db.Decimal(18, 4)
+  position       Int?
+  purchaseItems  PurchaseOrderItem[]
+  shipmentItems  ShipmentItem[]
 
   createdAt DateTime @default(now())
 
+  @@unique([id, orderId])
   @@index([orderId])
+  @@index([productId])
   @@map("salesOrderItem")
 }
 
+enum ShipmentStatus {
+  DRAFT
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  HISTORICAL
+}
+
+enum ShipmentType {
+  SEA
+  AIR
+  LAND
+  COURIER
+  OTHER
+}
+
+model Shipment {
+  owner User? @relation("ShipmentOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  id                   String                  @id @default(cuid())
+  shipmentNumber       String                  @unique
+  companyId            String
+  company              Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  logisticsCompanyId   String?
+  logisticsCompany     LogisticsCompany?       @relation(fields: [logisticsCompanyId], references: [id], onDelete: Restrict)
+  shipmentDate         DateTime                @db.Date
+  shipmentType         ShipmentType
+  status               ShipmentStatus          @default(DRAFT)
+  ownerId              String?
+  bookingNo            String?
+  vessel               String?
+  voyage               String?
+  carrier              String?
+  containerNo          String?
+  trackingNo           String?
+  billOfLadingNo       String?
+  customsDeclarationNo String?
+  portOfLoading        String?
+  portOfDischarge      String?
+  etd                  DateTime?               @db.Date
+  eta                  DateTime?               @db.Date
+  actualShippedAt      DateTime?
+  deliveredAt          DateTime?
+  notes                String?
+  version              Int                     @default(1)
+  legacySource         LegacySource?
+  legacySourceId       String?
+  legacyNumber         String?
+  legacyPayload        Json?
+  orders               ShipmentOrder[]
+  items                ShipmentItem[]
+  history              ShipmentStatusHistory[]
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  @@unique([id, companyId])
+  @@unique([legacySource, legacySourceId])
+  @@index([status, shipmentDate, id])
+  @@index([companyId, shipmentDate])
+  @@index([ownerId, shipmentDate])
+  @@index([logisticsCompanyId])
+  @@map("shipment")
+}
+
+model ShipmentOrder {
+  shipmentId     String
+  orderId        String
+  companyId      String
+  shipment       Shipment       @relation(fields: [shipmentId, companyId], references: [id, companyId], onDelete: Cascade)
+  order          SalesOrder     @relation(fields: [orderId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: NoAction)
+  items          ShipmentItem[]
+  legacySourceId String?        @unique
+  legacyPayload  Json?
+  linkedAt       DateTime       @default(now())
+
+  @@id([shipmentId, orderId])
+  @@index([orderId])
+  @@map("shipmentOrder")
+}
+
+model ShipmentItem {
+  id               String          @id @default(cuid())
+  shipmentId       String
+  shipment         Shipment        @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  orderId          String
+  orderLink        ShipmentOrder   @relation(fields: [shipmentId, orderId], references: [shipmentId, orderId], onDelete: Cascade)
+  salesOrderItemId String?
+  salesOrderItem   SalesOrderItem? @relation(fields: [salesOrderItemId, orderId], references: [id, orderId], onDelete: Restrict, onUpdate: Restrict)
+  lineNo           Int
+  productName      String
+  specification    String?
+  unit             String?
+  hsCode           String?
+  quantity         Decimal         @db.Decimal(18, 4)
+  cartonCount      Int?
+  unitsPerCarton   Decimal?        @db.Decimal(18, 4)
+  netWeight        Decimal?        @db.Decimal(18, 4)
+  grossWeight      Decimal?        @db.Decimal(18, 4)
+  volume           Decimal?        @db.Decimal(18, 6)
+  notes            String?
+  legacySourceId   String?         @unique
+  legacyPayload    Json?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([shipmentId, lineNo])
+  @@unique([shipmentId, salesOrderItemId])
+  @@index([salesOrderItemId, orderId])
+  @@index([shipmentId, orderId])
+  @@map("shipmentItem")
+}
+
+model ShipmentStatusHistory {
+  id         String          @id @default(cuid())
+  shipmentId String
+  shipment   Shipment        @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  fromStatus ShipmentStatus?
+  toStatus   ShipmentStatus
+  actorId    String?
+  note       String?
+  changedAt  DateTime        @default(now())
+
+  @@index([shipmentId, changedAt, id])
+  @@map("shipmentStatusHistory")
+}
+
+model ShipmentSequence {
+  month String @id
+  value Int
+
+  @@map("shipmentSequence")
+}
+
+model LogisticsCompany {
+  id                 String                  @id @default(cuid())
+  code               String                  @unique
+  normalizedCode     String                  @unique
+  name               String
+  shortName          String?
+  englishName        String?
+  kind               String?
+  contactPerson      String?
+  phone              String?
+  fax                String?
+  email              String?
+  address            String?
+  countryCode        String?
+  province           String?
+  city               String?
+  postcode           String?
+  taxNumber          String?
+  website            String?
+  advantages         String?
+  settlementCurrency String?
+  notes              String?
+  active             Boolean                 @default(true)
+  version            Int                     @default(1)
+  deletedAt          DateTime?
+  legacySource       LegacySource?
+  legacySourceId     String?
+  legacyNumber       String?
+  legacyPayload      Json?
+  contacts           LogisticsContact[]
+  bankAccounts       LogisticsBankAccount[]
+  shipments          Shipment[]
+  archiveAttachments FumengTradeAttachment[]
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  @@unique([legacySource, legacySourceId])
+  @@index([legacySource, active, name])
+  @@map("logisticsCompany")
+}
+
+model LogisticsContact {
+  id                 String           @id @default(cuid())
+  logisticsCompanyId String
+  logisticsCompany   LogisticsCompany @relation(fields: [logisticsCompanyId], references: [id], onDelete: Cascade)
+  name               String
+  salutation         String?
+  gender             String?
+  position           String?
+  department         String?
+  email              String?
+  phone              String?
+  phone2             String?
+  mobile             String?
+  fax                String?
+  isPrimary          Boolean          @default(false)
+  notes              String?
+  legacySourceId     String?          @unique
+  legacyPayload      Json?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([logisticsCompanyId, isPrimary, name])
+  @@map("logisticsContact")
+}
+
+model LogisticsBankAccount {
+  id                 String           @id @default(cuid())
+  logisticsCompanyId String
+  logisticsCompany   LogisticsCompany @relation(fields: [logisticsCompanyId], references: [id], onDelete: Cascade)
+  bankName           String
+  accountName        String
+  accountNo          String
+  swiftCode          String?
+  branch             String?
+  currency           String?
+  isDefault          Boolean          @default(false)
+  notes              String?
+  legacySourceId     String?          @unique
+  legacyPayload      Json?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([logisticsCompanyId, isDefault])
+  @@map("logisticsBankAccount")
+}
+
+model SalesOrderDocumentTemplate {
+  id        String                              @id @default(cuid())
+  name      String
+  ownerId   String
+  kind      String                              @default("PI")
+  builtIn   Boolean                             @default(false)
+  version   Int                                 @default(1)
+  deletedAt DateTime?
+  revisions SalesOrderDocumentTemplateVersion[]
+  createdAt DateTime                            @default(now())
+  updatedAt DateTime                            @updatedAt
+
+  @@index([ownerId, deletedAt, updatedAt])
+  @@map("salesOrderDocumentTemplate")
+}
+
+model SalesOrderDocumentTemplateVersion {
+  id          String                         @id @default(cuid())
+  templateId  String
+  template    SalesOrderDocumentTemplate     @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  version     Int
+  filename    String
+  content     Bytes
+  sha256      String
+  byteSize    Int
+  bindings    Json
+  createdById String
+  createdAt   DateTime                       @default(now())
+  generations SalesOrderDocumentGeneration[]
+
+  @@unique([templateId, version])
+  @@map("salesOrderDocumentTemplateVersion")
+}
+
+model SalesOrderDocumentGeneration {
+  id                String                            @id @default(cuid())
+  requestId         String                            @unique
+  orderId           String
+  companyId         String
+  generatedById     String
+  templateVersionId String
+  templateVersion   SalesOrderDocumentTemplateVersion @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  snapshot          Json
+  snapshotSha256    String
+  format            String
+  kind              String                            @default("PI")
+  number            String?                           @unique
+  shipmentId        String?
+  documentId        String?                           @unique
+  document          CustomerDocument?                 @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt         DateTime                          @default(now())
+
+  @@index([companyId, orderId, createdAt])
+  @@index([shipmentId, createdAt])
+  @@map("salesOrderDocumentGeneration")
+}
+
+model SalesOrderDocumentSequence {
+  kind  String
+  month String
+  value Int
+
+  @@id([kind, month])
+  @@map("salesOrderDocumentSequence")
+}
+
+model SalesOrderDocumentNumberReservation {
+  requestId   String @id
+  kind        String
+  number      String @unique
+  fingerprint String
+
+  @@map("salesOrderDocumentNumberReservation")
+}
+
 model QuotationItem {
-  id            String    @id @default(cuid())
+  sourceLocation Json?
+  previousSnapshot Json?
+
+  id            String               @id @default(cuid())
   quotationId   String
-  quotation     Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  quotation     Quotation            @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   productName   String
   sku           String?
   specification String?
-  quantity      Decimal   @db.Decimal(14, 3)
+  productId     String?
+  product       ProductCatalogEntry? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  quantity      Decimal              @db.Decimal(18, 4)
   unit          String?
-  unitPrice     Decimal   @db.Decimal(14, 2)
-  lineTotal     Decimal   @db.Decimal(14, 2)
-  sortOrder     Int       @default(0)
+  unitPrice     Decimal              @db.Decimal(18, 6)
+  lineTotal     Decimal              @db.Decimal(18, 4)
+  costAmount    Decimal?             @db.Decimal(18, 6)
+  costCurrency  String?
+  notes         String?
+  sortOrder     Int                  @default(0)
 
   @@index([quotationId, sortOrder])
+  @@index([productId])
+  @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([productName(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([specification(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("quotationItem")
 }
 
@@ -673,12 +2524,13 @@ model Activity {
   dueAt       DateTime?
   completedAt DateTime?
 
-  companyId String?
-  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  contactId String?
-  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  dealId    String?
-  deal      Deal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  companyId      String?
+  company        Company?          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contactId      String?
+  contact        Contact?          @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  linkedContacts ActivityContact[]
+  dealId         String?
+  deal           Deal?             @relation(fields: [dealId], references: [id], onDelete: Cascade)
 
   createdById String
   createdBy   User   @relation("ActivityAuthor", fields: [createdById], references: [id])
@@ -700,6 +2552,17 @@ model Activity {
   @@map("activity")
 }
 
+model ActivityContact {
+  activityId String
+  contactId  String
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  contact    Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([activityId, contactId])
+  @@index([contactId, activityId])
+  @@map("activityContact")
+}
+
 enum GoogleSyncStatus {
   IDLE
   RUNNING
@@ -713,10 +2576,12 @@ enum EmailDirection {
 }
 
 model MailboxSync {
-  id     String @id @default(cuid())
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  source String
+  id               String          @id @default(cuid())
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source           String
+  mailboxAccountId String?
+  mailboxAccount   MailboxAccount? @relation(fields: [mailboxAccountId], references: [id], onDelete: SetNull)
 
   status       GoogleSyncStatus @default(IDLE)
   cursor       String?
@@ -741,14 +2606,17 @@ enum EmailThreadCategory {
 }
 
 model EmailThread {
-  id            String  @id @default(cuid())
-  rootMessageId String  @unique
+  filingAdvices CustomerFilingAdvice[]
+  id            String                 @id @default(cuid())
+  rootMessageId String                 @unique
   subject       String?
 
   companyId String?
   company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
   contactId String?
   contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  dealId    String?
+  deal      Deal?    @relation(fields: [dealId], references: [id], onDelete: SetNull)
 
   category EmailThreadCategory @default(OTHER)
 
@@ -760,48 +2628,80 @@ model EmailThread {
   activity   Activity?
   drafts     EmailDraft[]
   agentTasks AgentTask[]
+  work       MailWork?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([companyId, lastMessageAt])
   @@index([contactId, lastMessageAt])
+  @@index([dealId, lastMessageAt])
   @@map("emailThread")
 }
 
 model EmailMessage {
-  id       String      @id @default(cuid())
-  threadId String
-  thread   EmailThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  websiteInquiry WebsiteInquiry?
+  sourceQuotations Quotation[]
+  distributions    MailDistribution[]
+  filingAdvices    CustomerFilingAdvice[]
+  mailTrailEntries CustomerMailTrailEntry[]
+  autoReplyEvents  MailAutoReplyEvent[]
+  readReceipts     MailReadReceipt[]
+  id               String                   @id @default(cuid())
+  threadId         String
+  thread           EmailThread              @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
-  rfcMessageId        String             @unique
-  syncedByUserId      String?
-  gmailMessageId      String?
-  zohoMessageId       String?
-  zohoMailboxFolderId String?
-  zohoMailboxFolder   ZohoMailboxFolder? @relation(fields: [zohoMailboxFolderId], references: [id], onDelete: SetNull)
+  rfcMessageId         String             @unique
+  originalRfcMessageId String?
+  syncedByUserId       String?
+  gmailMessageId       String?
+  zohoMessageId        String?
+  zohoMailboxFolderId  String?
+  zohoMailboxFolder    ZohoMailboxFolder? @relation(fields: [zohoMailboxFolderId], references: [id], onDelete: SetNull)
 
-  direction  EmailDirection
-  fromEmail  String
-  fromName   String?
-  recipients Json
-  subject    String?
-  snippet    String?
-  body       String?
-  bodyHtml   String?
-  sentAt     DateTime
+  direction             EmailDirection
+  fromEmail             String
+  fromName              String?
+  recipients            Json
+  fromSearch            String         @default("")
+  recipientSearch       String         @default("")
+  replyTo               Json?
+  inReplyToRfcMessageId String?
+  replyParentId         String?
+  replyParent           EmailMessage?  @relation("MailMessageReplies", fields: [replyParentId], references: [id], onDelete: SetNull)
+  replies               EmailMessage[] @relation("MailMessageReplies")
+  systemTagIds          String[]       @default([])
+  autoResponse          Boolean        @default(false)
+  returnPath            String?
+  subject               String?
+  snippet               String?
+  body                  String?
+  bodyHtml              String?
+  sentAt                DateTime
 
   isRead    Boolean   @default(false)
   starred   Boolean   @default(false)
   deletedAt DateTime?
 
-  attachments EmailAttachment[]
-  syncs       EmailMessageSync[]
+  attachments    EmailAttachment[]
+  syncs          EmailMessageSync[]
+  folderCopies   EmailMessageFolder[]
+  personalStates MailPersonalState[]
+  summaries      MailSummary[]
+  personalLabels MailLabelMessage[]
 
   createdAt DateTime @default(now())
 
   @@index([threadId, sentAt])
+  @@index([sentAt(sort: Desc), threadId(sort: Desc), id(sort: Desc)])
+  @@index([inReplyToRfcMessageId])
+  @@index([replyParentId])
+  @@index([systemTagIds], type: Gin)
   @@index([zohoMailboxFolderId])
+  @@index([subject(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([fromEmail(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([fromName(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([body(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("emailMessage")
 }
 
@@ -819,21 +2719,53 @@ model EmailAttachment {
   createdAt DateTime @default(now())
 
   @@index([messageId])
+  @@index([filename(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("emailAttachment")
 }
 
 model EmailMessageSync {
-  id        String       @id @default(cuid())
-  messageId String
-  message   EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  source    String
-  createdAt DateTime     @default(now())
+  customerReplyTasks CustomerMailReplyTask[]
+  customerReplyEvent CustomerMailReplyEvent?
+  id                 String                  @id @default(cuid())
+  messageId          String
+  message            EmailMessage            @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source             String
+  inbox              Boolean                 @default(false)
+  providerSent       Boolean?
+  direction          EmailDirection?
+  mailboxAccountId   String?
+  mailboxAccount     MailboxAccount?         @relation(fields: [mailboxAccountId], references: [id], onDelete: SetNull)
+  folderId           String?
+  folder             MailboxAccountFolder?   @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  mailboxAddress     String?
+  providerMessageId  String?
+  providerDeletedAt  DateTime?
+  providerMissingAt  DateTime?
+  labels             EmailMessageSyncLabel[]
+  createdAt          DateTime                @default(now())
 
   @@unique([messageId, userId, source])
+  @@index([userId, source, mailboxAddress, providerMessageId], map: "emailMessageSync_provider_lookup_idx")
   @@index([userId, source])
+  @@index([userId, inbox, createdAt])
+  @@index([mailboxAccountId, direction])
   @@map("emailMessageSync")
+}
+
+model EmailMessageFolder {
+  id                String            @id @default(cuid())
+  messageId         String
+  message           EmailMessage      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  folderId          String
+  folder            ZohoMailboxFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  providerMessageId String
+  createdAt         DateTime          @default(now())
+
+  @@unique([messageId, folderId])
+  @@index([folderId, providerMessageId])
+  @@map("emailMessageFolder")
 }
 
 enum EmailDraftStatus {
@@ -844,32 +2776,126 @@ enum EmailDraftStatus {
 }
 
 model EmailDraft {
-  id         String       @id @default(cuid())
-  userId     String
-  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  threadId   String?
-  thread     EmailThread? @relation(fields: [threadId], references: [id], onDelete: SetNull)
-  inReplyTo  String?
-  references String?
+  id                   String       @id @default(cuid())
+  senderOwnerId        String?
+  senderAccountId      String?
+  senderAliasId        String?
+  trackingRequested    Boolean      @default(false)
+  readReceiptRequested Boolean      @default(false)
+  urgent               Boolean      @default(false)
+  markPending          Boolean      @default(false)
+  privateNote          String?      @db.VarChar(4000)
+  userId               String
+  user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId             String?
+  thread               EmailThread? @relation(fields: [threadId], references: [id], onDelete: SetNull)
+  inReplyTo            String?
+  references           String?
 
-  to            Json
-  cc            Json
-  bcc           Json
-  subject       String           @default("")
-  body          String           @default("")
-  status        EmailDraftStatus @default(DRAFT)
-  lastError     String?
-  sentMessageId String?          @unique
-  sentFrom      String?
-  sentAt        DateTime?
+  to              Json
+  cc              Json
+  bcc             Json
+  subject         String           @default("")
+  body            String           @default("")
+  editorDocument  Json?
+  bodyHtml        String?
+  composeMode     String           @default("NEW")
+  originMessageId String?
+  status          EmailDraftStatus @default(DRAFT)
+  lastError       String?
+  sentMessageId   String?          @unique
+  sentFrom        String?
+  sentAt          DateTime?
 
-  attachments EmailDraftAttachment[]
-  createdAt   DateTime               @default(now())
-  updatedAt   DateTime               @updatedAt
+  currentAttemptId String?                @unique
+  currentAttempt   EmailSendAttempt?      @relation("CurrentMailAttempt", fields: [currentAttemptId], references: [id], onDelete: SetNull)
+  sendAttempts     EmailSendAttempt[]     @relation("DraftMailAttempts")
+  attachments      EmailDraftAttachment[]
+  providerDraft    MailProviderDraft?
+  sendJobs         MailSendJob[]
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 
   @@index([userId, updatedAt])
   @@index([threadId])
   @@map("emailDraft")
+}
+
+model MailProviderDraft {
+  id               String         @id @default(cuid())
+  mailboxAccountId String
+  mailboxAccount   MailboxAccount @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  draftId          String?        @unique
+  draft            EmailDraft?    @relation(fields: [draftId], references: [id], onDelete: SetNull)
+  remoteKey        String
+  messageId        String?
+  folderPath       String?
+  uidValidity      String?
+  remoteUid        BigInt?
+  localVersion     String?
+
+  @@unique([mailboxAccountId, remoteKey])
+  @@map("mailProviderDraft")
+}
+
+enum EmailSendOutcome {
+  SUBMITTING
+  ACCEPTED
+  REJECTED
+  PARTIAL
+  UNKNOWN
+  RELEASED
+}
+
+model EmailSendAttempt {
+  readReceipts         MailReadReceipt[]
+  id                   String                       @id
+  userId               String
+  user                 User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draftId              String?
+  draft                EmailDraft?                  @relation("DraftMailAttempts", fields: [draftId], references: [id], onDelete: SetNull)
+  currentDraft         EmailDraft?                  @relation("CurrentMailAttempt")
+  messageId            String                       @unique
+  fromEmail            String?
+  mailboxId            String?
+  mailboxHost          String?
+  senderAccountId      String?
+  senderAliasId        String?
+  snapshot             Json
+  workProcessedVersion Int?
+  outcome              EmailSendOutcome             @default(SUBMITTING)
+  accepted             String[]                     @default([])
+  rejected             String[]                     @default([])
+  error                String?
+  version              Int                          @default(0)
+  resolution           String?
+  evidenceMessageId    String?
+  archivedThreadId     String?
+  archivedAt           DateTime?
+  startedAt            DateTime                     @default(now())
+  finishedAt           DateTime?
+  resolvedAt           DateTime?
+  attachments          EmailSendAttemptAttachment[]
+  tracking             MailTracking?
+
+  @@index([userId, startedAt])
+  @@index([draftId, startedAt])
+  @@map("emailSendAttempt")
+}
+
+model EmailSendAttemptAttachment {
+  id              String           @id @default(cuid())
+  attemptId       String
+  attempt         EmailSendAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  filename        String
+  mimeType        String?
+  size            Int
+  content         Bytes
+  contentId       String?
+  sourceMessageId String?
+
+  @@index([attemptId])
+  @@map("emailSendAttemptAttachment")
 }
 
 model EmailDraftAttachment {
@@ -877,15 +2903,724 @@ model EmailDraftAttachment {
   draftId String
   draft   EmailDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
 
-  filename String
-  mimeType String?
-  size     Int
-  content  Bytes
+  filename        String
+  sourceMessageId String?
+  mimeType        String?
+  size            Int
+  content         Bytes
+  contentId       String?
 
   createdAt DateTime @default(now())
 
   @@index([draftId])
   @@map("emailDraftAttachment")
+}
+
+enum MailTemplateScope {
+  PERSONAL
+  TEAM
+}
+
+model MailAddressBookEntry {
+  phoneCode String            @default("") @db.VarChar(16)
+  phone     String            @default("") @db.VarChar(80)
+  notes     String            @default("") @db.VarChar(4000)
+  id        String            @id @default(cuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope     MailTemplateScope @default(PERSONAL)
+  name      String            @db.VarChar(200)
+  email     String            @db.VarChar(320)
+  groupName String            @default("") @db.VarChar(100)
+  version   Int               @default(1)
+  deletedAt DateTime?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([userId, scope, deletedAt])
+  @@index([scope, groupName, deletedAt])
+  @@index([email])
+  @@map("mailAddressBookEntry")
+}
+
+model MailSignature {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document  Json
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("mailSignature")
+}
+
+model SalesGuideItem {
+  id        String            @id @default(cuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope     MailTemplateScope @default(PERSONAL)
+  kind      String
+  stage     String
+  step      String
+  links     Json              @default("[]")
+  title     String
+  body      String
+  document  Json?
+  filename  String?
+  size      Int?
+  content   Bytes?
+  version   Int               @default(0)
+  deletedAt DateTime?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([scope, userId, stage, step, kind])
+  @@map("salesGuideItem")
+}
+
+model SalesGuideConfig {
+  id        String   @id
+  flows     Json
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("salesGuideConfig")
+}
+
+model SalesGuideImport {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requestId   String
+  fingerprint String
+  filename    String
+  total       Int
+  succeeded   Int
+  failed      Int
+  result      Json
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, requestId])
+  @@index([userId, createdAt])
+  @@map("salesGuideImport")
+}
+
+model MailTemplate {
+  id        String            @id @default(cuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope     MailTemplateScope @default(PERSONAL)
+  name      String
+  subject   String            @default("")
+  document  Json
+  version   Int               @default(0)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([userId, scope, updatedAt])
+  @@index([scope, updatedAt])
+  @@map("mailTemplate")
+}
+
+model MailLibraryAsset {
+  id        String            @id @default(cuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope     MailTemplateScope @default(PERSONAL)
+  filename  String
+  mimeType  String
+  size      Int
+  content   Bytes
+  createdAt DateTime          @default(now())
+
+  @@index([userId, scope])
+  @@map("mailLibraryAsset")
+}
+
+model MailSummary {
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId  String
+  message    EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  result     Json?
+  followUps  Json         @default("[]")
+  revision   Int          @default(0)
+  leaseToken String?
+  leaseUntil DateTime?
+
+  @@id([userId, messageId])
+  @@index([messageId])
+  @@map("mailSummary")
+}
+
+model MailPersonalState {
+  userId             String
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId          String
+  message            EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  isRead             Boolean
+  starred            Boolean
+  pinned             Boolean      @default(false)
+  deletedAt          DateTime?
+  archivedAt         DateTime?
+  folderId           String?
+  folder             MailFolder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  notificationsMuted Boolean      @default(false)
+  privateNote        String?      @db.VarChar(4000)
+  updatedAt          DateTime     @updatedAt
+
+  @@id([userId, messageId])
+  @@index([userId, deletedAt, isRead])
+  @@index([userId, archivedAt])
+  @@map("mailPersonalState")
+}
+
+model MailDistribution {
+  id          String       @id @default(cuid())
+  messageId   String
+  message     EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  actorId     String
+  recipientId String
+  mailboxId   String?
+  createdAt   DateTime     @default(now())
+
+  @@unique([messageId, recipientId])
+  @@index([actorId, createdAt])
+  @@map("mailDistribution")
+}
+
+model WorkbenchReminderPreference {
+  userId  String   @id
+  hidden  String[] @default([])
+  version Int      @default(1)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("workbenchReminderPreference")
+}
+
+model CustomerScheduleEditorPreference {
+  userId            String   @id
+  defaultFullEditor Boolean  @default(false)
+  version           Int      @default(1)
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("customerScheduleEditorPreference")
+}
+
+model CustomerScheduleNotificationPreference {
+  userId         String   @id
+  desktopEnabled Boolean  @default(false)
+  version        Int      @default(1)
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("customerScheduleNotificationPreference")
+}
+
+model MailPreference {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  settings  Json
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("mailPreference")
+}
+
+model MailPushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  slug      String
+  userAgent String?
+  failures  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("mailPushSubscription")
+}
+
+model MailQuickText {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mailboxAccountId String?
+  name             String
+  content          String
+  version          Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId, mailboxAccountId, updatedAt])
+  @@map("mailQuickText")
+}
+
+model MailAutoReplyPreference {
+  mailboxAccountId String         @id
+  mailboxAccount   MailboxAccount @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  enabled          Boolean        @default(false)
+  enabledAt        DateTime?
+  subject          String         @default("")
+  body             String         @default("")
+  version          Int            @default(1)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@map("mailAutoReplyPreference")
+}
+
+model MailAutoReplyRecipientState {
+  mailboxAccountId String
+  mailboxAccount   MailboxAccount @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  recipient        String
+  nextEligibleAt   DateTime
+  version          Int            @default(1)
+  updatedAt        DateTime       @updatedAt
+
+  @@id([mailboxAccountId, recipient])
+  @@map("mailAutoReplyRecipientState")
+}
+
+model MailAutoReplyEvent {
+  id               String         @id @default(cuid())
+  mailboxAccountId String
+  mailboxAccount   MailboxAccount @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  messageId        String
+  message          EmailMessage   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId           String
+  processedAt      DateTime?
+  retryAt          DateTime       @default(now())
+  attempts         Int            @default(0)
+  createdAt        DateTime       @default(now())
+
+  @@unique([mailboxAccountId, messageId])
+  @@index([processedAt, retryAt, createdAt])
+  @@map("mailAutoReplyEvent")
+}
+
+model MailAutoReplyDelivery {
+  id                String         @id @default(cuid())
+  mailboxAccountId  String
+  mailboxAccount    MailboxAccount @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  sourceMessageId   String
+  recipient         String
+  subject           String
+  body              String
+  preferenceVersion Int
+  status            String         @default("PENDING")
+  leaseId           String?
+  leaseUntil        DateTime?
+  attemptId         String?
+  lastError         String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@unique([mailboxAccountId, sourceMessageId])
+  @@index([status, createdAt, leaseUntil])
+  @@index([mailboxAccountId, recipient, createdAt])
+  @@map("mailAutoReplyDelivery")
+}
+
+model MailboxAccount {
+  providerDrafts           MailProviderDraft[]
+  readReceipts             MailReadReceipt[]
+  id                       String                        @id @default(cuid())
+  autoReplyPreference      MailAutoReplyPreference?
+  autoReplyRecipientStates MailAutoReplyRecipientState[]
+  autoReplyDeliveries      MailAutoReplyDelivery[]
+  autoReplyEvents          MailAutoReplyEvent[]
+  userId                   String
+  user                     User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider                 String
+  email                    String
+  label                    String                        @default("")
+  enabled                  Boolean                       @default(true)
+  legacyZohoMailboxId      String?                       @unique
+  legacyZohoMailbox        ZohoMailbox?                  @relation(fields: [legacyZohoMailboxId], references: [id], onDelete: SetNull)
+  oauthAccountId           String?                       @unique
+  oauthAccount             Account?                      @relation(fields: [oauthAccountId], references: [id], onDelete: SetNull)
+  legacyDefault            Boolean                       @default(false)
+  imapHost                 String?
+  imapPort                 Int                           @default(993)
+  imapSecure               Boolean                       @default(true)
+  smtpHost                 String?
+  smtpPort                 Int                           @default(465)
+  smtpSecure               Boolean                       @default(true)
+  encryptedPassword        String?
+  status                   GoogleSyncStatus              @default(IDLE)
+  lastSyncedAt             DateTime?
+  lastError                String?
+  retryAfter               DateTime?
+  autoCreate               Boolean                       @default(false)
+  version                  Int                           @default(0)
+  aliases                  MailboxAlias[]
+  grants                   MailboxAccountGrant[]
+  folders                  MailboxAccountFolder[]
+  syncs                    MailboxSync[]
+  messageSyncs             EmailMessageSync[]
+  createdAt                DateTime                      @default(now())
+  updatedAt                DateTime                      @updatedAt
+
+  @@unique([userId, provider, email])
+  @@index([enabled, status, retryAfter])
+  @@map("mailboxAccount")
+}
+
+model MailReadReceipt {
+  id               String           @id @default(cuid())
+  attemptId        String
+  attempt          EmailSendAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  messageId        String
+  message          EmailMessage     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  mailboxAccountId String
+  mailboxAccount   MailboxAccount   @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  finalRecipient   String
+  disposition      String
+  modifiers        String[]         @default([])
+  action           String
+  sending          String
+  reportedAt       DateTime
+  receivedAt       DateTime         @default(now())
+
+  @@unique([messageId, attemptId])
+  @@index([attemptId, reportedAt])
+  @@index([userId, receivedAt])
+  @@map("mailReadReceipt")
+}
+
+model MailboxAlias {
+  id                    String         @id @default(cuid())
+  mailboxAccountId      String
+  mailboxAccount        MailboxAccount @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  email                 String
+  displayName           String         @default("")
+  verifiedAt            DateTime?
+  verificationHash      String?
+  verificationExpiresAt DateTime?
+  version               Int            @default(0)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@unique([mailboxAccountId, email])
+  @@map("mailboxAlias")
+}
+
+model MailboxAccountGrant {
+  id               String         @id @default(cuid())
+  mailboxAccountId String
+  mailboxAccount   MailboxAccount @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  recipientId      String
+  recipient        User           @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  canRead          Boolean        @default(false)
+  canSend          Boolean        @default(false)
+  canDownload      Boolean        @default(false)
+  version          Int            @default(0)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([mailboxAccountId, recipientId])
+  @@index([recipientId])
+  @@map("mailboxAccountGrant")
+}
+
+model MailboxAccountFolder {
+  id               String                  @id @default(cuid())
+  mailboxAccountId String
+  mailboxAccount   MailboxAccount          @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  kind             ZohoMailboxFolderKind
+  path             String
+  uidValidity      String?
+  lastUid          Int?
+  initialInboxThroughUid Int?
+  providerId       String?
+  name             String?
+  messageSyncs     EmailMessageSync[]
+  labels           EmailMessageSyncLabel[]
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@unique([mailboxAccountId, path])
+  @@unique([mailboxAccountId, providerId])
+  @@map("mailboxAccountFolder")
+}
+
+model EmailMessageSyncLabel {
+  syncId    String
+  sync      EmailMessageSync     @relation(fields: [syncId], references: [id], onDelete: Cascade)
+  folderId  String
+  folder    MailboxAccountFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  createdAt DateTime             @default(now())
+
+  @@id([syncId, folderId])
+  @@index([folderId])
+  @@map("emailMessageSyncLabel")
+}
+
+model MailFolder {
+  id               String              @id @default(cuid())
+  userId           String
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId         String?
+  parent           MailFolder?         @relation("MailFolderTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children         MailFolder[]        @relation("MailFolderTree")
+  name             String
+  mailboxAccountId String?
+  version          Int                 @default(1)
+  states           MailPersonalState[]
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([userId, parentId])
+  @@map("mailFolder")
+}
+
+model MailLabel {
+  id        String             @id @default(cuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  color     String             @default("blue")
+  version   Int                @default(1)
+  messages  MailLabelMessage[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@unique([userId, name])
+  @@map("mailLabel")
+}
+
+model MailLabelMessage {
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  labelId   String
+  label     MailLabel    @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  messageId String
+  message   EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@id([labelId, messageId])
+  @@index([userId, messageId])
+  @@map("mailLabelMessage")
+}
+
+model MailRule {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mailboxAccountId String?
+  name             String
+  direction        String   @default("INCOMING")
+  enabled          Boolean  @default(true)
+  priority         Int      @default(100)
+  match            String   @default("ALL")
+  conditions       Json
+  actions          Json
+  stopProcessing   Boolean  @default(false)
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId, direction, enabled, priority])
+  @@map("mailRule")
+}
+
+model MailBlacklist {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mailboxAccountId String?
+  kind             String
+  value            String
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, kind, value])
+  @@map("mailBlacklist")
+}
+
+enum MailSendJobStatus {
+  PENDING
+  RUNNING
+  SENT
+  FAILED
+  REVIEW
+  CANCELED
+  BLOCKED
+}
+
+model MailSendJob {
+  id             String            @id @default(cuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draftId        String
+  draft          EmailDraft        @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  bulkId         String?
+  bulk           MailBulkJob?      @relation(fields: [bulkId], references: [id], onDelete: SetNull)
+  status         MailSendJobStatus @default(PENDING)
+  scheduledAt    DateTime
+  contentVersion String
+  attachmentIds  Json
+  expectedSender String
+  permissions    Json
+  leaseId        String?
+  leaseUntil     DateTime?
+  attemptId      String?
+  lastError      String?
+  version        Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([status, scheduledAt, leaseUntil])
+  @@index([userId, createdAt])
+  @@index([draftId, status])
+  @@map("mailSendJob")
+}
+
+model MailBulkJob {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceDraftId   String
+  subject         String
+  status          String        @default("ACTIVE")
+  intervalSeconds Int           @default(30)
+  nextSendAt      DateTime?
+  stopOnError     Boolean       @default(true)
+  version         Int           @default(0)
+  jobs            MailSendJob[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId, createdAt])
+  @@map("mailBulkJob")
+}
+
+model MailImportJob {
+  id               String            @id @default(cuid())
+  userId           String
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mailboxAccountId String?
+  filename         String
+  storageKey       String
+  size             BigInt
+  format           String
+  options          Json
+  status           String            @default("PENDING")
+  total            Int               @default(0)
+  imported         Int               @default(0)
+  duplicates       Int               @default(0)
+  failed           Int               @default(0)
+  failures         Json
+  leaseId          String?
+  leaseUntil       DateTime?
+  lastError        String?
+  cancelRequested  Boolean           @default(false)
+  storageDeletedAt DateTime?
+  entries          MailImportEntry[]
+  version          Int               @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([status, createdAt, leaseUntil])
+  @@index([userId, createdAt])
+  @@map("mailImportJob")
+}
+
+model MailImportEntry {
+  id           String        @id @default(cuid())
+  jobId        String
+  job          MailImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  entryKey     String
+  status       String        @default("PENDING")
+  rfcMessageId String?
+  messageId    String?
+  error        String?
+  size         BigInt?
+  ordinal      Int
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([jobId, entryKey])
+  @@index([jobId, status])
+  @@map("mailImportEntry")
+}
+
+model MailTracking {
+  id            String              @id @default(cuid())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attemptId     String              @unique
+  attempt       EmailSendAttempt    @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  token         String              @unique
+  recipients    Json
+  openCount     Int                 @default(0)
+  firstOpenedAt DateTime?
+  lastOpenedAt  DateTime?
+  events        MailTrackingEvent[]
+  createdAt     DateTime            @default(now())
+
+  @@index([userId, createdAt])
+  @@map("mailTracking")
+}
+
+model MailTrackingEvent {
+  id         String       @id @default(cuid())
+  trackingId String
+  tracking   MailTracking @relation(fields: [trackingId], references: [id], onDelete: Cascade)
+  openedAt   DateTime     @default(now())
+  clientHash String?
+  country    String?
+
+  @@index([trackingId, openedAt])
+  @@map("mailTrackingEvent")
+}
+
+model MailWork {
+  threadId         String          @id
+  thread           EmailThread     @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  ownerId          String?
+  owner            User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  status           MailWorkStatus  @default(NEEDS_REPLY)
+  version          Int             @default(0)
+  enrolledAt       DateTime        @default(now())
+  manualAt         DateTime        @default(now())
+  lastInboundAt    DateTime?
+  lastInboundId    String?
+  waitingAttemptId String?
+  snoozedUntil     DateTime?
+  followUpAt       DateTime?
+  updatedAt        DateTime        @updatedAt
+  events           MailWorkEvent[]
+
+  @@index([ownerId, status, snoozedUntil, followUpAt])
+  @@map("mailWork")
+}
+
+model MailWorkEvent {
+  id        String   @id
+  threadId  String
+  work      MailWork @relation(fields: [threadId], references: [threadId], onDelete: Cascade)
+  kind      String
+  actorId   String?
+  messageId String?
+  createdAt DateTime @default(now())
+
+  @@index([threadId, createdAt])
+  @@map("mailWorkEvent")
+}
+
+enum MailWorkStatus {
+  NEEDS_REPLY
+  WAITING
+  DONE
 }
 
 enum ZohoMailboxFolderKind {
@@ -911,6 +3646,7 @@ model ZohoMailbox {
   autoCreate        Boolean          @default(false)
 
   folders   ZohoMailboxFolder[]
+  account   MailboxAccount?
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
 
@@ -928,12 +3664,114 @@ model ZohoMailboxFolder {
   lastUid     Int?
 
   messages  EmailMessage[]
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  copies    EmailMessageFolder[]
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
 
   @@unique([mailboxId, path])
   @@index([mailboxId, kind])
   @@map("zohoMailboxFolder")
+}
+
+model CustomerSchedule {
+  id                  String                           @id @default(cuid())
+  companyId           String?
+  company             Company?                          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdById         String
+  createdBy           User                             @relation("CustomerScheduleCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  requestId           String
+  inputHash           String
+  title               String
+  description         String?
+  startsAt            DateTime
+  endsAt              DateTime
+  isAllDay            Boolean                          @default(true)
+  timezone            String
+  recurrence          Json?
+  excludedOccurrences Json                             @default("[]")
+  reminders           Json?
+  remindersCheckedAt  DateTime?
+  canceledAt          DateTime?
+  completedAt         DateTime?
+  version             Int                              @default(1)
+  participants        CustomerScheduleParticipant[]
+  reminderNotices     CustomerScheduleReminderNotice[]
+  attachments         CustomerScheduleAttachment[]
+  occurrenceEdits     CustomerScheduleOccurrenceEdit[] @relation("CustomerScheduleOccurrenceParent")
+  occurrenceEdit      CustomerScheduleOccurrenceEdit?  @relation("CustomerScheduleOccurrenceReplacement")
+  createdAt           DateTime                         @default(now())
+  updatedAt           DateTime                         @updatedAt
+
+  @@unique([createdById, requestId])
+  @@unique([id, companyId])
+  @@index([companyId, startsAt, id])
+  @@index([companyId, createdAt, id])
+  @@map("customerSchedule")
+}
+
+model CustomerScheduleOccurrenceEdit {
+  id                    String           @id @default(cuid())
+  companyId             String
+  parentScheduleId      String
+  parent                CustomerSchedule @relation("CustomerScheduleOccurrenceParent", fields: [parentScheduleId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: NoAction)
+  occurrenceIndex       BigInt
+  replacementScheduleId String           @unique
+  replacement           CustomerSchedule @relation("CustomerScheduleOccurrenceReplacement", fields: [replacementScheduleId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: NoAction, map: "customerScheduleOccurrenceEdit_replacementScheduleId_companyId_")
+  requestId             String           @unique
+  inputHash             String
+  editedById            String
+  originalStartsAt      DateTime
+  originalEndsAt        DateTime
+  parentVersion         Int
+  createdAt             DateTime         @default(now())
+
+  @@unique([parentScheduleId, occurrenceIndex], map: "customerScheduleOccurrenceEdit_parentScheduleId_occurrenceIndex")
+  @@unique([replacementScheduleId, companyId], map: "customerScheduleOccurrenceEdit_replacement_company_key")
+  @@index([companyId, parentScheduleId])
+  @@map("customerScheduleOccurrenceEdit")
+}
+
+model CustomerScheduleAttachment {
+  scheduleId String
+  documentId String
+  companyId  String
+  schedule   CustomerSchedule @relation(fields: [scheduleId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: NoAction)
+  document   CustomerDocument @relation(fields: [documentId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([scheduleId, documentId])
+  @@index([documentId, companyId])
+  @@map("customerScheduleAttachment")
+}
+
+model CustomerScheduleParticipant {
+  scheduleId String
+  schedule   CustomerSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([scheduleId, userId])
+  @@index([userId])
+  @@map("customerScheduleParticipant")
+}
+
+model CustomerScheduleReminderNotice {
+  id                 String           @id @default(cuid())
+  scheduleId         String
+  schedule           CustomerSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  scheduleVersion    Int
+  recipientId        String
+  recipient          User             @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  occurrenceStartsAt DateTime
+  reminderAt         DateTime
+  readAt             DateTime?
+  desktopDeliveredAt DateTime?
+  canceledAt         DateTime?
+  createdAt          DateTime         @default(now())
+
+  @@unique([scheduleId, scheduleVersion, recipientId, occurrenceStartsAt, reminderAt], map: "customer_schedule_reminder_notice_unique")
+  @@index([recipientId, reminderAt, id])
+  @@index([recipientId, createdAt, id])
+  @@map("customerScheduleReminderNotice")
 }
 
 model CalendarEvent {
@@ -1019,8 +3857,291 @@ model SuppressedContact {
   @@map("suppressedContact")
 }
 
+enum CustomerIntakeBlacklistKind {
+  EMAIL
+  EMAIL_SUFFIX
+}
+
+model CustomerNumberSequence {
+  id        String   @id
+  value     Decimal  @db.Decimal(101, 0)
+  updatedAt DateTime @updatedAt
+
+  @@map("customerNumberSequence")
+}
+
+model CustomerMatchingSettings {
+  section     String   @id
+  values      String[]
+  version     Int      @default(1)
+  updatedById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("customerMatchingSettings")
+}
+
+model CustomerDuplicateSettings {
+  scenario    String   @id
+  rules       Json
+  emailMode   String
+  version     Int      @default(1)
+  updatedById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("customerDuplicateSettings")
+}
+
+enum CustomerDuplicateScope {
+  COMPANY
+  POOL_GROUP
+}
+
+enum CustomerPoolOwnershipReviewStatus {
+  PENDING
+  RESOLVED
+}
+
+model CustomerPoolGroup {
+  id          String                            @id @default(cuid())
+  name        String                            @unique
+  version     Int                               @default(1)
+  createdById String
+  createdAt   DateTime                          @default(now())
+  updatedAt   DateTime                          @updatedAt
+  members     CustomerPoolGroupMember[]
+  companies   Company[]
+  defaultFor  CustomerPoolOrganizationSettings?
+
+  @@map("customerPoolGroup")
+}
+
+model CustomerPoolGroupMember {
+  groupId   String
+  group     CustomerPoolGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addedById String
+  createdAt DateTime          @default(now())
+
+  @@id([groupId, userId])
+  @@index([userId, createdAt])
+  @@map("customerPoolGroupMember")
+}
+
+model CustomerPoolOrganizationSettings {
+  id                      String                  @id @default("workspace")
+  enabled                 Boolean                 @default(false)
+  defaultGroupId          String?                 @unique
+  defaultGroup            CustomerPoolGroup?      @relation(fields: [defaultGroupId], references: [id], onDelete: Restrict)
+  activeDuplicateScope    CustomerDuplicateScope  @default(COMPANY)
+  requestedDuplicateScope CustomerDuplicateScope?
+  version                 Int                     @default(1)
+  updatedById             String
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+
+  @@map("customerPoolOrganizationSettings")
+}
+
+model CustomerPoolOwnershipReview {
+  companyId       String                            @id
+  company         Company                           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  settingsVersion Int
+  status          CustomerPoolOwnershipReviewStatus @default(PENDING)
+  reasons         Json
+  version         Int                               @default(1)
+  resolvedById    String?
+  resolvedAt      DateTime?
+  createdAt       DateTime                          @default(now())
+  updatedAt       DateTime                          @updatedAt
+
+  @@index([status, settingsVersion, companyId], map: "pool_ownership_review_status_version_idx")
+  @@map("customerPoolOwnershipReview")
+}
+
+model CustomerFollowRuleSettings {
+  section     String   @id
+  events      String[]
+  version     Int      @default(1)
+  updatedById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("customerFollowRuleSettings")
+}
+
+model MailCopyDeletion {
+  userId       String
+  rfcMessageId String
+  deletedAt    DateTime @default(now())
+
+  @@id([userId, rfcMessageId])
+  @@map("mailCopyDeletion")
+}
+
+model CustomerActivitySettings {
+  id              String   @id @default("workspace")
+  nonFollowerMail Boolean  @default(false)
+  version         Int      @default(1)
+  updatedById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("customerActivitySettings")
+}
+
+enum CustomerFollowTaskStatus {
+  PENDING
+  COMPLETED
+  CANCELED
+}
+
+enum CustomerFollowTaskExecutorMode {
+  ROLE
+  MEMBER
+}
+
+model CustomerFollowTaskRule {
+  id             String                         @id @default(cuid())
+  name           String                         @db.VarChar(500)
+  description    String
+  enabled        Boolean
+  executorMode   CustomerFollowTaskExecutorMode @default(ROLE)
+  roleIds        String[]                       @default([])
+  memberIds      String[]                       @default([])
+  target         Json
+  days           Int
+  reminderDays   Int
+  createdById    String
+  configuredById String
+  version        Int                            @default(1)
+  deletedAt      DateTime?
+  createdAt      DateTime                       @default(now())
+  updatedAt      DateTime                       @updatedAt
+  tasks          CustomerFollowTask[]
+
+  @@index([enabled, deletedAt, id])
+  @@map("customerFollowTaskRule")
+}
+
+model CustomerFollowTask {
+  id               String                   @id @default(cuid())
+  ruleId           String
+  rule             CustomerFollowTaskRule   @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  companyId        String?
+  company          Company?                 @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  executorId       String
+  ruleVersion      Int
+  settingsVersion  Int?
+  basisAt          DateTime
+  dueAt            DateTime
+  reminderAt       DateTime
+  status           CustomerFollowTaskStatus @default(PENDING)
+  completedAt      DateTime?
+  completionSource String?
+  version          Int                      @default(1)
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+
+  @@index([ruleId, companyId, executorId, basisAt])
+  @@index([executorId, status, dueAt, id])
+  @@index([status, reminderAt, id])
+  @@index([companyId, status, id])
+  @@map("customerFollowTask")
+}
+
+model CustomerMailReplyTaskRule {
+  id                String                         @id @default(cuid())
+  name              String                         @db.VarChar(500)
+  description       String
+  enabled           Boolean
+  executorMode      CustomerFollowTaskExecutorMode
+  roleIds           String[]                       @default([])
+  memberIds         String[]                       @default([])
+  target            Json
+  effectiveTime     Json
+  deadlineMinutes   Int
+  reminderMinutes   Int
+  filterAutoReplies Boolean                        @default(false)
+  createdById       String
+  configuredById    String
+  version           Int                            @default(1)
+  deletedAt         DateTime?
+  createdAt         DateTime                       @default(now())
+  updatedAt         DateTime                       @updatedAt
+  tasks             CustomerMailReplyTask[]
+
+  @@index([enabled, deletedAt, id])
+  @@map("customerMailReplyTaskRule")
+}
+
+model CustomerMailReplyTask {
+  id                   String                    @id @default(cuid())
+  ruleId               String
+  rule                 CustomerMailReplyTaskRule @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  sourceSyncId         String?
+  sourceSync           EmailMessageSync?         @relation(fields: [sourceSyncId], references: [id], onDelete: SetNull)
+  inboundSyncKey       String
+  sourceMessageId      String
+  sourceRfcMessageId   String
+  sourceMailboxId      String?
+  sourceMailboxOwnerId String
+  companyId            String
+  executorId           String
+  ruleVersion          Int
+  receivedAt           DateTime
+  dueAt                DateTime
+  reminderAt           DateTime
+  status               CustomerFollowTaskStatus  @default(PENDING)
+  completedAt          DateTime?
+  completionAttemptId  String?
+  version              Int                       @default(1)
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  @@unique([ruleId, inboundSyncKey, executorId])
+  @@index([executorId, status, dueAt, id])
+  @@index([status, reminderAt, id])
+  @@index([companyId, status, id])
+  @@index([sourceMessageId, status])
+  @@map("customerMailReplyTask")
+}
+
+model CustomerMailReplyEvent {
+  id           String           @id @default(cuid())
+  sourceSyncId String           @unique
+  sourceSync   EmailMessageSync @relation(fields: [sourceSyncId], references: [id], onDelete: Cascade)
+  receivedAt   DateTime?
+  processedAt  DateTime?
+  retryAt      DateTime?
+  leaseId      String?
+  leaseUntil   DateTime?
+  createdAt    DateTime         @default(now())
+
+  @@index([processedAt, retryAt, createdAt, id])
+  @@map("customerMailReplyEvent")
+}
+
+model CustomerIntakeBlacklist {
+  id          String                      @id @default(cuid())
+  kind        CustomerIntakeBlacklistKind
+  value       String                      @db.VarChar(320)
+  createdById String
+  version     Int                         @default(1)
+  createdAt   DateTime                    @default(now())
+
+  @@unique([kind, value])
+  @@index([createdAt, id])
+  @@map("customerIntakeBlacklist")
+}
+
 model AppSetting {
   id String @id
+
+  aiEnabled           Boolean @default(true)
+  mailTranslationMode String  @default("browser")
 
   agentModelId String?
 
@@ -1063,18 +4184,856 @@ model AgentModelProvider {
 }
 
 model Organization {
-  id          String       @id
-  name        String
-  slug        String
-  logo        String?
-  createdAt   DateTime
-  metadata    String?
-  website     String?
-  members     Member[]
-  invitations Invitation[]
+  partnerReviewPolicy PartnerReviewPolicy?
+  productCategoryCatalog     ProductCategoryCatalog?
+  products                   ProductCatalogEntry[]
+  productNumberSequence      ProductNumberSequence?
+  productSpecificationGroups ProductSpecificationGroup[]
+  productSpecifications      ProductSpecification[]
+  id                         String                      @id
+  name                       String
+  slug                       String
+  logo                       String?
+  createdAt                  DateTime
+  metadata                   String?
+  website                    String?
+  members                    Member[]
+  invitations                Invitation[]
 
   @@unique([slug])
   @@map("organization")
+}
+
+model ProductCategoryCatalog {
+  organizationId String       @id
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  version        Int          @default(1)
+  nodes          Json         @default("[]")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@map("productCategoryCatalog")
+}
+
+model ProductSpecificationGroup {
+  id             String                 @id @default(cuid())
+  organizationId String
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  name           String
+  normalizedName String
+  version        Int                    @default(1)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  specifications ProductSpecification[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, normalizedName])
+  @@map("productSpecificationGroup")
+}
+
+model ProductSpecification {
+  id                String                      @id @default(cuid())
+  organizationId    String
+  organization      Organization                @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  groupId           String?
+  group             ProductSpecificationGroup?  @relation(fields: [groupId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  name              String
+  normalizedName    String
+  version           Int                         @default(1)
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+  values            ProductSpecificationValue[]
+  variantSelections ProductVariantSelection[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, normalizedName])
+  @@index([organizationId, groupId, createdAt, id])
+  @@map("productSpecification")
+}
+
+model ProductSpecificationValue {
+  id                String                    @id @default(cuid())
+  specificationId   String
+  specification     ProductSpecification      @relation(fields: [specificationId], references: [id], onDelete: Cascade)
+  name              String
+  normalizedName    String
+  position          Int
+  variantSelections ProductVariantSelection[]
+
+  @@unique([id, specificationId])
+  @@unique([specificationId, normalizedName])
+  @@unique([specificationId, position])
+  @@map("productSpecificationValue")
+}
+
+model ProductNumberSequence {
+  organizationId String       @id
+  lastValue      Int          @default(0)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@map("productNumberSequence")
+}
+
+enum LegacySource {
+  FUMENG
+}
+
+model PartnerReviewPolicy {
+  id         String @id
+  reviewerId String?
+
+  organization Organization @relation(fields: [id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviewer User? @relation(fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@map("partnerReviewPolicy")
+}
+
+model PartnerReview {
+  id          String   @id @default(cuid())
+  kind        String
+  operation   String
+  recordKey   String
+  label       String
+  applicantId String
+  payload     Json
+  changes     Json
+  status      String   @default("pending")
+  reviewerId  String?
+  resultId    String?
+  createdAt   DateTime @default(now())
+  decidedAt   DateTime?
+
+  applicant User @relation("PartnerReviewApplicant", fields: [applicantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviewer User? @relation("PartnerReviewReviewer", fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([kind, status, createdAt])
+  @@index([applicantId, createdAt])
+  @@map("partnerReview")
+}
+
+model Supplier {
+  id              String                @id @default(cuid())
+  code            String
+  normalizedCode  String                @unique
+  name            String
+  shortName       String?
+  legalName       String?
+  countryCode     String?
+  province        String?
+  city            String?
+  address         String?
+  website         String?
+  email           String?
+  phone           String?
+  whatsapp        String?
+  status          String                @default("lead")
+  defaultCurrency String?
+  paymentTerms    String?
+  paymentNetDays  Int?
+  incoterm        String?
+  productScope    String?
+  notes           String?
+  version         Int                   @default(1)
+  legacySource    LegacySource?
+  legacySourceId  String?
+  legacyData      Json?
+  contacts        SupplierContact[]
+  accounts        SupplierBankAccount[]
+  products        SupplierProduct[]
+  documents       SupplierDocument[]
+  purchaseOrders  PurchaseOrder[]
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  paymentRequests PaymentRequest[]
+
+  @@unique([legacySource, legacySourceId])
+  @@index([status, legacySource])
+  @@map("supplier")
+}
+
+model SupplierContact {
+  id             String        @id @default(cuid())
+  supplierId     String
+  supplier       Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  name           String
+  position       String?
+  department     String?
+  email          String?
+  phone          String?
+  mobile         String?
+  whatsapp       String?
+  fax            String?
+  isPrimary      Boolean       @default(false)
+  notes          String?
+  version        Int           @default(1)
+  legacySource   LegacySource?
+  legacySourceId String?
+  legacyData     Json?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([legacySource, legacySourceId])
+  @@index([supplierId, isPrimary, name])
+  @@map("supplierContact")
+}
+
+model SupplierBankAccount {
+  id             String        @id @default(cuid())
+  supplierId     String
+  supplier       Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  number         String
+  holder         String?
+  bankName       String
+  bankNameEn     String?
+  bankAddress    String?
+  bankPhone      String?
+  swiftCode      String?
+  isDefault      Boolean       @default(false)
+  notes          String?
+  version        Int           @default(1)
+  legacySource   LegacySource?
+  legacySourceId String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([legacySource, legacySourceId])
+  @@index([supplierId, isDefault, bankName])
+  @@map("supplierBankAccount")
+}
+
+model SupplierProduct {
+  id                  String                 @id @default(cuid())
+  supplierId          String
+  supplier            Supplier               @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  productId           String
+  product             ProductCatalogEntry    @relation(fields: [productId], references: [id], onDelete: Restrict)
+  supplierProductName String?
+  supplierSku         String?
+  moq                 Decimal?               @db.Decimal(18, 4)
+  moqUnit             String?
+  leadTimeDays        Int?
+  notes               String?
+  version             Int                    @default(1)
+  legacySource        LegacySource?
+  legacySourceId      String?
+  prices              SupplierProductPrice[]
+  purchaseItems       PurchaseOrderItem[]
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  @@unique([supplierId, productId])
+  @@unique([legacySource, legacySourceId])
+  @@index([productId])
+  @@map("supplierProduct")
+}
+
+model SupplierProductPrice {
+  id                String          @id @default(cuid())
+  supplierProductId String
+  supplierProduct   SupplierProduct @relation(fields: [supplierProductId], references: [id], onDelete: Restrict)
+  currency          String
+  unitPrice         Decimal         @db.Decimal(18, 6)
+  priceUnit         String
+  moq               Decimal?        @db.Decimal(18, 4)
+  incoterm          String?
+  quoteDate         DateTime        @db.Date
+  validUntil        DateTime?       @db.Date
+  notes             String?
+  version           Int             @default(1)
+  legacySource      LegacySource?
+  legacySourceId    String?
+  createdAt         DateTime        @default(now())
+
+  @@unique([legacySource, legacySourceId])
+  @@index([supplierProductId, quoteDate, createdAt, id])
+  @@map("supplierProductPrice")
+}
+
+model SupplierDocument {
+  id             String        @id @default(cuid())
+  supplierId     String
+  supplier       Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  title          String
+  name           String
+  documentType   String
+  mimeType       String?
+  storageKey     String        @unique
+  byteSize       BigInt
+  sha256         String
+  legacySource   LegacySource?
+  legacySourceId String?
+  createdAt      DateTime      @default(now())
+
+  @@unique([legacySource, legacySourceId])
+  @@index([supplierId, createdAt])
+  @@map("supplierDocument")
+}
+
+model ProductCatalogEntry {
+  id                 String              @id @default(cuid())
+  organizationId     String
+  variants           ProductVariant[]
+  supplierProducts   SupplierProduct[]
+  purchaseItems      PurchaseOrderItem[]
+  salesOrderItems    SalesOrderItem[]
+  quotationItems     QuotationItem[]
+  sampleItems        SampleItem[]
+  pricing            ProductPricing?
+  costPrice          Decimal?            @db.Decimal(18, 6)
+  costCurrency       String?             @db.VarChar(3)
+  logistics          Json?
+  customs            Json?
+  customAttributes   Json                @default("[]")
+  images             Json                @default("[]")
+  categoryId         String?             @db.VarChar(100)
+  categoryAttributes Json                @default("[]")
+  isBundle           Boolean             @default(false)
+  bundleItems        ProductBundleItem[] @relation("BundleParent")
+  usedInBundles      ProductBundleItem[] @relation("BundleChild")
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  code               String
+  normalizedCode     String
+  name               String
+  chineseName        String              @default("")
+  model              String              @default("")
+  description        String              @default("")
+  notes              String              @default("")
+  link               String              @default("")
+  version            Int                 @default(1)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@unique([organizationId, normalizedCode])
+  @@unique([id, organizationId])
+  @@index([organizationId, createdAt, id])
+  @@map("productCatalogEntry")
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  ORDERED
+  IN_TRANSIT
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  HISTORICAL
+}
+
+model PurchaseOrder {
+  payableBalance FinancePayable?
+  owner User? @relation("PurchaseOrderOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  submittedBy User? @relation("PurchaseOrderSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  approver User? @relation("PurchaseOrderApprover", fields: [approverId], references: [id], onDelete: Restrict)
+  backupApprover User? @relation("PurchaseOrderBackupApprover", fields: [backupApproverId], references: [id], onDelete: Restrict)
+  approvedBy User? @relation("PurchaseOrderApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  id                            String                       @id @default(cuid())
+  poNumber                      String                       @unique
+  supplierId                    String?
+  supplier                      Supplier?                    @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  supplierOrderNumber           String?
+  orderDate                     DateTime?                    @db.Date
+  expectedDeliveryDate          DateTime?                    @db.Date
+  actualDeliveryDate            DateTime?                    @db.Date
+  etd                           DateTime?                    @db.Date
+  eta                           DateTime?                    @db.Date
+  trackingNo                    String?
+  carrier                       String?
+  currency                      String
+  exchangeRate                  Decimal?                     @db.Decimal(18, 8)
+  subtotal                      Decimal?                     @db.Decimal(18, 4)
+  shippingCost                  Decimal?                     @db.Decimal(18, 4)
+  taxRate                       Decimal?                     @db.Decimal(9, 4)
+  taxAmount                     Decimal?                     @db.Decimal(18, 4)
+  totalAmount                   Decimal?                     @db.Decimal(18, 4)
+  baseCurrency                  String                       @default("CNY")
+  baseTotalAmount               Decimal?                     @db.Decimal(18, 4)
+  paymentTerms                  String?
+  paymentNetDays                Int?
+  incoterm                      String?
+  notes                         String?
+  status                        PurchaseOrderStatus          @default(DRAFT)
+  version                       Int                          @default(1)
+  ownerId                       String?
+  submittedById                 String?
+  submittedAt                   DateTime?
+  approverId                    String?
+  backupApproverId              String?
+  approvedById                  String?
+  automaticApprovalRuleVersion  Int?
+  automaticApprovalThresholdCny Decimal?                     @db.Decimal(18, 2)
+  approvedAt                    DateTime?
+  legacySource                  LegacySource?
+  legacySourceId                String?
+  legacyNumber                  String?
+  legacySnapshot                Json?
+  items                         PurchaseOrderItem[]
+  history                       PurchaseOrderStatusHistory[]
+  createdAt                     DateTime                     @default(now())
+  updatedAt                     DateTime                     @updatedAt
+
+  paymentRequests PaymentRequest[]
+
+  @@unique([legacySource, legacySourceId])
+  @@index([legacySource, status, orderDate])
+  @@index([ownerId, orderDate])
+  @@index([supplierId])
+  @@map("purchaseOrder")
+}
+
+model PurchaseOrderItem {
+  id                String               @id @default(cuid())
+  purchaseOrderId   String
+  order             PurchaseOrder        @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  lineNo            Int
+  salesOrderItemId  String?
+  salesOrderItem    SalesOrderItem?      @relation(fields: [salesOrderItemId], references: [id], onDelete: Restrict)
+  productId         String?
+  product           ProductCatalogEntry? @relation(fields: [productId], references: [id], onDelete: Restrict)
+  supplierProductId String?
+  supplierProduct   SupplierProduct?     @relation(fields: [supplierProductId], references: [id], onDelete: Restrict)
+  productName       String
+  specification     String?
+  supplierSku       String?
+  hsCode            String?
+  unit              String?
+  quantity          Decimal              @db.Decimal(18, 4)
+  unitPrice         Decimal              @db.Decimal(18, 6)
+  amount            Decimal              @db.Decimal(18, 4)
+  currency          String
+  exchangeRate      Decimal?             @db.Decimal(18, 8)
+  baseAmount        Decimal?             @db.Decimal(18, 4)
+  notes             String?
+  legacySourceId    String?
+  legacySnapshot    Json?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@unique([purchaseOrderId, lineNo])
+  @@unique([purchaseOrderId, legacySourceId])
+  @@index([salesOrderItemId])
+  @@index([productId])
+  @@index([supplierProductId])
+  @@map("purchaseOrderItem")
+}
+
+model PurchaseOrderStatusHistory {
+  id              String               @id @default(cuid())
+  purchaseOrderId String
+  order           PurchaseOrder        @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  fromStatus      PurchaseOrderStatus?
+  toStatus        PurchaseOrderStatus
+  action          String
+  note            String?
+  changedById     String?
+  changedByName   String?
+  changedAt       DateTime             @default(now())
+  legacySourceId  String?
+  legacySnapshot  Json?
+
+  @@unique([purchaseOrderId, legacySourceId])
+  @@index([purchaseOrderId, changedAt, id])
+  @@map("purchaseOrderStatusHistory")
+}
+
+model PurchaseOrderSequence {
+  month     String @id @db.VarChar(6)
+  lastValue Int
+
+  @@map("purchaseOrderSequence")
+}
+
+enum PaymentRequestStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  PAID
+  CANCELLED
+  HISTORICAL
+}
+
+enum PaymentRequestKind {
+  PREPAYMENT
+  INVOICE
+  BALANCE
+  OTHER
+}
+
+model PaymentRequest {
+  owner User? @relation("PaymentRequestOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  submittedBy User? @relation("PaymentRequestSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  approver User? @relation("PaymentRequestApprover", fields: [approverId], references: [id], onDelete: Restrict)
+  backupApprover User? @relation("PaymentRequestBackupApprover", fields: [backupApproverId], references: [id], onDelete: Restrict)
+  approvedBy User? @relation("PaymentRequestApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  id                String                   @id @default(cuid())
+  requestNumber     String                   @unique
+  kind              PaymentRequestKind       @default(OTHER)
+  supplierId        String?
+  supplier          Supplier?                @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseOrderId   String?
+  purchaseOrder     PurchaseOrder?           @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  purchaseAmount    Decimal?                 @db.Decimal(18, 4)
+  payee             String?
+  purchaserName     String?
+  contractReference String?
+  currency          String
+  amount            Decimal                  @db.Decimal(18, 4)
+  applyDate         DateTime?                @db.Date
+  dueDate           DateTime?                @db.Date
+  reason            String?
+  notes             String?
+  status            PaymentRequestStatus     @default(DRAFT)
+  version           Int                      @default(1)
+  ownerId           String?
+  submittedById     String?
+  submittedAt       DateTime?
+  approverId        String?
+  backupApproverId  String?
+  approvedById      String?
+  approvedAt        DateTime?
+  legacySource      LegacySource?
+  legacySourceId    String?
+  legacyNumber      String?
+  legacySnapshot    Json?
+  orders            PaymentRequestOrder[]
+  payments          SupplierPayment[]
+  history           PaymentRequestHistory[]
+  documents         PaymentRequestDocument[]
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  @@unique([legacySource, legacySourceId])
+  @@index([legacySource, status, applyDate])
+  @@index([ownerId, applyDate])
+  @@index([supplierId])
+  @@index([purchaseOrderId])
+  @@map("paymentRequest")
+}
+
+model PaymentRequestDocument {
+  id               String         @id @default(cuid())
+  paymentRequestId String
+  paymentRequest   PaymentRequest @relation(fields: [paymentRequestId], references: [id], onDelete: Restrict)
+  name             String
+  mimeType         String?
+  storageKey       String         @unique
+  byteSize         BigInt
+  sha256           String
+  createdById      String?
+  createdAt        DateTime       @default(now())
+
+  @@index([paymentRequestId, createdAt])
+  @@map("paymentRequestDocument")
+}
+
+model PaymentRequestOrder {
+  id               String         @id @default(cuid())
+  paymentRequestId String
+  paymentRequest   PaymentRequest @relation(fields: [paymentRequestId], references: [id], onDelete: Cascade)
+  salesOrderId     String
+  salesOrder       SalesOrder     @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  legacySourceId   String?
+  createdAt        DateTime       @default(now())
+
+  @@unique([paymentRequestId, salesOrderId])
+  @@index([salesOrderId])
+  @@map("paymentRequestOrder")
+}
+
+model PaymentRequestHistory {
+  id               String                @id @default(cuid())
+  paymentRequestId String
+  paymentRequest   PaymentRequest        @relation(fields: [paymentRequestId], references: [id], onDelete: Cascade)
+  fromStatus       PaymentRequestStatus?
+  toStatus         PaymentRequestStatus
+  action           String
+  note             String?
+  changedById      String?
+  changedByName    String?
+  changedAt        DateTime              @default(now())
+
+  @@index([paymentRequestId, changedAt, id])
+  @@map("paymentRequestHistory")
+}
+
+model PaymentRequestSequence {
+  month     String @id @db.VarChar(6)
+  lastValue Int
+
+  @@map("paymentRequestSequence")
+}
+
+model SupplierPayment {
+  paidBy User? @relation("SupplierPaymentPaidBy", fields: [paidById], references: [id], onDelete: Restrict)
+  voidedBy User? @relation("SupplierPaymentVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
+  id               String          @id @default(cuid())
+  paymentRequestId String?
+  paymentRequest   PaymentRequest? @relation(fields: [paymentRequestId], references: [id], onDelete: Restrict)
+  amount           Decimal         @db.Decimal(18, 4)
+  currency         String
+  exchangeRate     Decimal?        @db.Decimal(18, 8)
+  baseAmount       Decimal?        @db.Decimal(18, 4)
+  paymentDate      DateTime        @db.Date
+  method           String?
+  reference        String?
+  fundAccountId    String?
+  fundAccount      FundAccount?    @relation(fields: [fundAccountId], references: [id], onDelete: Restrict)
+  notes            String?
+  paidById         String?
+  voidedAt         DateTime?
+  voidedById       String?
+  voidReason       String?
+  legacySource     LegacySource?
+  legacySourceId   String?
+  legacySnapshot   Json?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([legacySource, legacySourceId])
+  @@index([paymentRequestId])
+  @@index([paymentDate])
+  @@map("supplierPayment")
+}
+
+model Receipt {
+  balance ReceiptBalance?
+  createdBy User? @relation("ReceiptCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  voidedBy User? @relation("ReceiptVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
+  id            String              @id @default(cuid())
+  receiptNumber String              @unique
+  companyId     String
+  company       Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  sampleId      String?
+  sample        Sample?             @relation(fields: [sampleId], references: [id], onDelete: Restrict)
+  sampleRequestKey String?          @unique
+  receiptDate   DateTime            @db.Date
+  currency      String
+  amount        Decimal             @db.Decimal(14, 2)
+  fundAccountId String
+  fundAccount   FundAccount         @relation(fields: [fundAccountId], references: [id], onDelete: Restrict)
+  method        String?
+  bankReference String?
+  notes         String?
+  createdById   String?
+  voidedAt      DateTime?
+  voidedById    String?
+  voidReason    String?
+  version       Int                 @default(1)
+  allocations   ReceiptAllocation[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([companyId, receiptDate])
+  @@index([sampleId, receiptDate])
+  @@index([receiptDate])
+  @@map("receipt")
+}
+
+view ReceiptBalance {
+  id String @unique
+  receipt Receipt @relation(fields: [id], references: [id])
+  allocated Decimal
+  unallocated Decimal
+  @@map("receiptBalance")
+}
+
+view FinanceReceivable {
+  id String @unique
+  order SalesOrder @relation(fields: [id], references: [id])
+  received Decimal
+  outstanding Decimal
+  outstandingCny Decimal?
+  nextExpectedAt DateTime?
+  @@map("financeReceivable")
+}
+
+view FinancePayable {
+  id String @unique
+  order PurchaseOrder @relation(fields: [id], references: [id])
+  requested Decimal?
+  paid Decimal
+  paidBase Decimal
+  outstanding Decimal
+  outstandingCny Decimal?
+  @@map("financePayable")
+}
+
+view FinanceProfit {
+  id String @unique
+  order SalesOrder @relation(fields: [id], references: [id])
+  revenueCny Decimal?
+  purchaseCostCny Decimal
+  grossProfitCny Decimal?
+  grossMargin Decimal?
+  receivedCny Decimal?
+  paidCny Decimal
+  cashNetCny Decimal?
+  hasPurchase Boolean
+  @@map("financeProfit")
+}
+
+model ReceiptAllocation {
+  id            String     @id @default(cuid())
+  receiptId     String
+  receipt       Receipt    @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  salesOrderId  String
+  salesOrder    SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  orderAmount   Decimal    @db.Decimal(14, 2)
+  receiptAmount Decimal    @db.Decimal(14, 2)
+  paymentId     String?    @unique
+  payment       Payment?   @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  sampleFeeCreditRequestId String?
+  sampleFeeCreditRequest SampleFeeCreditRequest? @relation(fields: [sampleFeeCreditRequestId], references: [id], onDelete: Restrict)
+  reversedAt DateTime?
+  reversedById String?
+  reverseReason String?
+  notes         String?
+  createdById   String?
+  createdAt     DateTime   @default(now())
+
+  @@index([receiptId])
+  @@index([salesOrderId])
+  @@index([sampleFeeCreditRequestId])
+  @@map("receiptAllocation")
+}
+
+enum SampleFeeCreditStatus {
+  PENDING
+  APPLIED
+  REJECTED
+  CANCELLED
+  REVERSED
+}
+
+model SampleFeeCreditRequest {
+  id String @id @default(cuid())
+  sampleId String
+  sample Sample @relation(fields: [sampleId], references: [id], onDelete: Restrict)
+  salesOrderId String
+  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  amount Decimal @db.Decimal(14, 2)
+  currency String
+  status SampleFeeCreditStatus @default(PENDING)
+  version Int @default(1)
+  requestedById String
+  resolvedById String?
+  resolvedAt DateTime?
+  reason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  allocations ReceiptAllocation[]
+
+  @@index([salesOrderId, status])
+  @@index([sampleId, status])
+  @@index([status, createdAt])
+  @@map("sampleFeeCreditRequest")
+}
+
+model ReceiptSequence {
+  month     String @id @db.VarChar(6)
+  lastValue Int
+
+  @@map("receiptSequence")
+}
+
+model ProductPricing {
+  productId            String              @id
+  organizationId       String
+  product              ProductCatalogEntry @relation(fields: [productId, organizationId], references: [id, organizationId], onDelete: Cascade, map: "productPricing_product_scope_fkey")
+  mode                 String
+  currency             String              @db.VarChar(3)
+  minimumOrderQuantity Decimal?            @db.Decimal(18, 6)
+  amount               Decimal?            @db.Decimal(18, 6)
+  minimum              Decimal?            @db.Decimal(18, 6)
+  maximum              Decimal?            @db.Decimal(18, 6)
+  tiers                ProductPriceTier[]
+
+  @@unique([productId, organizationId])
+  @@map("productPricing")
+}
+
+model ProductPriceTier {
+  id              String         @id @default(cuid())
+  productId       String
+  organizationId  String
+  pricing         ProductPricing @relation(fields: [productId, organizationId], references: [productId, organizationId], onDelete: Cascade, map: "productPriceTier_pricing_scope_fkey")
+  position        Int
+  minimumQuantity Decimal        @db.Decimal(18, 6)
+  amount          Decimal        @db.Decimal(18, 6)
+
+  @@unique([productId, position])
+  @@unique([productId, minimumQuantity])
+  @@map("productPriceTier")
+}
+
+model ProductVariant {
+  id             String                    @id @default(cuid())
+  organizationId String
+  productId      String
+  product        ProductCatalogEntry       @relation(fields: [productId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  combinationKey String
+  position       Int
+  enabled        Boolean                   @default(true)
+  notes          String                    @default("")
+  description    String                    @default("")
+  costPrice      Decimal?                  @db.Decimal(18, 6)
+  costCurrency   String?                   @db.VarChar(3)
+  version        Int                       @default(1)
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+  selections     ProductVariantSelection[]
+  usedInBundles  ProductBundleItem[]
+
+  @@unique([id, organizationId])
+  @@unique([id, productId, organizationId])
+  @@unique([productId, combinationKey])
+  @@unique([productId, position])
+  @@map("productVariant")
+}
+
+model ProductBundleItem {
+  id                   String              @id @default(cuid())
+  organizationId       String
+  bundleId             String
+  childProductId       String
+  childVariantId       String?
+  position             Int
+  productVersion       Int
+  variantVersion       Int?
+  codeSnapshot         String
+  nameSnapshot         String
+  costPriceSnapshot    Decimal?            @db.Decimal(18, 6)
+  costCurrencySnapshot String?             @db.VarChar(3)
+  parent               ProductCatalogEntry @relation("BundleParent", fields: [bundleId, organizationId], references: [id, organizationId], onDelete: Cascade, map: "productBundleItem_parent_fkey")
+  child                ProductCatalogEntry @relation("BundleChild", fields: [childProductId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "productBundleItem_child_fkey")
+  variant              ProductVariant?     @relation(fields: [childVariantId, childProductId, organizationId], references: [id, productId, organizationId], onDelete: Restrict, map: "productBundleItem_variant_fkey")
+  createdAt            DateTime            @default(now())
+
+  @@unique([bundleId, position])
+  @@index([childProductId, organizationId])
+  @@index([childVariantId, childProductId, organizationId], map: "productBundleItem_childVariantId_childProductId_organizationId_")
+  @@map("productBundleItem")
+}
+
+model ProductVariantSelection {
+  id              String                    @id @default(cuid())
+  organizationId  String
+  variantId       String
+  specificationId String
+  valueId         String
+  position        Int
+  variant         ProductVariant            @relation(fields: [variantId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  specification   ProductSpecification      @relation(fields: [specificationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  value           ProductSpecificationValue @relation(fields: [valueId, specificationId], references: [id, specificationId], onDelete: Restrict)
+
+  @@unique([variantId, specificationId])
+  @@unique([variantId, position])
+  @@index([valueId, specificationId])
+  @@map("productVariantSelection")
 }
 
 model WorkspaceProfile {
@@ -1093,6 +5052,7 @@ model WorkspaceProfile {
 }
 
 model Member {
+  externalAccessAllowed Boolean @default(false)
   id             String       @id
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -1137,4 +5097,381 @@ model SsoProvider {
 
   @@unique([providerId])
   @@map("ssoProvider")
+}
+
+model CustomerDuplicateSearchPreference {
+  userId         String   @id
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  columnOrder    String[]
+  visibleColumns String[]
+  version        Int      @default(1)
+  updatedAt      DateTime @updatedAt
+
+  @@map("customerDuplicateSearchPreference")
+}
+
+model CustomerListPreference {
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  view          String
+  hiddenColumns String[]
+  columnOrder   String[] @default([])
+  sort          String?
+  dir           String?
+  version       Int      @default(1)
+  updatedAt     DateTime @updatedAt
+
+  @@id([userId, view])
+  @@map("customerListPreference")
+}
+
+model CustomerFilingAdvice {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId        String
+  thread          EmailThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sourceMessageId String
+  sourceMessage   EmailMessage @relation(fields: [sourceMessageId], references: [id], onDelete: Cascade)
+  email           String
+  personName      String?
+  companyName     String
+  domain          String?
+  companyId       String?
+  company         Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId       String?
+  contact         Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  trustLevel      String
+  trustRank       Int          @default(0)
+  evidence        String
+  status          String       @default("PENDING")
+  notAcceptType   Int          @default(0)
+  notAcceptRemark String?
+  reviewedAt      DateTime?
+  lastContactAt   DateTime
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([userId, threadId, email])
+  @@index([userId, status, lastContactAt])
+  @@map("customerFilingAdvice")
+}
+
+model CustomerFilingAdvicePreference {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  settings  Json
+  updatedAt DateTime @updatedAt
+
+  @@map("customerFilingAdvicePreference")
+}
+
+model CustomerMailTrailRebuild {
+  id           String    @id @default(cuid())
+  companyId    String
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status       String    @default("QUEUED")
+  runToken     String?
+  messageCount Int       @default(0)
+  error        String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([companyId, userId])
+  @@index([status, updatedAt])
+  @@map("customerMailTrailRebuild")
+}
+
+model CustomerMailTrailEntry {
+  id        String       @id @default(cuid())
+  companyId String
+  company   Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId String
+  message   EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@unique([companyId, userId, messageId])
+  @@index([companyId, userId])
+  @@map("customerMailTrailEntry")
+}
+
+model CustomerFollowUpMention {
+  id         String    @id @default(cuid())
+  activityId String
+  userId     String
+  actorId    String
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([activityId, userId])
+  @@index([userId, readAt, createdAt])
+  @@map("customerFollowUpMention")
+}
+
+model ActivityTemplate {
+  id          String        @id @default(cuid())
+  name        String        @db.VarChar(100)
+  body        String        @db.VarChar(4000)
+  kind        ActivityType?
+  createdById String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([name])
+  @@map("activityTemplate")
+}
+
+model MailResearchSource {
+  id           String            @id @default(cuid())
+  userId       String
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email        String            @db.VarChar(320)
+  companyName  String            @default("") @db.VarChar(200)
+  country      String            @default("") @db.VarChar(100)
+  phoneCode    String            @default("") @db.VarChar(16)
+  phone        String            @default("") @db.VarChar(80)
+  contactEmail String            @default("") @db.VarChar(320)
+  website      String            @default("") @db.VarChar(2000)
+  version      Int               @default(1)
+  requestId    String
+  status       String            @default("running")
+  result       Json?
+  error        String?
+  updatedAt    DateTime          @updatedAt
+  runs         MailResearchRun[]
+
+  @@unique([userId, email])
+  @@map("mailResearchSource")
+}
+
+model MailResearchRun {
+  id          String             @id @default(cuid())
+  sourceId    String
+  source      MailResearchSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  version     Int
+  requestId   String
+  fields      Json
+  status      String             @default("running")
+  result      Json?
+  error       String?
+  createdAt   DateTime           @default(now())
+  completedAt DateTime?
+
+  @@unique([sourceId, version])
+  @@unique([sourceId, requestId])
+  @@map("mailResearchRun")
+}
+
+model MailAutoDistributionConfig {
+  id              String    @id
+  enabled         Boolean   @default(false)
+  actorId         String?
+  sourceAccountId String?
+  generation      Int       @default(0)
+  activatedAt     DateTime?
+
+  @@map("mailAutoDistributionConfig")
+}
+
+model MailAutoDistributionEvent {
+  id              String    @id
+  generation      Int
+  actorId         String
+  sourceAccountId String
+  sourceCopyId    String
+  threadId        String
+  messageId       String
+  companyId       String?
+  recipientId     String?
+  status          String
+  reason          String?
+  attempts        Int       @default(0)
+  nextAttemptAt   DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  completedAt     DateTime?
+  receiptId       String?
+  copyId          String?
+  auditId         String?
+
+  @@unique([generation, sourceCopyId])
+  @@index([status, createdAt])
+  @@map("mailAutoDistributionEvent")
+}
+
+model MailOwnerTransferConfig {
+  id      String  @id @default("workspace")
+  enabled Boolean @default(false)
+  version Int     @default(1)
+
+  @@map("mailOwnerTransferConfig")
+}
+
+model MailOwnerTransferGrant {
+  copyId       String   @id
+  receiptId    String   @unique
+  companyId    String
+  messageId    String
+  recipientId  String
+  sourceCopyId String
+  origin       String
+  createdAt    DateTime @default(now()) @db.Timestamp(3)
+
+  @@index([companyId, recipientId])
+  @@map("mailOwnerTransferGrant")
+}
+
+model MailOwnerTransferJob {
+  id            String   @id
+  actorId       String
+  requestId     String   @db.Uuid
+  inputHash     String
+  input         Json
+  source        Json
+  retain        Boolean  @default(false)
+  generation    Int
+  status        String   @default("PENDING")
+  attempts      Int      @default(0)
+  reason        String?
+  before        Json?
+  after         Json?
+  nextAttemptAt DateTime @default(now()) @db.Timestamp(3)
+  createdAt     DateTime @default(now()) @db.Timestamp(3)
+  updatedAt     DateTime @default(now()) @db.Timestamp(3)
+
+  @@unique([actorId, requestId])
+  @@index([status, nextAttemptAt])
+  @@map("mailOwnerTransferJob")
+}
+
+model WorkflowRules {
+  id                           String   @id
+  version                      Int      @default(1)
+  purchaseApprovalThresholdCny Decimal? @db.Decimal(18, 2)
+  numberPrefixes               Json     @default("{}")
+  updatedAt                    DateTime @updatedAt
+
+  @@map("workflowRules")
+}
+
+model WorkflowNumberPrefix {
+  prefix String @id
+  kind   String
+
+  @@map("workflowNumberPrefix")
+}
+
+enum SystemFeedbackStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model SystemFeedback {
+  id               String                     @id @default(cuid())
+  version          Int                        @default(1)
+  title            String
+  description      String
+  pagePath         String?
+  status           SystemFeedbackStatus       @default(OPEN)
+  authorId         String
+  author           User                       @relation("SystemFeedbackAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  adminReply       String?
+  resolvedById     String?
+  resolvedBy       User?                      @relation("SystemFeedbackResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt       DateTime?
+  ownerReadAt      DateTime?
+  authorReadAt     DateTime?                  @default(now())
+  ownerNotifiedAt  DateTime                   @default(now())
+  authorNotifiedAt DateTime?
+  attachments      SystemFeedbackAttachment[]
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([ownerReadAt, ownerNotifiedAt])
+  @@index([authorId, authorReadAt, authorNotifiedAt])
+  @@map("systemFeedback")
+}
+
+model SystemFeedbackAttachment {
+  id         String         @id @default(cuid())
+  feedbackId String
+  feedback   SystemFeedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  name       String
+  mimeType   String
+  byteSize   Int
+  sha256     String
+  storageKey String
+  createdAt  DateTime       @default(now())
+
+  @@index([feedbackId, createdAt])
+  @@map("systemFeedbackAttachment")
+}
+
+model WebsiteInquiry {
+  messageId       String       @id
+  message         EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reminderReads   WebsiteInquiryReminderRead[]
+  sourceAccountId String?
+  sourceOwnerId   String
+  linkedCompanyId String?
+  linkedCompany   Company? @relation(fields: [linkedCompanyId], references: [id], onDelete: SetNull)
+  template        String
+  receivedAt      DateTime
+  customerEmail   String?
+  customerName    String?
+  companyName     String?
+  country         String?
+  phone            String?
+  request         String
+  status          String       @default("UNASSIGNED")
+  ownerId         String?
+  assignerId      String?
+  assignedAt      DateTime?
+  firstReplyAt    DateTime?
+  note            String       @default("")
+  receiptId       String?
+  copyId          String?
+  version         Int          @default(0)
+  @@index([status, receivedAt])
+  @@index([status, assignedAt])
+  @@index([customerEmail])
+  @@index([ownerId, status])
+  @@map("websiteInquiry")
+}
+
+model WebsiteInquirySettings {
+  captureFrom    DateTime @default(now())
+  id             String @id
+  mailbox        String
+  contactSender  String
+  contactPrefix  String
+  inquirySender  String
+  inquiryPrefix  String
+  overdueHours   Int @default(24)
+  reminderRevision Int @default(0)
+  @@map("websiteInquirySettings")
+}
+
+model WebsiteInquiryReminderRead {
+  userId    String
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId String
+  inquiry   WebsiteInquiry @relation(fields: [messageId], references: [messageId], onDelete: Cascade)
+  version   Int
+  revision  Int
+  readAt    DateTime @default(now())
+
+  @@id([userId, messageId])
+  @@index([messageId])
+  @@map("websiteInquiryReminderRead")
 }

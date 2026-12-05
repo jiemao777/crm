@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Pangoo backup at 02:30 Beijing time
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Shanghai
+Persistent=true
+Unit=pangoo-backup@daily.service
+
+[Install]
+WantedBy=timers.target

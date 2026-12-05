@@ -1,9 +1,28 @@
-import { ActivityType, type Db, DealStage } from "@crm/db";
+import { ActivityType, type Db, type Prisma } from "@crm/db";
+import { grantScopes } from "@crm/db/access-policy";
+import { customerTimeZone } from "@crm/db/customer-time-zone";
+import {
+	readableMailActivities,
+	readableMailMessages,
+} from "@crm/db/mail-access";
 import { Injectable } from "@nestjs/common";
-import { toCents } from "../crm/values";
+import { AccessService } from "../access/access.service";
+import { currentAccess } from "../access/access-context";
 import { InjectDatabase } from "../database/database.constants";
-import { OPEN_INQUIRY_STAGES } from "../deals/deal-stage";
-import type { DashboardSummaryInput } from "./dashboard.contracts";
+import { workbenchSalesOrderScope } from "../deals/sales-order-scope";
+import { quotationFxTaskQuotationId } from "../quotations/quotation-fx-alert.service";
+import { sampleFollowUpTarget } from "../reminders/reminders.service";
+import { hubCompanies } from "./action-hub-context";
+import type {
+	DashboardSummaryInput,
+	DashboardTaskPageInput,
+} from "./dashboard.contracts";
+import {
+	BUSINESS_TIME_ZONE,
+	comparePriorityCustomers,
+	nextLocalDay,
+} from "./dashboard-workbench";
+import { timelinessRates } from "./workbench-timeliness";
 
 const OWNER_SELECT = {
 	id: true,
@@ -12,152 +31,174 @@ const OWNER_SELECT = {
 	image: true,
 } as const;
 
-const TREND_MONTHS = 6;
-
-const RATE_WINDOW_DAYS = 90;
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const MONTH_LABEL = new Intl.DateTimeFormat("en-US", { month: "short" });
+const TIMELINESS_WINDOW_DAYS = 30;
 
-function monthStart(from: Date, offset: number): Date {
-	return new Date(from.getFullYear(), from.getMonth() + offset, 1);
+function personalTaskFilter(actingUserId: string): Prisma.ActivityWhereInput {
+	return {
+		type: ActivityType.TASK,
+		completedAt: null,
+		createdById: actingUserId,
+	};
 }
 
-function monthKey(date: Date): number {
-	return date.getFullYear() * 12 + date.getMonth();
-}
+const taskSelect = {
+	id: true,
+	subject: true,
+	dueAt: true,
+	meta: true,
+	company: { select: { id: true, name: true } },
+	deal: { select: { id: true, name: true } },
+} as const;
 
-type CurrencyAmount = { currency: string; valueCents: number };
-
-type CurrencyValue = CurrencyAmount & { count: number };
-
-function addCents(
-	map: Map<string, CurrencyValue>,
-	currency: string,
-	cents: number,
-	count: number,
-): void {
-	const entry = map.get(currency) ?? { currency, valueCents: 0, count: 0 };
-	entry.valueCents += cents;
-	entry.count += count;
-	map.set(currency, entry);
-}
-
-function amountsOf(map: Map<string, CurrencyValue>): CurrencyAmount[] {
-	return [...map.values()]
-		.filter((entry) => entry.valueCents !== 0)
-		.sort((a, b) => a.currency.localeCompare(b.currency))
-		.map(({ currency, valueCents }) => ({ currency, valueCents }));
-}
-
-function valuesOf(map: Map<string, CurrencyValue>): CurrencyValue[] {
-	return [...map.values()]
-		.filter((entry) => entry.valueCents !== 0 || entry.count !== 0)
-		.sort((a, b) => a.currency.localeCompare(b.currency));
+function taskWindow(
+	bucket: DashboardTaskPageInput["bucket"],
+	now: Date,
+	dayEnd: Date,
+) {
+	return bucket === "today" ? { gte: now, lt: dayEnd } : { lt: now };
 }
 
 @Injectable()
 export class DashboardService {
 	constructor(@InjectDatabase() private readonly db: Db) {}
 
-	async summary(actingUserId: string, input: DashboardSummaryInput) {
-		const mine = input.scope === "me";
-		const owned = mine ? { ownerId: actingUserId } : {};
+	private async taskCustomers(
+		tasks: { company: { id: string } | null }[],
+		userId: string,
+		enabled: boolean | undefined,
+		mine: boolean,
+	) {
+		const ids = enabled
+			? tasks.flatMap((task) => (task.company ? [task.company.id] : []))
+			: [];
+		if (!ids.length) return hubCompanies(this.db, [], null, {});
+		const access = new AccessService(this.db);
+		const effective = await access.effective(userId);
+		const visible = grantScopes(effective.grants, "company", "read").length
+			? await access.scope(userId, "company", "read")
+			: null;
+		return hubCompanies(
+			this.db,
+			ids,
+			visible,
+			workbenchSalesOrderScope(effective.grants, userId, mine),
+		);
+	}
 
-		const now = new Date();
-		const startOfMonth = monthStart(now, 0);
-		const startOfNextMonth = monthStart(now, 1);
-		const startOfPrevMonth = monthStart(now, -1);
-		const trendStart = monthStart(now, -(TREND_MONTHS - 1));
-		const rateStart = new Date(now.getTime() - RATE_WINDOW_DAYS * DAY_MS);
+	async tasks(
+		actingUserId: string,
+		input: DashboardTaskPageInput,
+		now = new Date(),
+	) {
+		const dayEnd = nextLocalDay(now, BUSINESS_TIME_ZONE);
+		const cursorDate = new Date(input.cursor.dueAt);
+		const rows = await this.db.activity.findMany({
+			where: {
+				...personalTaskFilter(actingUserId),
+				dueAt: taskWindow(input.bucket, now, dayEnd),
+				OR: [
+					{ dueAt: { gt: cursorDate } },
+					{ dueAt: cursorDate, id: { gt: input.cursor.id } },
+				],
+			},
+			orderBy: [{ dueAt: "asc" }, { id: "asc" }],
+			take: 11,
+			select: taskSelect,
+		});
+		const customers = await this.taskCustomers(
+			rows,
+			actingUserId,
+			input.actionHub,
+			input.scope !== "everyone",
+		);
+		return {
+			items: rows.slice(0, 10).map(({ dueAt, meta, ...task }) => ({
+				...task,
+				quotationId: quotationFxTaskQuotationId(task.id, meta),
+				sampleTarget: sampleFollowUpTarget(task.id, meta),
+				...(input.actionHub
+					? {
+							customerContext: task.company
+								? (customers.get(task.company.id) ?? null)
+								: null,
+						}
+					: {}),
+				dueAt: dueAt?.toISOString() ?? null,
+			})),
+			hasMore: rows.length > 10,
+		};
+	}
+
+	async summary(
+		actingUserId: string,
+		input: DashboardSummaryInput,
+		now = new Date(),
+	) {
+		const mine = input.scope === "me";
+
+		const timeZone = BUSINESS_TIME_ZONE;
+		const dayEnd = nextLocalDay(now, timeZone);
+		const personalTasks = personalTaskFilter(actingUserId);
+		const overdueWhere = {
+			...personalTasks,
+			dueAt: taskWindow("overdue", now, dayEnd),
+		};
+		const todayWhere = {
+			...personalTasks,
+			dueAt: taskWindow("today", now, dayEnd),
+		};
+		const pendingWhere = { ...personalTasks, dueAt: { lt: dayEnd } };
+		const openOrderWhere: Prisma.SalesOrderWhereInput = {
+			AND: [
+				{
+					legacySource: null,
+					status: { notIn: ["COMPLETED", "CANCELLED"] },
+				},
+				workbenchSalesOrderScope(
+					currentAccess()?.grants ?? [],
+					actingUserId,
+					mine,
+				),
+			],
+		};
+		const companyScope = currentAccess()?.scopes.Company ?? {};
 
 		const [
-			openByStage,
-			recentDeals,
-			closingThisMonthTotals,
-			biggestOpen,
 			overdueTasks,
 			recentActivity,
+			todayTasks,
+			todayTaskCount,
+			overdueTaskCount,
+			dueCompanies,
+			openCompanies,
 		] = await Promise.all([
-			this.db.deal.groupBy({
-				by: ["stage", "currency"],
-				where: { ...owned, stage: { in: [...OPEN_INQUIRY_STAGES] } },
-				_count: { _all: true },
-				_sum: { amount: true },
+			this.db.activity.findMany({
+				where: overdueWhere,
+				orderBy: [{ dueAt: "asc" }, { id: "asc" }],
+				take: 10,
+				select: taskSelect,
 			}),
-			this.db.deal.findMany({
+			this.db.activity.findMany({
 				where: {
-					...owned,
-					OR: [
-						{ createdAt: { gte: trendStart } },
-						{ closedAt: { gte: trendStart } },
+					...(mine ? { createdById: actingUserId } : {}),
+					AND: [
+						readableMailActivities(actingUserId),
+						{
+							OR: [
+								{ emailThreadId: null },
+								{
+									emailThread: {
+										messages: {
+											none: { NOT: readableMailMessages(actingUserId) },
+										},
+									},
+								},
+							],
+						},
 					],
 				},
-				select: {
-					amount: true,
-					currency: true,
-					stage: true,
-					createdAt: true,
-					closedAt: true,
-				},
-			}),
-			this.db.deal.groupBy({
-				by: ["currency"],
-				where: {
-					...owned,
-					stage: { in: [...OPEN_INQUIRY_STAGES] },
-					expectedOrderDate: { gte: startOfMonth, lt: startOfNextMonth },
-				},
-				_count: { _all: true },
-				_sum: { amount: true },
-			}),
-			this.db.deal.findMany({
-				where: { ...owned, stage: { in: [...OPEN_INQUIRY_STAGES] } },
-				orderBy: [
-					{ amount: { sort: "desc", nulls: "last" } },
-					{ expectedOrderDate: "asc" },
-				],
-				take: 6,
-				select: {
-					id: true,
-					name: true,
-					stage: true,
-					amount: true,
-					currency: true,
-					expectedOrderDate: true,
-					stageChangedAt: true,
-					company: {
-						select: {
-							id: true,
-							name: true,
-							iconUrl: true,
-							iconDarkUrl: true,
-							iconTone: true,
-						},
-					},
-					owner: { select: OWNER_SELECT },
-				},
-			}),
-			this.db.activity.findMany({
-				where: {
-					type: ActivityType.TASK,
-					completedAt: null,
-					dueAt: { lt: now },
-					createdById: actingUserId,
-				},
-				orderBy: [{ dueAt: "asc" }],
-				take: 10,
-				select: {
-					id: true,
-					subject: true,
-					dueAt: true,
-					company: { select: { id: true, name: true } },
-					deal: { select: { id: true, name: true } },
-				},
-			}),
-			this.db.activity.findMany({
-				where: mine ? { createdById: actingUserId } : {},
 				orderBy: [{ createdAt: "desc" }],
 				take: 12,
 				select: {
@@ -169,158 +210,173 @@ export class DashboardService {
 					meta: true,
 					createdBy: { select: OWNER_SELECT },
 					company: { select: { id: true, name: true } },
-					deal: { select: { id: true, name: true } },
 				},
+			}),
+			this.db.activity.findMany({
+				where: todayWhere,
+				orderBy: [{ dueAt: "asc" }, { id: "asc" }],
+				take: 10,
+				select: taskSelect,
+			}),
+			this.db.activity.count({ where: todayWhere }),
+			this.db.activity.count({ where: overdueWhere }),
+			this.db.activity.groupBy({
+				by: ["companyId"],
+				where: {
+					...pendingWhere,
+					companyId: { not: null },
+					company: { is: companyScope },
+				},
+				_min: { dueAt: true },
+				orderBy: [{ _min: { dueAt: "asc" } }, { companyId: "asc" }],
+				take: 6,
+			}),
+			this.db.salesOrder.groupBy({
+				by: ["companyId"],
+				where: { AND: [openOrderWhere, { company: { is: companyScope } }] },
+				_min: { expectedDeliveryDate: true },
+				orderBy: [
+					{ _min: { expectedDeliveryDate: "asc" } },
+					{ companyId: "asc" },
+				],
+				take: 6,
 			}),
 		]);
 
-		const byStage = new Map<string, Map<string, CurrencyValue>>();
-		const pipelineTotals = new Map<string, CurrencyValue>();
-		for (const row of openByStage) {
-			const cents = toCents(row._sum.amount) ?? 0;
-			const stageMap =
-				byStage.get(row.stage) ?? new Map<string, CurrencyValue>();
-			addCents(stageMap, row.currency, cents, row._count._all);
-			byStage.set(row.stage, stageMap);
-			addCents(pipelineTotals, row.currency, cents, row._count._all);
-		}
+		const companyIds = [
+			...new Set(
+				[...dueCompanies, ...openCompanies]
+					.map((entry) => entry.companyId)
+					.filter((id): id is string => id !== null),
+			),
+		];
+		const companies = companyIds.length
+			? await this.db.company.findMany({
+					where: { id: { in: companyIds } },
+					select: {
+						id: true,
+						name: true,
+						iconUrl: true,
+						iconDarkUrl: true,
+						iconTone: true,
+						customerLevel: true,
+						timezone: true,
+						countryCode: true,
+						country: true,
+						_count: {
+							select: {
+								activities: { where: pendingWhere },
+								salesOrders: { where: openOrderWhere },
+							},
+						},
+						activities: {
+							where: pendingWhere,
+							orderBy: [{ dueAt: "asc" }, { id: "asc" }],
+							take: 1,
+							select: { dueAt: true },
+						},
+						salesOrders: {
+							where: openOrderWhere,
+							orderBy: [
+								{ expectedDeliveryDate: { sort: "asc", nulls: "last" } },
+								{ id: "asc" },
+							],
+							take: 1,
+							select: { expectedDeliveryDate: true },
+						},
+					},
+				})
+			: [];
+		const priorityCustomers = companies
+			.map(
+				({
+					_count,
+					activities,
+					salesOrders,
+					timezone,
+					countryCode,
+					country,
+					...company
+				}) => ({
+					...company,
+					country,
+					localTimeZone: customerTimeZone({ timezone, countryCode, country }),
+					dueTaskCount: _count.activities,
+					openOrderCount: _count.salesOrders,
+					nextDueAt: activities[0]?.dueAt?.toISOString() ?? null,
+					nextDeliveryDate:
+						salesOrders[0]?.expectedDeliveryDate?.toISOString() ?? null,
+				}),
+			)
+			.filter((company) => company.dueTaskCount || company.openOrderCount)
+			.sort(comparePriorityCustomers)
+			.slice(0, 6);
 
-		const stages = OPEN_INQUIRY_STAGES.map((stage) => {
-			const stageMap = byStage.get(stage) ?? new Map<string, CurrencyValue>();
-			return {
-				stage: stage as DealStage,
-				count: [...stageMap.values()].reduce(
-					(sum, entry) => sum + entry.count,
-					0,
-				),
-				totals: valuesOf(stageMap),
-			};
-		});
-
-		const firstBucket = monthKey(trendStart);
-		const trendByCurrency = new Map<
-			string,
-			{ month: string; wonCents: number; createdCents: number }[]
-		>();
-		const pointsFor = (currency: string) => {
-			let points = trendByCurrency.get(currency);
-			if (!points) {
-				points = Array.from({ length: TREND_MONTHS }, (_, index) => ({
-					month: MONTH_LABEL.format(monthStart(trendStart, index)),
-					wonCents: 0,
-					createdCents: 0,
-				}));
-				trendByCurrency.set(currency, points);
-			}
-			return points;
+		const timelinessStart = new Date(
+			now.getTime() - TIMELINESS_WINDOW_DAYS * DAY_MS,
+		);
+		const timelinessWhere = {
+			executorId: actingUserId,
+			dueAt: { gt: timelinessStart, lte: now },
+		};
+		const timelinessSelect = {
+			status: true,
+			dueAt: true,
+			completedAt: true,
+		} as const;
+		const [followUpTaskRows, mailReplyTaskRows] = await Promise.all([
+			this.db.customerFollowTask.findMany({
+				where: timelinessWhere,
+				select: timelinessSelect,
+			}),
+			this.db.customerMailReplyTask.findMany({
+				where: timelinessWhere,
+				select: timelinessSelect,
+			}),
+		]);
+		const timeliness = {
+			windowDays: TIMELINESS_WINDOW_DAYS,
+			followUp: timelinessRates(followUpTaskRows, timelinessStart, now),
+			mailReply: timelinessRates(mailReplyTaskRows, timelinessStart, now),
 		};
 
-		const wonThisMonthMap = new Map<string, CurrencyValue>();
-		const wonPrevMonthMap = new Map<string, CurrencyValue>();
-		const wonValueWindow = new Map<string, CurrencyValue>();
-		let wins = 0;
-		let losses = 0;
-		let cycleDays = 0;
-
-		for (const deal of recentDeals) {
-			const cents = toCents(deal.amount) ?? 0;
-			const currency = deal.currency;
-			const points = pointsFor(currency);
-
-			const created = points[monthKey(deal.createdAt) - firstBucket];
-			if (created) created.createdCents += cents;
-
-			const { closedAt, stage } = deal;
-			if (!closedAt) continue;
-			const won = stage === DealStage.WON;
-
-			if (won) {
-				const closed = points[monthKey(closedAt) - firstBucket];
-				if (closed) closed.wonCents += cents;
-
-				if (closedAt >= startOfMonth && closedAt < startOfNextMonth) {
-					addCents(wonThisMonthMap, currency, cents, 1);
-				} else if (closedAt >= startOfPrevMonth && closedAt < startOfMonth) {
-					addCents(wonPrevMonthMap, currency, cents, 1);
-				}
-			}
-
-			if (closedAt < rateStart) continue;
-			if (won) {
-				wins += 1;
-				addCents(wonValueWindow, currency, cents, 1);
-				cycleDays += (closedAt.getTime() - deal.createdAt.getTime()) / DAY_MS;
-			} else if (stage === DealStage.LOST) {
-				losses += 1;
-			}
-		}
-
-		const decided = wins + losses;
-
-		const closingMap = new Map<string, CurrencyValue>();
-		let closingCount = 0;
-		for (const row of closingThisMonthTotals) {
-			closingCount += row._count._all;
-			addCents(
-				closingMap,
-				row.currency,
-				toCents(row._sum.amount) ?? 0,
-				row._count._all,
-			);
-		}
-
+		const customers = await this.taskCustomers(
+			[...todayTasks, ...overdueTasks],
+			actingUserId,
+			input.actionHub,
+			mine,
+		);
 		return {
 			scope: input.scope,
-			pipeline: {
-				stages,
-				totals: valuesOf(pipelineTotals),
-				totalDeals: stages.reduce((total, s) => total + s.count, 0),
-			},
-			wonThisMonth: {
-				count: [...wonThisMonthMap.values()].reduce(
-					(sum, entry) => sum + entry.count,
-					0,
-				),
-				totals: amountsOf(wonThisMonthMap),
-			},
-			wonPrevMonth: {
-				count: [...wonPrevMonthMap.values()].reduce(
-					(sum, entry) => sum + entry.count,
-					0,
-				),
-				totals: amountsOf(wonPrevMonthMap),
-			},
-			performance: {
-				windowDays: RATE_WINDOW_DAYS,
-				wins,
-				losses,
-				winRate: decided === 0 ? null : wins / decided,
-				avgDeal: valuesOf(wonValueWindow)
-					.filter((entry) => entry.count > 0)
-					.map((entry) => ({
-						currency: entry.currency,
-						valueCents: Math.round(entry.valueCents / entry.count),
-					})),
-				avgCycleDays: wins === 0 ? null : Math.round(cycleDays / wins),
-			},
-			trend: [...trendByCurrency.entries()].map(([currency, points]) => ({
-				currency,
-				points,
-			})),
-			closingThisMonthTotal: {
-				count: closingCount,
-				totals: amountsOf(closingMap),
-			},
-			biggestOpen: biggestOpen.map(
-				({ amount, expectedOrderDate, stageChangedAt, ...deal }) => ({
-					...deal,
-					amountCents: toCents(amount),
-					expectedOrderDate: expectedOrderDate?.toISOString() ?? null,
-					stageChangedAt: stageChangedAt.toISOString(),
-				}),
-			),
-			overdueTasks: overdueTasks.map(({ dueAt, ...task }) => ({
+			workday: { timeZone, endsAt: dayEnd.toISOString() },
+			todayTaskCount,
+			overdueTaskCount,
+			todayTasks: todayTasks.map(({ dueAt, meta, ...task }) => ({
 				...task,
+				quotationId: quotationFxTaskQuotationId(task.id, meta),
+				sampleTarget: sampleFollowUpTarget(task.id, meta),
+				...(input.actionHub
+					? {
+							customerContext: task.company
+								? (customers.get(task.company.id) ?? null)
+								: null,
+						}
+					: {}),
+				dueAt: dueAt?.toISOString() ?? null,
+			})),
+			priorityCustomers,
+			timeliness,
+			overdueTasks: overdueTasks.map(({ dueAt, meta, ...task }) => ({
+				...task,
+				quotationId: quotationFxTaskQuotationId(task.id, meta),
+				sampleTarget: sampleFollowUpTarget(task.id, meta),
+				...(input.actionHub
+					? {
+							customerContext: task.company
+								? (customers.get(task.company.id) ?? null)
+								: null,
+						}
+					: {}),
 				dueAt: dueAt?.toISOString() ?? null,
 			})),
 			recentActivity: recentActivity.map(({ createdAt, meta, ...entry }) => ({

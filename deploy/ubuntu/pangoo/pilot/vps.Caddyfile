@@ -1,0 +1,23 @@
+{
+	admin off
+	email peter@pangoogroup.com
+}
+
+crm.pangoogroup.com {
+	route {
+		import /etc/pangoo-pilot/cloudflare.caddy
+		header {
+			>Cache-Control "private, no-store"
+			>Cloudflare-CDN-Cache-Control "no-store"
+			>CDN-Cache-Control "no-store"
+			>X-Content-Type-Options nosniff
+			>Strict-Transport-Security "max-age=86400"
+		}
+		request_header -X-Pangoo-Verified-Cookie
+		request_header X-Pilot-Client {http.request.header.CF-Connecting-IP}
+		reverse_proxy http://10.234.33.1:3343 {
+			header_up Host crm.pangoogroup.com
+			flush_interval -1
+		}
+	}
+}

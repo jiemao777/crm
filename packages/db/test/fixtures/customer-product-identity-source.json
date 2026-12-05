@@ -1,0 +1,35 @@
+{
+	"source": "https://crm.xiaoman.cn/crm/customer/list",
+	"observedAt": "2026-10-10T23:36:40.446Z",
+	"excerpt": true,
+	"nodes": [
+		{
+			"value": "2",
+			"label": "食品及饮料",
+			"parentId": null,
+			"leaf": false,
+			"sourcePathKey": "2"
+		},
+		{
+			"value": "2/190001524",
+			"label": "豆制品",
+			"parentId": "2",
+			"leaf": true,
+			"sourcePathKey": "2__RC_CASCADER_SPLIT__190001524"
+		},
+		{
+			"value": "2/190001525",
+			"label": "豆制品",
+			"parentId": "2",
+			"leaf": true,
+			"sourcePathKey": "2__RC_CASCADER_SPLIT__190001525"
+		},
+		{
+			"value": "32",
+			"label": "过剩库存",
+			"parentId": null,
+			"leaf": true,
+			"sourcePathKey": "32"
+		}
+	]
+}

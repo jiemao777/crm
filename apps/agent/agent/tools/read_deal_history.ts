@@ -2,6 +2,8 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { readDealHistory } from "../lib/accounts";
 import { focusOn } from "../lib/focus";
+import { mailReader } from "../lib/mail-identity";
+import { withReadAccess } from "../lib/read-access";
 
 export default defineTool({
 	description:
@@ -16,8 +18,14 @@ export default defineTool({
 			.default(5)
 			.describe("How many recent threads to read."),
 	}),
-	async execute({ dealId, threads }) {
-		const history = await readDealHistory(dealId, { threads });
+	async execute({ dealId, threads }, ctx) {
+		const userId = await mailReader(ctx.session);
+		const history = await withReadAccess(ctx.session, () =>
+			readDealHistory(dealId, {
+				threads,
+				userId,
+			}),
+		);
 		if (!history) return { found: false as const, reason: "No such deal." };
 
 		focusOn({ companyId: history.company.id });

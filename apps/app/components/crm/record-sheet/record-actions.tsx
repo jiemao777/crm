@@ -26,6 +26,8 @@ import { toast } from "sonner";
 import { type TranslationKey, useLanguage } from "@/lib/i18n";
 import { useCrmCache } from "@/lib/trpc/cache";
 import { useTRPC } from "@/lib/trpc/client";
+import { useAccess } from "@/lib/use-access";
+import { CompanyRecycleAction } from "./company-recycle-action";
 import {
 	type RecordKind,
 	type RecordRef,
@@ -38,7 +40,7 @@ const NOUN: Record<RecordKind, TranslationKey> = {
 	deal: "common.record.deal",
 };
 
-function useDeleteRecord(record: RecordRef) {
+function useDeleteRecord(record: RecordRef, onDeleted?: () => void) {
 	const { t } = useLanguage();
 	const trpc = useTRPC();
 	const cache = useCrmCache();
@@ -52,7 +54,8 @@ function useDeleteRecord(record: RecordRef) {
 				}),
 			);
 			void cache.removed(record);
-			close();
+			if (onDeleted) onDeleted();
+			else close();
 		},
 		onError: (error: { message: string }) => toast.error(error.message),
 	};
@@ -60,25 +63,45 @@ function useDeleteRecord(record: RecordRef) {
 	const options =
 		record.kind === "contact"
 			? trpc.contacts.delete.mutationOptions(handlers)
-			: record.kind === "company"
-				? trpc.companies.delete.mutationOptions(handlers)
-				: trpc.deals.delete.mutationOptions(handlers);
+			: trpc.deals.delete.mutationOptions(handlers);
 
 	return useMutation(options);
 }
 
-export function RecordActions({
+export function RecordActions(
+	props: Parameters<typeof LegacyRecordActions>[0],
+) {
+	return props.record.kind === "company" ? (
+		<CompanyRecycleAction
+			key={props.record.id}
+			companyId={props.record.id}
+			name={props.name}
+			onDeleted={props.onDeleted}
+		/>
+	) : (
+		<LegacyRecordActions {...props} />
+	);
+}
+
+function LegacyRecordActions({
 	record,
 	name,
 	consequence,
+	onDeleted,
 }: {
 	record: RecordRef;
 	name: string;
 	consequence: string;
+	onDeleted?: () => void;
 }) {
 	const { t } = useLanguage();
 	const [confirming, setConfirming] = useState(false);
-	const remove = useDeleteRecord(record);
+	const remove = useDeleteRecord(record, onDeleted);
+	const access = useAccess();
+	const canDelete = access.can(
+		record.kind === "contact" ? "contact" : "company",
+		"delete",
+	);
 
 	return (
 		<>
@@ -92,6 +115,8 @@ export function RecordActions({
 				<DropdownMenuContent align="end" className="min-w-44">
 					<DropdownMenuItem
 						variant="destructive"
+						disabled={!canDelete}
+						title={!canDelete ? access.reason : undefined}
 						onSelect={() => setConfirming(true)}
 					>
 						<Icon icon={TrashCan} />
@@ -113,6 +138,7 @@ export function RecordActions({
 						<AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
 						<AlertDialogAction
 							variant="destructive"
+							disabled={!canDelete || remove.isPending}
 							onClick={() => remove.mutate({ id: record.id })}
 						>
 							{t("common.delete")}

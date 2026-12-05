@@ -41,7 +41,7 @@ export const TIMEZONES = [
 	"Pacific/Honolulu",
 ] as const;
 
-function utcOffsetLabel(timeZone: string, at: Date): string {
+export function utcOffsetLabel(timeZone: string, at: Date): string {
 	const part = new Intl.DateTimeFormat("en-US", {
 		timeZone,
 		timeZoneName: "shortOffset",

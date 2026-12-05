@@ -1,4 +1,5 @@
 import { db } from "@crm/db";
+import { ownMailMessages, readableMailThreads } from "@crm/db/mail-access";
 import { websiteUrl } from "@crm/db/workspace";
 import { capabilitiesMarkdown } from "./capabilities";
 import { identity, usMarkdown, type WorkspaceIdentity } from "./workspace";
@@ -9,6 +10,7 @@ export type Opened = {
 	reason?: string | null;
 	budget?: number | null;
 	allowCreate?: boolean;
+	mailUserId?: string | null;
 };
 
 export type Preamble = {
@@ -85,7 +87,12 @@ export async function contactPreamble(
 					deal: { select: { id: true, name: true, stage: true } },
 				},
 			},
-			_count: { select: { emailThreads: true, calendarEvents: true } },
+			_count: {
+				select: {
+					emailThreads: { where: readableMailThreads(opened.mailUserId) },
+					calendarEvents: true,
+				},
+			},
 		},
 	});
 
@@ -315,8 +322,12 @@ export async function mailThreadPreamble(
 	emailThreadId: string,
 	opened: Opened,
 ): Promise<Preamble> {
-	const thread = await db.emailThread.findUnique({
-		where: { id: emailThreadId },
+	if (!opened.mailUserId) return { markdown: await closing(), focus: {} };
+	const thread = await db.emailThread.findFirst({
+		where: {
+			id: emailThreadId,
+			messages: { some: ownMailMessages(opened.mailUserId) },
+		},
 		select: {
 			subject: true,
 			category: true,
@@ -325,9 +336,11 @@ export async function mailThreadPreamble(
 				select: { id: true, firstName: true, lastName: true, email: true },
 			},
 			messages: {
+				where: ownMailMessages(opened.mailUserId),
 				orderBy: { sentAt: "asc" },
 				take: 20,
 				select: {
+					id: true,
 					direction: true,
 					fromEmail: true,
 					fromName: true,
@@ -345,10 +358,10 @@ export async function mailThreadPreamble(
 	const messages = thread.messages
 		.map((message, index) =>
 			[
-				`### Message ${index + 1}`,
+				`### Message ${index + 1} — source id ${message.id}`,
 				`${message.direction} at ${message.sentAt.toISOString()}`,
 				`From: ${message.fromName ?? ""} <${message.fromEmail}>`,
-				`Recipients: ${JSON.stringify(message.recipients)}`,
+				`Recipients: ${JSON.stringify(Array.isArray(message.recipients) ? message.recipients.filter((entry) => entry && typeof entry === "object" && !Array.isArray(entry) && entry.kind !== "bcc") : [])}`,
 				`Subject: ${message.subject ?? "(no subject)"}`,
 				message.body?.slice(0, 5_000) || "(empty body)",
 			].join("\n"),
@@ -377,6 +390,7 @@ export async function mailThreadPreamble(
 		"Choose one category: INQUIRY for a buyer request, PROMOTION for marketing, NOTIFICATION for automated operational mail, or OTHER.",
 		"Use `search_crm` with the external email or domain before linking. A matching name alone is not enough. Call `file_mail_thread` once with the category, the ids proven by the messages, and a short evidence statement. Leave ids empty when the match is not exact.",
 		"Do not call `create_company`; `file_mail_thread` enforces this task's creation setting and commits the thread atomically.",
+		"If an unlinked business message proves a potential customer but is not being automatically filed, use `propose_customer_filing` with that message's source id, actual observed email/company/person, evidence and HIGH/MEDIUM/LOW confidence. This creates only a private review suggestion, never a customer. Do not propose non-business messages or invent company facts.",
 		"",
 		messages,
 		"",

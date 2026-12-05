@@ -1,5 +1,7 @@
-import { db, EnrichmentStatus } from "@crm/db";
+import { EnrichmentStatus, type Prisma } from "@crm/db";
+import { readMailHistory } from "@crm/db/mail-access";
 import { domainOf, isDerivedName } from "./names";
+import { readDatabase } from "./read-access";
 import type { Person } from "./socials";
 
 export type WorkItem = {
@@ -18,7 +20,7 @@ export type WorkItem = {
 };
 
 export async function contactsNeedingWork(limit: number): Promise<WorkItem[]> {
-	const rows = await db.contact.findMany({
+	const rows = await readDatabase.contact.findMany({
 		where: {
 			OR: [
 				{ brief: { is: null } },
@@ -61,7 +63,7 @@ export async function contactsNeedingWork(limit: number): Promise<WorkItem[]> {
 export async function personForVerification(
 	contactId: string,
 ): Promise<Person | null> {
-	const contact = await db.contact.findUnique({
+	const contact = await readDatabase.contact.findUnique({
 		where: { id: contactId },
 		select: {
 			firstName: true,
@@ -89,7 +91,7 @@ export async function personForVerification(
 export async function contactProfileSlug(
 	contactId: string,
 ): Promise<{ slug: string; profileUrl: string } | null> {
-	const contact = await db.contact.findUnique({
+	const contact = await readDatabase.contact.findUnique({
 		where: { id: contactId },
 		select: { linkedinUrl: true },
 	});
@@ -158,9 +160,13 @@ export type CrmHistory = {
 
 export async function readCrmHistory(
 	contactId: string,
-	options: { threads?: number; messagesPerThread?: number } = {},
+	options: {
+		threads?: number;
+		messagesPerThread?: number;
+		userId?: string | null;
+	} = {},
 ): Promise<CrmHistory | null> {
-	const contact = await db.contact.findUnique({
+	const contact = await readDatabase.contact.findUnique({
 		where: { id: contactId },
 		select: {
 			id: true,
@@ -194,29 +200,14 @@ export async function readCrmHistory(
 	if (!contact) return null;
 
 	const [threads, meetings, colleagues] = await Promise.all([
-		db.emailThread.findMany({
-			where: { contactId },
-			orderBy: { lastMessageAt: "desc" },
-			take: options.threads ?? 5,
-			select: {
-				subject: true,
-				messageCount: true,
-				lastMessageAt: true,
-				messages: {
-					orderBy: { sentAt: "desc" },
-					take: options.messagesPerThread ?? 6,
-					select: {
-						direction: true,
-						fromEmail: true,
-						fromName: true,
-						sentAt: true,
-						body: true,
-						snippet: true,
-					},
-				},
-			},
-		}),
-		db.calendarEvent.findMany({
+		readMailHistory(
+			readDatabase,
+			{ contactId },
+			options.userId,
+			options.threads,
+			options.messagesPerThread,
+		),
+		readDatabase.calendarEvent.findMany({
 			where: {
 				OR: [{ contactId }, { attendees: { some: { contactId } } }],
 			},
@@ -236,7 +227,7 @@ export async function readCrmHistory(
 			},
 		}),
 		contact.companyId
-			? db.contact.findMany({
+			? readDatabase.contact.findMany({
 					where: { companyId: contact.companyId, id: { not: contactId } },
 					select: { id: true, firstName: true, lastName: true, title: true },
 					take: 8,
@@ -313,7 +304,7 @@ export async function readCrmHistory(
 }
 
 export async function stampSocialsChecked(contactId: string): Promise<void> {
-	await db.contact.update({
+	await readDatabase.contact.update({
 		where: { id: contactId },
 		data: { socialsCheckedAt: new Date() },
 	});
@@ -324,7 +315,7 @@ export async function setEnrichmentStatus(
 	status: EnrichmentStatus,
 	error?: string,
 ): Promise<void> {
-	await db.contact.update({
+	await readDatabase.contact.update({
 		where: { id: contactId },
 		data: {
 			enrichmentStatus: status,
@@ -341,8 +332,12 @@ export async function writeTimelineNote(
 	subject: string,
 	body: string,
 	meta: Record<string, unknown> = {},
+	database: Pick<
+		Prisma.TransactionClient,
+		"contact" | "user" | "activity"
+	> = readDatabase,
 ): Promise<string | null> {
-	const contact = await db.contact.findUnique({
+	const contact = await database.contact.findUnique({
 		where: { id: contactId },
 		select: { companyId: true, ownerId: true },
 	});
@@ -350,11 +345,11 @@ export async function writeTimelineNote(
 
 	const author =
 		contact.ownerId ??
-		(await db.user.findFirst({ select: { id: true } }))?.id ??
+		(await database.user.findFirst({ select: { id: true } }))?.id ??
 		null;
 	if (!author) return null;
 
-	const activity = await db.activity.create({
+	const activity = await database.activity.create({
 		data: {
 			type: "NOTE",
 			subject,

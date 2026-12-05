@@ -35,6 +35,7 @@ async function handler(request: Request): Promise<Response> {
 		method: request.method,
 		headers,
 		redirect: "manual",
+		signal: request.signal,
 	};
 
 	if (request.method !== "GET" && request.method !== "HEAD") {
@@ -76,7 +77,11 @@ async function handler(request: Request): Promise<Response> {
 		}
 	}
 
-	if (upstream.headers.get("content-type")?.includes("text/event-stream")) {
+	if (
+		upstream.headers.get("content-type")?.includes("text/event-stream") ||
+		(url.pathname.startsWith("/api/trpc/") &&
+			request.headers.get("trpc-accept") === "application/jsonl")
+	) {
 		return new Response(upstream.body, {
 			status: upstream.status,
 			statusText: upstream.statusText,
@@ -86,6 +91,21 @@ async function handler(request: Request): Promise<Response> {
 
 	const raw = Buffer.from(await upstream.arrayBuffer());
 	const body = decode(raw, upstream.headers.get("content-encoding"));
+	if (
+		request.method === "GET" &&
+		upstream.status === 200 &&
+		/^\/api\/mail\/attachments\/[^/]+$/.test(url.pathname) &&
+		url.searchParams.get("preview") === "1" &&
+		url.searchParams.get("format") === "base64" &&
+		responseHeaders.get("content-type")?.toLowerCase() === "application/pdf"
+	) {
+		responseHeaders.delete("content-disposition");
+		responseHeaders.set("content-type", "application/json");
+		return Response.json(
+			{ data: body.toString("base64") },
+			{ headers: responseHeaders },
+		);
+	}
 	const responseBody: BodyInit | null =
 		request.method === "HEAD" ||
 		upstream.status === 204 ||

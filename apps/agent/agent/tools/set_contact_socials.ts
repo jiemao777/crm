@@ -1,5 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { assertAgentWrite } from "../lib/access";
+import { sharedRecordWrite } from "../lib/approval";
 import { personForVerification } from "../lib/crm";
 import type { Evidence } from "../lib/evidence";
 import { recordFact } from "../lib/facts";
@@ -7,6 +9,7 @@ import { focusOn } from "../lib/focus";
 import { parseSocialUrl, verifyGithub, verifyX } from "../lib/socials";
 
 export default defineTool({
+	approval: sharedRecordWrite,
 	description:
 		"Write a contact's X and/or GitHub profile URLs after verifying each one. GitHub is checked against the account's own profile via the GitHub API; X is checked by handle and independent citation. Rejects anything it cannot corroborate — a rejection is a correct outcome, not a problem to work around.",
 	inputSchema: z.object({
@@ -22,7 +25,8 @@ export default defineTool({
 				"A candidate github.com profile URL from find_contact_socials.",
 			),
 	}),
-	async execute({ contactId, twitterUrl, githubUrl }) {
+	async execute({ contactId, twitterUrl, githubUrl }, ctx) {
+		await assertAgentWrite(ctx.session, { contactId });
 		focusOn({ contactId });
 
 		const person = await personForVerification(contactId);
@@ -68,14 +72,19 @@ export default defineTool({
 				continue;
 			}
 
-			const result = await recordFact({
-				contactId,
-				field: candidate.field,
-				value: verdict.profile.url,
-				evidence: verdict.evidence as Evidence[],
-				method: candidate.network === "x" ? "x.handle+citation" : "github.api",
-				sourceUrl: verdict.profile.url,
-			});
+			await assertAgentWrite(ctx.session, { contactId });
+			const result = await recordFact(
+				{
+					contactId,
+					field: candidate.field,
+					value: verdict.profile.url,
+					evidence: verdict.evidence as Evidence[],
+					method:
+						candidate.network === "x" ? "x.handle+citation" : "github.api",
+					sourceUrl: verdict.profile.url,
+				},
+				(tx) => assertAgentWrite(ctx.session, { contactId }, tx),
+			);
 
 			outcomes.push({
 				field: candidate.field,

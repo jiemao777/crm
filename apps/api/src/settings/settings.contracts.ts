@@ -2,8 +2,11 @@ import {
 	AGENT_PROVIDER_KINDS,
 	AGENT_PROVIDER_PROTOCOLS,
 } from "@crm/db/agent-provider";
+import { MAIL_TRANSLATION_MODES } from "@crm/db/mail-translation";
 import { RESEARCH_PROVIDER_KINDS } from "@crm/db/research-provider";
 import { z } from "zod";
+
+export const setWorkspaceAiInput = z.object({ enabled: z.boolean() }).strict();
 
 const providerUrl = z
 	.string()
@@ -69,3 +72,8 @@ export const setResearchProviderInput = z
 	});
 
 export type SetResearchProviderInput = z.infer<typeof setResearchProviderInput>;
+
+export const saveMailTranslationInput = z.object({
+	mode: z.enum(MAIL_TRANSLATION_MODES),
+});
+export type SaveMailTranslationInput = z.infer<typeof saveMailTranslationInput>;

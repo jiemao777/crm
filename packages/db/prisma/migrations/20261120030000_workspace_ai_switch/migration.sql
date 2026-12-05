@@ -1,0 +1,1 @@
+ALTER TABLE "appSetting" ADD COLUMN "aiEnabled" BOOLEAN NOT NULL DEFAULT true;

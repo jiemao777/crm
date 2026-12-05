@@ -1,0 +1,14 @@
+[Unit]
+Description=Publish the approved Pangoo CRM release
+ConditionPathExists=/etc/pangoo-release/approved/run.sh
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/etc/pangoo-release/approved
+ExecStart=/usr/bin/bash /etc/pangoo-release/approved/run.sh
+UMask=0077
+TimeoutStartSec=90min
+Restart=no
+StandardOutput=journal
+StandardError=journal

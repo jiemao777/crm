@@ -1,5 +1,12 @@
-import { ActivityType, db, EmailDirection } from "@crm/db";
+import { ActivityType, EmailDirection } from "@crm/db";
+import {
+	readableMailActivities,
+	readableMailMessages,
+	readableMailThreads,
+	readMailHistory,
+} from "@crm/db/mail-access";
 import { isDerivedName } from "./names";
+import { readDatabase } from "./read-access";
 
 const BODY_LIMIT = 4000;
 
@@ -90,9 +97,10 @@ export async function readCompanyHistory(
 		threads?: number;
 		messagesPerThread?: number;
 		people?: number;
+		userId?: string | null;
 	} = {},
 ): Promise<CompanyHistory | null> {
-	const company = await db.company.findUnique({
+	const company = await readDatabase.company.findUnique({
 		where: { id: companyId },
 		select: {
 			id: true,
@@ -115,7 +123,7 @@ export async function readCompanyHistory(
 
 	const [people, deals, threads, meetings, notes, lastInbound, counts] =
 		await Promise.all([
-			db.contact.findMany({
+			readDatabase.contact.findMany({
 				where: { companyId },
 				orderBy: [{ lastActivityAt: "desc" }, { createdAt: "asc" }],
 				take: options.people ?? 25,
@@ -127,10 +135,15 @@ export async function readCompanyHistory(
 					email: true,
 					linkedinUrl: true,
 					lastActivityAt: true,
-					_count: { select: { emailThreads: true, calendarEvents: true } },
+					_count: {
+						select: {
+							emailThreads: { where: readableMailThreads(options.userId) },
+							calendarEvents: true,
+						},
+					},
 				},
 			}),
-			db.deal.findMany({
+			readDatabase.deal.findMany({
 				where: { companyId },
 				orderBy: [{ lastActivityAt: "desc" }, { createdAt: "desc" }],
 				take: 20,
@@ -152,30 +165,14 @@ export async function readCompanyHistory(
 					},
 				},
 			}),
-			db.emailThread.findMany({
-				where: belongsToCompany,
-				orderBy: { lastMessageAt: "desc" },
-				take: options.threads ?? 5,
-				select: {
-					subject: true,
-					messageCount: true,
-					lastMessageAt: true,
-					contact: { select: { id: true, firstName: true, lastName: true } },
-					messages: {
-						orderBy: { sentAt: "desc" },
-						take: options.messagesPerThread ?? 4,
-						select: {
-							direction: true,
-							fromEmail: true,
-							fromName: true,
-							sentAt: true,
-							body: true,
-							snippet: true,
-						},
-					},
-				},
-			}),
-			db.calendarEvent.findMany({
+			readMailHistory(
+				readDatabase,
+				belongsToCompany,
+				options.userId,
+				options.threads,
+				options.messagesPerThread,
+			),
+			readDatabase.calendarEvent.findMany({
 				where: {
 					OR: [
 						{ companyId },
@@ -191,19 +188,25 @@ export async function readCompanyHistory(
 					attendees: { select: { email: true, name: true } },
 				},
 			}),
-			recentNotes({ companyId }),
-			db.emailMessage.findFirst({
+			recentNotes({ companyId }, options.userId),
+			readDatabase.emailMessage.findFirst({
 				where: {
 					direction: EmailDirection.INBOUND,
 					thread: belongsToCompany,
+					...readableMailMessages(options.userId),
 				},
 				orderBy: { sentAt: "desc" },
 				select: { sentAt: true, fromEmail: true, fromName: true },
 			}),
 			Promise.all([
-				db.contact.count({ where: { companyId } }),
-				db.emailMessage.count({ where: { thread: belongsToCompany } }),
-				db.calendarEvent.count({
+				readDatabase.contact.count({ where: { companyId } }),
+				readDatabase.emailMessage.count({
+					where: {
+						thread: belongsToCompany,
+						...readableMailMessages(options.userId),
+					},
+				}),
+				readDatabase.calendarEvent.count({
 					where: {
 						OR: [{ companyId }, { contact: { companyId } }],
 					},
@@ -306,9 +309,13 @@ export type DealHistory = {
 
 export async function readDealHistory(
 	dealId: string,
-	options: { threads?: number; messagesPerThread?: number } = {},
+	options: {
+		threads?: number;
+		messagesPerThread?: number;
+		userId?: string | null;
+	} = {},
 ): Promise<DealHistory | null> {
-	const deal = await db.deal.findUnique({
+	const deal = await readDatabase.deal.findUnique({
 		where: { id: dealId },
 		select: {
 			id: true,
@@ -357,36 +364,20 @@ export async function readDealHistory(
 
 	const [stageChanges, threads, meetings, notes, lastInbound] =
 		await Promise.all([
-			db.activity.findMany({
+			readDatabase.activity.findMany({
 				where: { dealId, type: ActivityType.STAGE_CHANGE },
 				orderBy: { createdAt: "asc" },
 				take: 25,
 				select: { meta: true, createdAt: true },
 			}),
-			db.emailThread.findMany({
-				where: relatedThreads,
-				orderBy: { lastMessageAt: "desc" },
-				take: options.threads ?? 5,
-				select: {
-					subject: true,
-					messageCount: true,
-					lastMessageAt: true,
-					contact: { select: { id: true, firstName: true, lastName: true } },
-					messages: {
-						orderBy: { sentAt: "desc" },
-						take: options.messagesPerThread ?? 4,
-						select: {
-							direction: true,
-							fromEmail: true,
-							fromName: true,
-							sentAt: true,
-							body: true,
-							snippet: true,
-						},
-					},
-				},
-			}),
-			db.calendarEvent.findMany({
+			readMailHistory(
+				readDatabase,
+				relatedThreads,
+				options.userId,
+				options.threads,
+				options.messagesPerThread,
+			),
+			readDatabase.calendarEvent.findMany({
 				where:
 					contactIds.length > 0
 						? {
@@ -405,9 +396,13 @@ export async function readDealHistory(
 					attendees: { select: { email: true, name: true } },
 				},
 			}),
-			recentNotes({ dealId }),
-			db.emailMessage.findFirst({
-				where: { direction: EmailDirection.INBOUND, thread: relatedThreads },
+			recentNotes({ dealId }, options.userId),
+			readDatabase.emailMessage.findFirst({
+				where: {
+					direction: EmailDirection.INBOUND,
+					thread: relatedThreads,
+					...readableMailMessages(options.userId),
+				},
 				orderBy: { sentAt: "desc" },
 				select: { sentAt: true, fromEmail: true, fromName: true },
 			}),
@@ -478,10 +473,12 @@ function isOpen(stage: string): boolean {
 
 async function recentNotes(
 	where: { companyId: string } | { dealId: string },
+	userId?: string | null,
 ): Promise<AccountNote[]> {
-	const rows = await db.activity.findMany({
+	const rows = await readDatabase.activity.findMany({
 		where: {
 			...where,
+			AND: [readableMailActivities(userId)],
 			type: {
 				in: [
 					ActivityType.NOTE,

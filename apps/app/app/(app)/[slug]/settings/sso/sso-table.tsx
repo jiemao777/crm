@@ -157,6 +157,7 @@ export function SsoTable() {
 
 	return (
 		<DataTable
+			density="settings"
 			query={query}
 			search={<ListSearch placeholder={t("sso.search")} />}
 			columns={columns(

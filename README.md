@@ -69,10 +69,12 @@ evidence. Strong evidence writes to the record. Weak evidence becomes a suggesti
 human settles. A confidently wrong fact about a customer is worse than a blank field,
 because nobody can tell it is wrong.
 
-It is single-tenant and internal by design. Sign-in is Google, the allow-list is one
-environment variable, and everyone who gets in can see everything. That is the whole
-authorisation model — see [SECURITY.md](./SECURITY.md) before you point it at real
-customer data.
+It is designed for one internal workspace per deployment. Workspace membership,
+owner/admin/member roles, configurable resource scopes and mailbox grants are
+implemented. Authentication supports existing password accounts, optional Google
+OAuth and configured enterprise SSO. Signing in does not grant every permission;
+fine-grained restrictions depend on the enabled workspace policy, with compatibility
+paths when disabled. See [SECURITY.md](./SECURITY.md) before using real customer data.
 
 ## Screenshots
 
@@ -190,7 +192,7 @@ A [Turborepo](https://turborepo.dev) monorepo on [Bun](https://bun.com), deploye
 | **Front end** | [Next.js](https://nextjs.org) App Router · [shadcn/ui](https://ui.shadcn.com) · [nuqs](https://nuqs.dev) for URL state |
 | **API** | [NestJS](https://nestjs.com) with [nestjs-trpc](https://nestjs-trpc.io) — HTTP, auth, tRPC, Google sync |
 | **Data** | [Prisma](https://prisma.io) · Postgres ([Neon](https://neon.tech)) · optional Redis ([Upstash](https://upstash.com)) |
-| **Auth** | [Better Auth](https://better-auth.com), Google-only, one allow-list |
+| **Auth** | [Better Auth](https://better-auth.com), password accounts, optional Google OAuth and enterprise SSO |
 | **Files** | [Vercel Blob](https://vercel.com/docs/vercel-blob) — mirrors profile pictures so they survive the source going away |
 | **Tooling** | [Biome](https://biomejs.dev) · TypeScript everywhere |
 
@@ -220,9 +222,9 @@ Written up where the work happens, not in a style guide:
   matcher once drifted until one matched every employer on earth.
 - **`packages/ui` is the only source of UI** ([docs/design.md](./docs/design.md)). No
   overriding styles at the call site.
-- **There are no organizations.** Single tenant, deliberately. An `organizationId`
-  that is always the same value is a column, an index and a permissions check that
-  buys nothing and reads like a real one at review time.
+- **One workspace is not a multi-tenant security boundary.** Workspace/member
+  records use a fixed workspace ID. Membership, roles and resource checks exist,
+  but their presence does not establish isolation between unrelated organisations.
 
 ## Quick start
 
@@ -264,19 +266,20 @@ you brought your own.
 3. Enable the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and the [Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) for the project.
 4. Copy the client ID and secret into `.env`.
 
-Google is the sign-in method a clone starts with, and the same client reads Gmail and
-Calendar — so almost every install wants it. It is nonetheless the one of the four that
-the API will still boot without: an install that signs in through its own identity
-provider, added on **Settings → SSO**, leaves both empty and gets no Google button and
-no mail sync. Set them together or not at all; half a pair is a button that fails at
+Google is optional. Its sign-in flow requests the Gmail and Calendar scopes in
+`packages/auth/src/scopes.ts`. Existing password accounts and configured enterprise
+SSO do not require Google credentials; public password signup is disabled. Without
+the Google client there is no Google sign-in or Google-backed sync, while other
+mailbox providers have separate connections. Set them together or not at all; half a pair is a button that fails at
 Google. If your account is on a Google Workspace domain, set the consent screen to
 **Internal** and nobody outside your org can even reach the prompt.
 
 </details>
 
-`ALLOWED_SIGN_IN` is the entire authorisation model — an unset value means nobody can
-sign in, which is the safe direction to fail. It takes whole domains, individual
-addresses, or a mix:
+`ALLOWED_SIGN_IN` gates new user creation, not all resource access. An empty list
+rejects new user creation; it does not disable existing accounts or revoke their
+sessions. Membership, account status, resource scopes and mailbox grants have
+separate checks. The list accepts domains (including subdomains), addresses, or a mix:
 
 ```sh
 ALLOWED_SIGN_IN="acme.com"                       # everyone at your company
@@ -323,11 +326,15 @@ short version:
 
 Scope any of them with a Turborepo filter: `bun run dev --filter=api`.
 
-Because Google is the only door, there is no way to get a session from a terminal —
-`dev:session` writes the rows Better Auth would have written and prints the cookie it
-would have set. It refuses to run with `NODE_ENV=production`.
+`dev:session` writes development session rows and prints a cookie. It is not the
+only authentication path or a production login procedure, and refuses to run with
+`NODE_ENV=production`.
 
 ## Deploying
+
+给新公司单独开通一套空白 CRM，使用[新公司一键安装](deploy/ubuntu/new-company/README.md)。
+
+办公室 Pangoo 3300 的 Ubuntu 换机、日常发布和验收见[部署操作手册](deploy/ubuntu/pangoo/部署操作手册.md)。
 
 Three deployments and a Postgres: the Next.js app, the NestJS API, and the agent.
 They are independent, and the only thing they must agree on is `DATABASE_URL` and

@@ -1,0 +1,43 @@
+{
+	admin off
+	auto_https off
+}
+
+http://crm.pangoogroup.com:3343 {
+	bind 10.234.33.1
+	route {
+		header -X-Pangoo-Verified-Cookie
+		request_header -X-Pangoo-Verified-Cookie
+		@private path /internal /internal/* /.well-known/workflow /.well-known/workflow/*
+		respond @private 403
+		@mobileAssets {
+			method GET HEAD
+			path /site.webmanifest /apple-touch-icon.png /web-app-manifest-192x192.png /web-app-manifest-512x512.png /.well-known/assetlinks.json
+		}
+		handle @mobileAssets {
+			root * /etc/pangoo-pilot/mobile
+			@manifest path /site.webmanifest
+			header @manifest Content-Type application/manifest+json
+			file_server
+		}
+		handle /_pangoo/login {
+			reverse_proxy 127.0.0.1:19331
+		}
+		forward_auth 127.0.0.1:19331 {
+			uri /check
+			copy_headers X-Pangoo-Verified-Cookie
+		}
+		reverse_proxy https://192.168.0.222:3300 {
+			header_up Host 192.168.0.222:3300
+			header_up Cookie {http.request.header.X-Pangoo-Verified-Cookie}
+			header_up -Authorization
+			header_up -X-Pangoo-Verified-Cookie
+			header_up Origin https://192.168.0.222:3300
+			header_down Location "^https://192[.]168[.]0[.]222:3300(/.*)?$" "https://crm.pangoogroup.com$1"
+			flush_interval -1
+			transport http {
+				tls_trust_pool file /etc/pangoo-pilot/office-ca.crt
+			}
+		}
+	}
+}

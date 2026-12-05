@@ -1,0 +1,3 @@
+BEGIN;
+ALTER TABLE "deal" ADD COLUMN "leadSource" TEXT;
+COMMIT;

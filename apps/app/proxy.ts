@@ -33,6 +33,8 @@ export async function proxy(request: NextRequest) {
 
 	if (isUngated(pathname)) return NextResponse.next();
 
+	if (isInAppNavigation(request)) return NextResponse.next();
+
 	// Both answers, every time, and concurrently — so the gate costs one round
 	// trip rather than two, and neither answer can be stale.
 	const [workspace, research] = await Promise.all([
@@ -43,9 +45,9 @@ export async function proxy(request: NextRequest) {
 	if (workspace.gate === "required") return sendTo(ONBOARDING_PATH, request);
 	if (research === "required") return sendTo(RESEARCH_PATH, request);
 
-	const settled = workspace.gate === "settled" && research === "settled";
-
-	if (!settled || !workspace.slug) return NextResponse.next();
+	if (workspace.gate !== "settled" || !workspace.slug) {
+		return NextResponse.next();
+	}
 
 	return sendTo(appPath(pathname, workspace.slug), request);
 }
@@ -78,6 +80,18 @@ function isUngated(pathname: string): boolean {
 	return UNGATED.some((prefix) => isUnder(pathname, prefix));
 }
 
+function isInAppNavigation(request: NextRequest): boolean {
+	if (request.headers.get("rsc") !== "1") return false;
+
+	const { pathname } = request.nextUrl;
+
+	if (pathname === LANDING_PATH || isUnder(pathname, ONBOARDING_PATH)) {
+		return false;
+	}
+
+	return !SECTIONS.some((section) => isUnder(pathname, section));
+}
+
 function isSetup(pathname: string): boolean {
 	return pathname === ONBOARDING_PATH || pathname === RESEARCH_PATH;
 }
@@ -93,6 +107,6 @@ function sendTo(path: string, request: NextRequest): NextResponse {
 
 export const config = {
 	matcher: [
-		"/((?!api|_next/static|_next/image|.*\\.(?:ico|png|svg|jpg|jpeg|gif|webp|webmanifest)$).*)",
+		"/((?!api|_next/static|_next/image|sw\\.js|.*\\.(?:ico|png|svg|jpg|jpeg|gif|webp|webmanifest)$).*)",
 	],
 };

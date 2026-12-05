@@ -32,6 +32,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { parseAsBoolean, useQueryState } from "nuqs";
 import { useId, useState } from "react";
 import { toast } from "sonner";
+import { CustomerSourcePicker } from "@/components/crm/customer-source-picker";
 import { dealStageLabel, OPEN_STAGES } from "@/components/crm/deal-stage";
 import { useOpenRecord } from "@/components/crm/record-sheet/record-stack";
 import { LocalizedDatePicker as DatePicker } from "@/components/localized-date-picker";
@@ -60,6 +61,8 @@ export function CreateDealSheet({ companyId }: { companyId?: string }) {
 	const [productSummary, setProductSummary] = useState("");
 	const [quantity, setQuantity] = useState("");
 	const [destinationPort, setDestinationPort] = useState("");
+	const [leadSource, setLeadSource] = useState<string | null>(null);
+	const sourceId = useId();
 
 	const nameId = useId();
 	const amountId = useId();
@@ -86,6 +89,7 @@ export function CreateDealSheet({ companyId }: { companyId?: string }) {
 				setProductSummary("");
 				setQuantity("");
 				setDestinationPort("");
+				setLeadSource(null);
 				openRecord({ kind: "deal", id: deal.id });
 			},
 			onError: (error) => toast.error(error.message),
@@ -127,17 +131,31 @@ export function CreateDealSheet({ companyId }: { companyId?: string }) {
 							productSummary: productSummary || null,
 							quantity: quantity || null,
 							destinationPort: destinationPort || null,
+							leadSource,
 						});
 					}}
 				>
 					<FieldGroup>
+						<Field>
+							<FieldLabel htmlFor={sourceId}>
+								{t("company.leadSource")}
+							</FieldLabel>
+							<CustomerSourcePicker
+								id={sourceId}
+								target="DEAL"
+								value={leadSource}
+								onChange={setLeadSource}
+							/>
+						</Field>
 						<Field>
 							<FieldLabel htmlFor={nameId}>{t("deal.inquiryName")}</FieldLabel>
 							<Input
 								id={nameId}
 								value={name}
 								onChange={(event) => setName(event.target.value)}
-								placeholder="Acme Imports — packaging inquiry"
+								placeholder={t("deal.namePlaceholder", {
+									company: "Acme Imports",
+								})}
 								autoComplete="off"
 								required
 							/>

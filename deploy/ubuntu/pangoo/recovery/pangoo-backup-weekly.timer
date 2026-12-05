@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly independent Pangoo backup at 04:30 Beijing time
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00 Asia/Shanghai
+Persistent=true
+Unit=pangoo-backup@weekly.service
+
+[Install]
+WantedBy=timers.target

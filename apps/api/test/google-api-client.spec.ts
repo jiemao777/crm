@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { GmailClient } from "../src/google/gmail.client";
 import { GoogleApiClient } from "../src/google/google-api.client";
 
 const realFetch = globalThis.fetch;
@@ -23,6 +24,25 @@ const client = new GoogleApiClient();
 const call = () => client.get<unknown>("https://example.test/x", "token");
 
 describe("GoogleApiClient", () => {
+	it("encodes Gmail history types as repeated query parameters", async () => {
+		let requested: URL | undefined;
+		globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
+			requested = new URL(String(input));
+			return new Response(JSON.stringify({ historyId: "20" }), { status: 200 });
+		}) as typeof fetch;
+		await new GmailClient(client).listHistory("fixture", {
+			startHistoryId: "10",
+			pageToken: "owned-page",
+		});
+		expect(requested?.searchParams.getAll("historyTypes")).toEqual([
+			"messageAdded",
+			"messageDeleted",
+			"labelAdded",
+			"labelRemoved",
+		]);
+		expect(requested?.searchParams.get("startHistoryId")).toBe("10");
+		expect(requested?.searchParams.get("pageToken")).toBe("owned-page");
+	});
 	it("returns the payload on success", async () => {
 		stub(200, { ok: true });
 		expect(await call()).toEqual({ outcome: "ok", data: { ok: true } });

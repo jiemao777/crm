@@ -5,6 +5,7 @@ import {
 } from "@crm/db";
 import { Injectable, Logger } from "@nestjs/common";
 import { InjectDatabase } from "../database/database.constants";
+import { safeSyncReason } from "../mail/sync-safety";
 import type { SyncSource } from "./google.constants";
 
 @Injectable()
@@ -13,7 +14,19 @@ export class SyncStateService {
 
 	constructor(@InjectDatabase() private readonly db: Db) {}
 
-	async get(userId: string, source: SyncSource): Promise<MailboxSync | null> {
+	async get(
+		userId: string,
+		source: SyncSource | `gmail:${string}`,
+		accountId?: string,
+	): Promise<MailboxSync | null> {
+		if (accountId)
+			return this.db.mailboxSync.findFirst({
+				where: {
+					userId,
+					mailboxAccountId: accountId,
+					OR: [{ source: "gmail" }, { source: { startsWith: "gmail:" } }],
+				},
+			});
 		return this.db.mailboxSync.findUnique({
 			where: { userId_source: { userId, source } },
 		});
@@ -26,6 +39,15 @@ export class SyncStateService {
 	async due(now: Date): Promise<MailboxSync[]> {
 		return this.db.mailboxSync.findMany({
 			where: {
+				user: { disabledAt: null },
+				AND: [
+					{
+						OR: [
+							{ mailboxAccountId: null },
+							{ mailboxAccount: { enabled: true } },
+						],
+					},
+				],
 				status: { notIn: [GoogleSyncStatus.NEEDS_RECONNECT] },
 				OR: [{ retryAfter: null }, { retryAfter: { lte: now } }],
 			},
@@ -35,18 +57,23 @@ export class SyncStateService {
 
 	async ensure(
 		userId: string,
-		source: SyncSource,
-		options: { autoCreate: boolean },
+		source: SyncSource | `gmail:${string}`,
+		options: { autoCreate: boolean; mailboxAccountId?: string },
 	): Promise<MailboxSync> {
-		return this.db.mailboxSync.upsert({
-			where: { userId_source: { userId, source } },
-			create: {
-				userId,
-				source,
-				status: GoogleSyncStatus.IDLE,
-				autoCreate: options.autoCreate,
-			},
-			update: {
+		const existing = await this.get(userId, source);
+		if (!existing)
+			return this.db.mailboxSync.create({
+				data: {
+					userId,
+					source,
+					status: GoogleSyncStatus.IDLE,
+					autoCreate: options.autoCreate,
+					mailboxAccountId: options.mailboxAccountId,
+				},
+			});
+		return this.db.mailboxSync.update({
+			where: { id: existing.id },
+			data: {
 				status: GoogleSyncStatus.IDLE,
 				lastError: null,
 				retryAfter: null,
@@ -54,11 +81,18 @@ export class SyncStateService {
 		});
 	}
 
-	async markRunning(id: string): Promise<void> {
-		await this.db.mailboxSync.update({
-			where: { id },
+	async markRunning(
+		id: string,
+		expectedCursor?: string | null,
+	): Promise<boolean> {
+		const result = await this.db.mailboxSync.updateMany({
+			where: {
+				id,
+				...(expectedCursor !== undefined ? { cursor: expectedCursor } : {}),
+			},
 			data: { status: GoogleSyncStatus.RUNNING, lastError: null },
 		});
+		return result.count > 0;
 	}
 
 	async settle(
@@ -67,9 +101,13 @@ export class SyncStateService {
 			cursor?: string | null;
 			status: GoogleSyncStatus;
 		},
+		expectedCursor?: string | null,
 	): Promise<void> {
-		await this.db.mailboxSync.update({
-			where: { id },
+		await this.db.mailboxSync.updateMany({
+			where: {
+				id,
+				...(expectedCursor !== undefined ? { cursor: expectedCursor } : {}),
+			},
 			data: {
 				...update,
 				lastSyncedAt: new Date(),
@@ -77,13 +115,14 @@ export class SyncStateService {
 				retryAfter: null,
 			},
 		});
+		await this.mirrorAccount(id);
 	}
 
 	async clearCursor(id: string, reason: string): Promise<void> {
 		this.logger.warn({
 			message: "Sync cursor invalidated — resuming from now",
 			syncId: id,
-			reason,
+			reason: safeSyncReason(reason),
 		});
 
 		await this.db.mailboxSync.update({
@@ -96,32 +135,59 @@ export class SyncStateService {
 		});
 	}
 
-	async markNeedsReconnect(id: string, reason: string): Promise<void> {
-		await this.db.mailboxSync.update({
-			where: { id },
+	async markNeedsReconnect(
+		id: string,
+		reason: string,
+		expectedCursor?: string | null,
+	): Promise<void> {
+		await this.db.mailboxSync.updateMany({
+			where: {
+				id,
+				...(expectedCursor !== undefined ? { cursor: expectedCursor } : {}),
+			},
 			data: {
 				status: GoogleSyncStatus.NEEDS_RECONNECT,
-				lastError: reason,
+				lastError: safeSyncReason(reason),
 				retryAfter: null,
 			},
 		});
+		await this.mirrorAccount(id);
 	}
 
-	async markRateLimited(id: string, retryAfterMs: number): Promise<void> {
-		await this.db.mailboxSync.update({
-			where: { id },
+	async markRateLimited(
+		id: string,
+		retryAfterMs: number,
+		expectedCursor?: string | null,
+	): Promise<void> {
+		await this.db.mailboxSync.updateMany({
+			where: {
+				id,
+				...(expectedCursor !== undefined ? { cursor: expectedCursor } : {}),
+			},
 			data: {
 				status: GoogleSyncStatus.IDLE,
 				retryAfter: new Date(Date.now() + retryAfterMs),
 			},
 		});
+		await this.mirrorAccount(id);
 	}
 
-	async markFailed(id: string, reason: string): Promise<void> {
-		await this.db.mailboxSync.update({
-			where: { id },
-			data: { status: GoogleSyncStatus.FAILED, lastError: reason },
+	async markFailed(
+		id: string,
+		reason: string,
+		expectedCursor?: string | null,
+	): Promise<void> {
+		await this.db.mailboxSync.updateMany({
+			where: {
+				id,
+				...(expectedCursor !== undefined ? { cursor: expectedCursor } : {}),
+			},
+			data: {
+				status: GoogleSyncStatus.FAILED,
+				lastError: safeSyncReason(reason),
+			},
 		});
+		await this.mirrorAccount(id);
 	}
 
 	async setAutoCreate(
@@ -138,6 +204,20 @@ export class SyncStateService {
 	async remove(userId: string, source?: SyncSource): Promise<void> {
 		await this.db.mailboxSync.deleteMany({
 			where: { userId, ...(source ? { source } : {}) },
+		});
+	}
+
+	private async mirrorAccount(syncId: string) {
+		const row = await this.db.mailboxSync.findUnique({ where: { id: syncId } });
+		if (!row?.mailboxAccountId) return;
+		await this.db.mailboxAccount.updateMany({
+			where: { id: row.mailboxAccountId, userId: row.userId },
+			data: {
+				status: row.status,
+				lastSyncedAt: row.lastSyncedAt,
+				lastError: row.lastError,
+				retryAfter: row.retryAfter,
+			},
 		});
 	}
 }

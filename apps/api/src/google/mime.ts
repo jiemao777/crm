@@ -17,6 +17,47 @@ export function header(
 	return found?.value?.trim() ?? null;
 }
 
+export function gmailReadReceiptParts(payload: GmailPart | undefined) {
+	const reports: {
+		filename: string;
+		mimeType: string;
+		size: number;
+		content: Buffer;
+		contentId: null;
+	}[] = [];
+	const pending = payload ? [{ part: payload, depth: 0 }] : [];
+	let inspected = 0;
+	while (pending.length && inspected < 1000 && reports.length < 2) {
+		const next = pending.pop();
+		if (!next) break;
+		inspected += 1;
+		const { part, depth } = next;
+		if (
+			part.mimeType?.split(";", 1)[0]?.trim().toLowerCase() ===
+				"message/disposition-notification" &&
+			part.body?.data &&
+			part.body.data.length <= 90_000
+		) {
+			const content = Buffer.from(part.body.data, "base64url");
+			if (content.byteLength <= 65_536)
+				reports.push({
+					filename: part.filename || "disposition-notification.txt",
+					mimeType: part.mimeType,
+					size: content.byteLength,
+					content,
+					contentId: null,
+				});
+		}
+		if (depth < 20)
+			for (const child of (part.parts ?? []).slice(
+				0,
+				Math.max(0, 1000 - inspected - pending.length),
+			))
+				pending.push({ part: child, depth: depth + 1 });
+	}
+	return reports;
+}
+
 export function decodeBase64Url(data: string): string {
 	const normalised = data.replace(/-/g, "+").replace(/_/g, "/");
 	const padded = normalised.padEnd(
@@ -81,7 +122,7 @@ const QUOTE_MARKERS: RegExp[] = [
 	/^\s*On .+ wrote:\s*$/m,
 	/^\s*-{2,}\s*Original Message\s*-{2,}\s*$/im,
 	/^\s*_{5,}\s*$/m,
-	/^\s*From:\s.+$/m,
+	/^[\t ]*From:[^\r\n]+\r?\n[\t ]*(?:Sent|Date):[^\r\n]+\r?\n[\t ]*To:[^\r\n]+\r?\n(?:[\t ]*Cc:[^\r\n]+\r?\n)?[\t ]*Subject:[^\r\n]+/im,
 	/^\s*Begin forwarded message:\s*$/im,
 	/^\s*-{3,}\s*Forwarded message\s*-{3,}\s*$/im,
 ];
@@ -91,7 +132,8 @@ export function stripQuotedHistory(body: string): string {
 
 	for (const marker of QUOTE_MARKERS) {
 		const match = marker.exec(body);
-		if (match && match.index < cut) cut = match.index;
+		if (match && match.index < cut && body.slice(0, match.index).trim())
+			cut = match.index;
 	}
 
 	let trimmed = body.slice(0, cut);

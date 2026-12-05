@@ -19,11 +19,17 @@ export class GoogleApiClient {
 	async get<T>(
 		url: string,
 		accessToken: string,
-		params: Record<string, string | number | boolean | undefined> = {},
+		params: Record<
+			string,
+			string | number | boolean | readonly string[] | undefined
+		> = {},
 	): Promise<GoogleResult<T>> {
 		const target = new URL(url);
 		for (const [key, value] of Object.entries(params)) {
-			if (value !== undefined) target.searchParams.set(key, String(value));
+			if (Array.isArray(value)) {
+				for (const entry of value) target.searchParams.append(key, entry);
+			} else if (value !== undefined)
+				target.searchParams.set(key, String(value));
 		}
 
 		const controller = new AbortController();

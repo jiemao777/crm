@@ -4,6 +4,14 @@ import Add from "@carbon/icons-react/es/Add";
 import Delete from "@carbon/icons-react/es/Delete";
 import Email from "@carbon/icons-react/es/Email";
 import { Button } from "@crm/ui/components/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@crm/ui/components/dialog";
 import { EmptyCellValue } from "@crm/ui/components/empty-cell";
 import { Field, FieldGroup, FieldLabel } from "@crm/ui/components/field";
 import { Icon } from "@crm/ui/components/icon";
@@ -20,7 +28,7 @@ import { Spinner } from "@crm/ui/components/spinner";
 import { TableCell } from "@crm/ui/components/table";
 import { Textarea } from "@crm/ui/components/textarea";
 import { formatMoney } from "@crm/ui/lib/format";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -32,6 +40,7 @@ import {
 import { LocalizedDatePicker as DatePicker } from "@/components/localized-date-picker";
 import { type TranslationKey, useLanguage } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-core";
+import { quotationMailDetails } from "@/lib/quotation-mail-details";
 import { useCrmCache } from "@/lib/trpc/cache";
 import { useTRPC } from "@/lib/trpc/client";
 import type { RouterOutputs } from "@/lib/trpc/types";
@@ -39,6 +48,14 @@ import {
 	ComposeDialog,
 	type ComposeDraft,
 } from "../../../app/(app)/[slug]/mail/compose-dialog";
+import {
+	type FundAccountChoice,
+	FundAccountSelect,
+} from "../order-fund-account";
+import {
+	type SalesCatalogChoice,
+	SalesCatalogProduct,
+} from "../sales-catalog-product";
 import { PrintQuotationButton } from "./quotation-print";
 
 type Inquiry = RouterOutputs["deals"]["byId"];
@@ -52,6 +69,10 @@ type DraftLine = {
 	quantity: string;
 	unit: string;
 	unitPrice: string;
+	catalog: SalesCatalogChoice | null;
+	costAmount: string;
+	costCurrency: string;
+	notes: string;
 };
 
 const STATUS_OPTIONS = [
@@ -80,6 +101,10 @@ function emptyLine(): DraftLine {
 		quantity: "1",
 		unit: "PCS",
 		unitPrice: "",
+		catalog: null,
+		costAmount: "",
+		costCurrency: "",
+		notes: "",
 	};
 }
 
@@ -91,7 +116,13 @@ function lineFrom(quotation: Quotation): DraftLine[] {
 		specification: item.specification ?? "",
 		quantity: String(item.quantity),
 		unit: item.unit ?? "",
-		unitPrice: String(item.unitPriceCents / 100),
+		unitPrice: item.unitPrice ?? String(item.unitPriceCents / 100),
+		catalog: item.productId
+			? { id: item.productId, name: item.productName, code: item.sku ?? "" }
+			: null,
+		costAmount: item.costAmount ?? "",
+		costCurrency: item.costCurrency ?? "",
+		notes: item.notes ?? "",
 	}));
 }
 
@@ -108,11 +139,16 @@ function quoteDate(value: string | null, locale: Locale): string {
 function prepareLines(lines: DraftLine[]) {
 	return lines.map((line) => ({
 		productName: line.productName.trim(),
+		productId: line.catalog?.id ?? null,
 		sku: line.sku.trim() || null,
 		specification: line.specification.trim() || null,
 		quantity: Number.parseFloat(line.quantity),
 		unit: line.unit.trim() || null,
 		unitPriceCents: Math.round(Number.parseFloat(line.unitPrice) * 100),
+		unitPrice: line.unitPrice.trim(),
+		costAmount: line.costAmount.trim() || null,
+		costCurrency: line.costCurrency.trim().toUpperCase() || null,
+		notes: line.notes.trim() || null,
 	}));
 }
 
@@ -127,7 +163,11 @@ function linesValid(lines: DraftLine[]): boolean {
 				Number.isFinite(quantity) &&
 				quantity > 0 &&
 				Number.isFinite(unitPrice) &&
-				unitPrice >= 0
+				unitPrice >= 0 &&
+				/^\d{1,12}(?:\.\d{1,6})?$/.test(line.unitPrice.trim()) &&
+				((!line.costAmount.trim() && !line.costCurrency.trim()) ||
+					(/^\d{1,12}(?:\.\d{1,6})?$/.test(line.costAmount.trim()) &&
+						/^[A-Z]{3}$/i.test(line.costCurrency.trim())))
 			);
 		})
 	);
@@ -144,24 +184,6 @@ function buildQuotationEmail(
 	quotation: Quotation,
 	workspaceName: string | undefined,
 ): { subject: string; body: string } {
-	const money = (cents: number) => formatMoney(cents, quotation.currency);
-	const divider = "--------------------------------";
-	const lines = quotation.items.map((item) => {
-		const spec = item.specification ? ` (${item.specification})` : "";
-		const unit = item.unit ? ` ${item.unit}` : "";
-		return `${item.productName}${spec}\n  ${item.quantity}${unit} × ${money(item.unitPriceCents)} = ${money(item.lineTotalCents)}`;
-	});
-	const terms = [
-		quotation.incoterm
-			? `Terms: ${[quotation.incoterm, quotation.originPort, quotation.destinationPort].filter(Boolean).join(" ")}`
-			: null,
-		quotation.paymentTerms ? `Payment: ${quotation.paymentTerms}` : null,
-		quotation.leadTimeDays ? `Lead time: ${quotation.leadTimeDays} days` : null,
-		quotation.validUntil
-			? `Valid until: ${quotation.validUntil.slice(0, 10)}`
-			: null,
-	].filter(Boolean);
-
 	const contact = inquiry.contacts.find((entry) => entry.email);
 	const greeting = contact?.firstName ? `Dear ${contact.firstName},` : "Hello,";
 
@@ -172,12 +194,7 @@ function buildQuotationEmail(
 			"",
 			"Thank you for your inquiry. Please find our best offer below.",
 			"",
-			`Quotation No.: ${quotation.quoteNumber} (v${quotation.version})`,
-			divider,
-			...lines,
-			divider,
-			`Total: ${money(quotation.totalCents)}`,
-			...(terms.length > 0 ? ["", ...terms] : []),
+			quotationMailDetails(quotation),
 			"",
 			"Please let us know if you have any questions or need any adjustments.",
 			"",
@@ -209,13 +226,17 @@ export function QuotationPanel({ inquiry }: { inquiry: Inquiry }) {
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [emailDraft, setEmailDraft] = useState<ComposeDraft | null>(null);
 	const [emailQuoteId, setEmailQuoteId] = useState<string | null>(null);
+	const [piQuoteId, setPiQuoteId] = useState<string | null>(null);
+	const [piAccount, setPiAccount] = useState<FundAccountChoice | null>(null);
+	const queryClient = useQueryClient();
 	const workspace = useQuery({
 		...trpc.workspace.get.queryOptions(),
 		staleTime: 60_000,
 	});
 
-	const saveDraft = useMutation(
-		trpc.google.saveDraft.mutationOptions({
+	const runtime = useQuery(trpc.google.mailRuntime.queryOptions());
+	const startCompose = useMutation(
+		trpc.google.startCompose.mutationOptions({
 			onError: (error) => toast.error(error.message),
 		}),
 	);
@@ -230,6 +251,7 @@ export function QuotationPanel({ inquiry }: { inquiry: Inquiry }) {
 	const convertToPi = useMutation(
 		trpc.deals.convertQuotationToOrder.mutationOptions({
 			onSuccess: async (result) => {
+				setPiQuoteId(null);
 				await cache.deal(inquiry.id, { settle: "record" });
 				toast.success(
 					result.created
@@ -237,7 +259,10 @@ export function QuotationPanel({ inquiry }: { inquiry: Inquiry }) {
 						: t("quotation.piExists", { number: result.orderNumber }),
 				);
 			},
-			onError: (error) => toast.error(error.message),
+			onError: () =>
+				void queryClient.invalidateQueries({
+					queryKey: trpc.fundAccounts.options.queryKey(),
+				}),
 		}),
 	);
 
@@ -254,23 +279,27 @@ export function QuotationPanel({ inquiry }: { inquiry: Inquiry }) {
 				name: [contact.firstName, contact.lastName].filter(Boolean).join(" "),
 			}));
 		try {
-			const draft = await saveDraft.mutateAsync({
-				to,
-				subject,
-				body,
+			const { draft } = await startCompose.mutateAsync({
+				mode: "NEW",
+				...(runtime.data?.quotationPdfAvailable
+					? {
+							quotation: {
+								id: quotation.id,
+								version: quotation.version,
+								updatedAt: quotation.updatedAt,
+							},
+						}
+					: { initialMessage: { to, subject, body } }),
 			});
 			setEmailQuoteId(quotation.id);
 			setEmailDraft({
+				...draft,
 				draftId: draft.id,
-				to: draft.to,
-				cc: draft.cc,
-				bcc: draft.bcc,
-				subject: draft.subject,
-				body: draft.body,
+				threadId: draft.threadId ?? undefined,
+				inReplyTo: draft.inReplyTo ?? undefined,
+				references: draft.references ?? undefined,
 			});
-		} catch {
-			// toast already shown by the mutation
-		}
+		} catch {}
 	};
 
 	const selected =
@@ -310,6 +339,7 @@ export function QuotationPanel({ inquiry }: { inquiry: Inquiry }) {
 
 	return (
 		<DetailSheetSection title={t("quotation.history")}>
+			{runtime.isError ? <p role="alert">{runtime.error.message}</p> : null}
 			<SimpleTable variant="panel" columns={quotationColumns}>
 				{inquiry.quotations.map((quotation) => (
 					<SimpleTableRow
@@ -342,7 +372,11 @@ export function QuotationPanel({ inquiry }: { inquiry: Inquiry }) {
 									size="icon-xs"
 									title={t("quotation.sendEmail")}
 									aria-label={t("quotation.sendEmail")}
-									disabled={saveDraft.isPending}
+									disabled={
+										startCompose.isPending ||
+										runtime.isPending ||
+										runtime.isError
+									}
 									onClick={(event) => {
 										event.stopPropagation();
 										void emailQuote(quotation);
@@ -358,7 +392,9 @@ export function QuotationPanel({ inquiry }: { inquiry: Inquiry }) {
 									disabled={convertToPi.isPending}
 									onClick={(event) => {
 										event.stopPropagation();
-										convertToPi.mutate({ id: quotation.id });
+										convertToPi.reset();
+										setPiAccount(null);
+										setPiQuoteId(quotation.id);
 									}}
 								>
 									PI
@@ -369,6 +405,40 @@ export function QuotationPanel({ inquiry }: { inquiry: Inquiry }) {
 					</SimpleTableRow>
 				))}
 			</SimpleTable>
+			<Dialog
+				open={piQuoteId !== null}
+				onOpenChange={(open) => {
+					if (!open && !convertToPi.isPending) setPiQuoteId(null);
+				}}
+			>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>{t("quotation.convertPi")}</DialogTitle>
+						<DialogDescription>可为转出的订单选择收款账户。</DialogDescription>
+					</DialogHeader>
+					<FundAccountSelect value={piAccount} onChange={setPiAccount} />
+					{convertToPi.error && (
+						<p role="alert" className="text-sm text-destructive">
+							{convertToPi.error.message}
+						</p>
+					)}
+					<DialogFooter>
+						<Button
+							disabled={convertToPi.isPending}
+							onClick={() => {
+								if (piQuoteId)
+									convertToPi.mutate({
+										id: piQuoteId,
+										fundAccountId: piAccount?.id,
+										expectedFundAccountVersion: piAccount?.version,
+									});
+							}}
+						>
+							{t("quotation.convertPi")}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 			<div className="pt-3">
 				<Button variant="outline" size="sm" onClick={() => setCreating(true)}>
 					<Icon icon={Add} data-icon="inline-start" />
@@ -457,6 +527,17 @@ function QuotationForm({
 			"",
 	);
 	const [notes, setNotes] = useState(quotation?.notes ?? "");
+	const [customerReference, setCustomerReference] = useState(
+		quotation?.customerReference ?? "",
+	);
+	const [quoteDay, setQuoteDay] = useState(
+		quotation?.quotationDate?.slice(0, 10) ?? "",
+	);
+	const [netDays, setNetDays] = useState(
+		quotation?.paymentNetDays?.toString() ?? "",
+	);
+	const [delivery, setDelivery] = useState(quotation?.deliveryTerms ?? "");
+	const [packing, setPacking] = useState(quotation?.packingRequirements ?? "");
 	const termsId = useId();
 	const notesId = useId();
 
@@ -533,13 +614,22 @@ function QuotationForm({
 				leadTimeDays === "" ? null : Number.parseInt(leadTimeDays, 10),
 			validUntil: validUntil || null,
 			notes: notes || null,
+			customerReference: customerReference || null,
+			quotationDate: quoteDay || null,
+			paymentNetDays: netDays ? Number(netDays) : null,
+			deliveryTerms: delivery || null,
+			packingRequirements: packing || null,
 			items: prepareLines(lines),
 		};
 		if (quotation) update.mutate({ id: quotation.id, data });
 		else create.mutate({ dealId: inquiry.id, ...data });
 	};
 
-	const updateLine = (index: number, field: keyof DraftLine, value: string) => {
+	const updateLine = (
+		index: number,
+		field: Exclude<keyof DraftLine, "catalog">,
+		value: string,
+	) => {
 		setLines((current) =>
 			current.map((line, lineIndex) =>
 				lineIndex === index ? { ...line, [field]: value } : line,
@@ -624,13 +714,79 @@ function QuotationForm({
 						return (
 							<SimpleTableRow key={line.id}>
 								<TableCell className="p-2 pl-5">
+									<SalesCatalogProduct
+										product={line.catalog}
+										onChoose={(catalog) =>
+											setLines((rows) =>
+												rows.map((row, i) =>
+													i === index
+														? {
+																...row,
+																catalog,
+																productName:
+																	row.productName || catalog?.name || "",
+																sku: catalog?.code || row.sku,
+															}
+														: row,
+												),
+											)
+										}
+									/>
 									<Input
+										className="mt-1"
 										value={line.productName}
 										placeholder={t("quotation.productName")}
 										onChange={(event) =>
 											updateLine(index, "productName", event.target.value)
 										}
 									/>
+									<details className="pt-1 text-xs">
+										<summary className="cursor-pointer">规格与成本</summary>
+										<div className="space-y-1 pt-1">
+											<Input
+												aria-label={`第 ${index + 1} 行规格`}
+												value={line.specification}
+												onChange={(event) =>
+													updateLine(index, "specification", event.target.value)
+												}
+												placeholder="规格"
+											/>
+											<Input
+												aria-label={`第 ${index + 1} 行单位`}
+												value={line.unit}
+												onChange={(event) =>
+													updateLine(index, "unit", event.target.value)
+												}
+												placeholder="单位"
+											/>
+											<Input
+												aria-label={`第 ${index + 1} 行总成本`}
+												value={line.costAmount}
+												onChange={(event) =>
+													updateLine(index, "costAmount", event.target.value)
+												}
+												placeholder="总成本"
+												inputMode="decimal"
+											/>
+											<Input
+												aria-label={`第 ${index + 1} 行成本币种`}
+												value={line.costCurrency}
+												onChange={(event) =>
+													updateLine(index, "costCurrency", event.target.value)
+												}
+												placeholder="成本币种"
+												maxLength={3}
+											/>
+											<Input
+												aria-label={`第 ${index + 1} 行备注`}
+												value={line.notes}
+												onChange={(event) =>
+													updateLine(index, "notes", event.target.value)
+												}
+												placeholder="备注"
+											/>
+										</div>
+									</details>
 								</TableCell>
 								<TableCell className="p-2">
 									<Input
@@ -698,8 +854,63 @@ function QuotationForm({
 				</div>
 			</DetailSheetSection>
 
+			{quotation?.grossProfit != null && (
+				<p className="text-sm">
+					已保存报价毛利 {quotation.grossProfit} {quotation.currency}
+				</p>
+			)}
+
 			<FieldGroup>
 				<div className="grid gap-4 sm:grid-cols-2">
+					<Field>
+						<FieldLabel htmlFor={`${termsId}-ref`}>客户参考号</FieldLabel>
+						<Input
+							id={`${termsId}-ref`}
+							value={customerReference}
+							onChange={(event) => setCustomerReference(event.target.value)}
+							maxLength={200}
+						/>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor={`${termsId}-day`}>报价日期</FieldLabel>
+						<Input
+							id={`${termsId}-day`}
+							type="date"
+							value={quoteDay}
+							onChange={(event) => setQuoteDay(event.target.value)}
+						/>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor={`${termsId}-net`}>账期天数</FieldLabel>
+						<Input
+							id={`${termsId}-net`}
+							type="number"
+							min="0"
+							max="9999"
+							value={netDays}
+							onChange={(event) => setNetDays(event.target.value)}
+						/>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor={`${termsId}-delivery`}>交付条款</FieldLabel>
+						<Textarea
+							id={`${termsId}-delivery`}
+							value={delivery}
+							onChange={(event) => setDelivery(event.target.value)}
+							maxLength={2000}
+							rows={2}
+						/>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor={`${termsId}-packing`}>装箱要求</FieldLabel>
+						<Textarea
+							id={`${termsId}-packing`}
+							value={packing}
+							onChange={(event) => setPacking(event.target.value)}
+							maxLength={2000}
+							rows={2}
+						/>
+					</Field>
 					<Field>
 						<FieldLabel>{t("deal.currency")}</FieldLabel>
 						<Input

@@ -30,9 +30,15 @@ const FORM_TAB: Record<RecordForm, string> = {
 const params = {
 	record: parseAsArrayOf(parseAsString, ",").withDefault([]),
 	tab: parseAsString,
+	order: parseAsString,
 	add: parseAsStringLiteral(RECORD_FORMS),
 	thread: parseAsString,
 	[TIMELINE_PARAM]: timelineTabParser,
+};
+
+export type OpenRecordOptions = {
+	tab?: string;
+	orderId?: string;
 };
 
 export function recordKey(ref: RecordRef): string {
@@ -57,11 +63,16 @@ export function useRecordStack() {
 	);
 
 	const write = useCallback(
-		(next: RecordRef[], history: "push" | "replace") => {
+		(
+			next: RecordRef[],
+			history: "push" | "replace",
+			options?: OpenRecordOptions,
+		) => {
 			void setParams(
 				{
 					record: next.length === 0 ? null : next.map(recordKey),
-					tab: null,
+					tab: options?.tab ?? null,
+					order: options?.orderId ?? null,
 					add: null,
 					thread: null,
 					[TIMELINE_PARAM]: null,
@@ -73,11 +84,12 @@ export function useRecordStack() {
 	);
 
 	const open = useCallback(
-		(ref: RecordRef) => {
+		(ref: RecordRef, options?: OpenRecordOptions) => {
 			const key = recordKey(ref);
 			write(
 				[...stack.filter((entry) => recordKey(entry) !== key), ref],
 				stack.length === 0 ? "push" : "replace",
+				options,
 			);
 		},
 		[stack, write],
@@ -103,6 +115,11 @@ export function useOpenRecord() {
 	return useRecordStack().open;
 }
 
+export function useRecordOrderFocus(): string | null {
+	const [{ order }] = useQueryStates(params);
+	return order ?? null;
+}
+
 export function useRecordSheetView(fallbackTab: string) {
 	const [{ tab, add, thread }, setParams] = useQueryStates(params);
 
@@ -112,6 +129,7 @@ export function useRecordSheetView(fallbackTab: string) {
 		(next: string) => {
 			void setParams({
 				tab: next === fallbackTab ? null : next,
+				order: null,
 				add: null,
 				thread: null,
 				[TIMELINE_PARAM]: null,

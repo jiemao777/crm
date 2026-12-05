@@ -10,8 +10,12 @@ function displayCurrencyCode(currency: string): string {
 		: "USD";
 }
 
-export function formatMoney(cents: number, currency = "usd"): string {
-	return new Intl.NumberFormat(undefined, {
+export function formatMoney(
+	cents: number,
+	currency = "usd",
+	locale?: string,
+): string {
+	return new Intl.NumberFormat(locale, {
 		style: "currency",
 		currency: displayCurrencyCode(currency),
 		minimumFractionDigits: cents % 100 === 0 ? 0 : 2,

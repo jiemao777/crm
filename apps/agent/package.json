@@ -8,7 +8,9 @@
 		"backfill:images": "bun scripts/backfill-brand-images.ts",
 		"dev": "eve dev --no-ui",
 		"dev:tui": "eve dev",
+		"eval": "bun evals/run.ts",
 		"dispatch": "curl -fsS -X POST \"${AGENT_URL:-http://127.0.0.1:2000}/eve/v1/dev/schedules/dispatch\"",
+		"postinstall": "node scripts/patch-eve-local-recovery.mjs",
 		"build": "eve build",
 		"start": "eve start",
 		"check-types": "tsc --noEmit",
@@ -19,15 +21,16 @@
 		"clean": "rm -rf .turbo .eve node_modules"
 	},
 	"dependencies": {
-		"@ai-sdk/anthropic": "^4.0.0",
-		"@ai-sdk/gateway": "^4.0.0",
-		"@ai-sdk/google": "^4.0.0",
-		"@ai-sdk/openai": "^4.0.32",
+		"@ai-sdk/anthropic": "^4.0.113",
+		"@ai-sdk/gateway": "^4.0.161",
+		"@ai-sdk/google": "^4.0.130",
+		"@ai-sdk/openai": "^4.0.128",
 		"@crm/db": "workspace:*",
 		"@crm/env": "workspace:*",
-		"ai": "^7.0.55",
+		"ai": "^7.0.188",
 		"context.dev": "^2.7.0",
-		"eve": "^0.29.4",
+		"eve": "1.6.1",
+		"parse5": "7.3.0",
 		"zod": "^4.4.3"
 	},
 	"devDependencies": {

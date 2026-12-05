@@ -1,0 +1,710 @@
+.mail-workspace [data-slot="mail-reading-toolbar"] {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-height: 3rem;
+	padding: 0.5rem 0.75rem;
+	border-bottom: 1px solid var(--border);
+}
+
+.mail-workspace [data-slot="mail-reading-title"] {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.mail-workspace [data-slot="mail-reading-title"] h2 {
+	min-width: 0;
+}
+
+.mail-workspace [data-slot="mail-reading-title"] > [data-slot="button"] {
+	flex-shrink: 0;
+}
+
+.mail-workspace [data-slot="mail-reading-time"] {
+	font-size: 0.75rem;
+	color: var(--muted-foreground);
+	margin-inline: 0.5rem;
+}
+
+.mail-workspace [data-slot="mail-ai-summary"] {
+	color: #7c3cff;
+	padding-inline: 0.5rem;
+	font-size: 0.8125rem;
+	gap: 0.25rem;
+}
+
+[data-slot="mail-summary-panel"] {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 100;
+	display: flex;
+	flex-direction: column;
+	width: min(400px, 100vw);
+	background: #fff;
+	box-shadow: -8px 0 28px #00000012;
+	color: #292929;
+}
+
+[data-slot="mail-summary-panel"][data-expanded="true"] {
+	width: 100vw;
+}
+
+[data-slot="mail-summary-header"] {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	height: 56px;
+	min-height: 56px;
+	padding: 0 12px;
+	font-size: 16px;
+}
+
+[data-slot="mail-summary-header-actions"] {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+}
+
+[data-slot="mail-summary-conversation"] {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 16px;
+}
+
+[data-slot="mail-summary-prompt"] {
+	width: fit-content;
+	max-width: 90%;
+	margin: 0 0 16px auto;
+	padding: 11px 14px;
+	border-radius: 15px 15px 3px 15px;
+	background: linear-gradient(120deg, #5e43df, #7c35e9);
+	color: white;
+	font-size: 14px;
+}
+
+[data-slot="mail-summary-result"],
+[data-slot="mail-summary-answer"] {
+	margin-bottom: 20px;
+	padding: 18px 16px 12px;
+	border: 1px solid #e6e2e8;
+	border-radius: 14px;
+	background: #fdfcfd;
+	font-size: 14px;
+	line-height: 1.6;
+}
+
+[data-slot="mail-summary-result"] h3 {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 20px;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+[data-slot="mail-summary-result"] h3 svg {
+	width: 18px;
+	color: #6734d7;
+}
+
+[data-slot="mail-summary-result"] section {
+	margin-bottom: 15px;
+}
+
+[data-slot="mail-summary-result"] h4 {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+[data-slot="mail-summary-result"] p,
+[data-slot="mail-summary-answer"] p {
+	margin: 0;
+	white-space: pre-wrap;
+}
+
+[data-slot="mail-summary-result"] footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	color: #a4a4a4;
+	font-size: 12px;
+}
+
+[data-slot="mail-summary-answer"] span {
+	display: block;
+	margin-top: 12px;
+	color: #a4a4a4;
+	text-align: right;
+	font-size: 12px;
+}
+
+[data-slot="mail-summary-loading"],
+[data-slot="mail-summary-error"] {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 16px;
+	color: #666;
+	font-size: 14px;
+}
+
+[data-slot="mail-summary-composer"] {
+	position: relative;
+	min-height: 84px;
+	margin: 0 16px 10px;
+	border: 1px solid #e7e3e8;
+	border-radius: 10px;
+}
+
+[data-slot="mail-summary-composer"] textarea {
+	width: 100%;
+	height: 84px;
+	resize: none;
+	padding: 12px 46px 12px 12px;
+	border: 0;
+	outline: none;
+	background: transparent;
+	font-size: 14px;
+}
+
+[data-slot="mail-summary-composer"] > button {
+	position: absolute;
+	right: 5px;
+	bottom: 5px;
+	color: #6539d6;
+}
+
+.mail-workspace [data-slot="mail-envelope-line"] {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 2.25rem;
+	font-size: 0.75rem;
+	margin-bottom: 0.5rem;
+	position: relative;
+}
+
+.mail-workspace [data-slot="mail-envelope-addresses"] {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+.mail-workspace [data-slot="mail-envelope-addresses"] > svg {
+	width: 0.875rem;
+	height: 0.875rem;
+	flex-shrink: 0;
+	color: #e9a42b;
+}
+
+.mail-workspace [data-slot="mail-envelope-addresses"] > span:last-child {
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+
+.mail-workspace [data-slot="mail-envelope-addresses"][data-customer-actions] {
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	overflow: visible;
+}
+
+.mail-workspace [data-slot="mail-envelope-addresses"] > [data-slot="mail-envelope-address"] {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-width: 0;
+	max-width: 100%;
+	overflow: visible;
+}
+
+.mail-workspace [data-slot="mail-envelope-address"] > svg {
+	width: 0.875rem;
+	height: 0.875rem;
+	flex-shrink: 0;
+	color: #e9a42b;
+}
+
+.mail-workspace [data-slot="mail-envelope-address-value"] {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.mail-workspace [data-slot="mail-envelope-address"] > [data-slot="button"] {
+	margin-inline-start: 0.375rem;
+}
+
+@media (max-width: 480px) {
+	.mail-workspace [data-slot="mail-envelope-line"]:has([data-customer-actions]) {
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+	}
+
+	.mail-workspace [data-slot="mail-envelope-addresses"][data-customer-actions] {
+		flex-basis: 100%;
+	}
+}
+
+.mail-workspace [data-slot="mail-envelope-details"] {
+	flex-shrink: 0;
+}
+
+.mail-workspace [data-slot="mail-envelope-details"] > summary {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	color: var(--primary);
+	cursor: pointer;
+	list-style: none;
+}
+
+.mail-workspace [data-slot="mail-envelope-details"] > summary::-webkit-details-marker {
+	display: none;
+}
+
+.mail-workspace [data-slot="mail-envelope-details"] > summary svg {
+	width: 0.75rem;
+	height: 0.75rem;
+}
+
+.mail-workspace [data-slot="mail-envelope-details"][open] > summary svg {
+	transform: rotate(180deg);
+}
+
+.mail-workspace [data-slot="mail-envelope-details"] > dl {
+	position: absolute;
+	top: 100%;
+	right: 0;
+	z-index: 20;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 0.5rem 1rem;
+	width: min(28rem, 100%);
+	padding: 1rem;
+	background: var(--popover);
+	border: 1px solid var(--border);
+	box-shadow: 0 4px 16px #00000014;
+	overflow-wrap: anywhere;
+}
+
+.mail-workspace [data-slot="mail-translation-bar"] {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 1rem;
+	min-height: 2rem;
+	padding: 0 0.75rem;
+	background: #f5f5f5;
+	font-size: 0.75rem;
+}
+
+.mail-workspace
+	[data-slot="mail-translation-bar"][data-mode="browser"] {
+	justify-content: flex-end;
+	min-height: 0;
+	padding: 0;
+	margin-top: 0.25rem;
+	background: transparent;
+}
+
+.mail-workspace [data-slot="mail-translation-bar"] > svg {
+	width: 0.75rem;
+	height: 0.75rem;
+	color: var(--muted-foreground);
+}
+
+.mail-workspace [data-slot="mail-translation-bar"] [data-slot="select-trigger"] {
+	width: 6rem;
+	height: 2rem;
+	border: 0;
+	box-shadow: none;
+	background: transparent;
+	font-size: 0.75rem;
+}
+
+.mail-workspace [data-slot="mail-translation-bar"] > button:last-child {
+	color: #06f;
+	font-size: 0.75rem;
+	height: 2rem;
+	padding-inline: 0;
+}
+
+.mail-workspace [data-slot="mail-translation-bar"] a {
+	color: #06f;
+	font-size: 0.75rem;
+}
+
+.mail-workspace
+	[data-slot="mail-reading-toolbar"]
+	[data-slot="mail-reading-actions"] {
+	display: flex;
+	align-items: center;
+	flex-wrap: nowrap;
+	gap: 0.25rem;
+	min-width: 0;
+	overflow-x: auto;
+}
+
+.mail-workspace [data-slot="mail-reading-toolbar"] [data-slot="button"] {
+	flex-shrink: 0;
+}
+
+.mail-workspace [data-slot="mail-reading-navigation"] {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	margin-left: auto;
+	padding-left: 0.5rem;
+	flex-shrink: 0;
+	font-size: 0.75rem;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.mail-workspace:is(
+		[data-reading-mode="split"],
+		[data-reading-mode="detail"],
+		[data-reading-mode="list"]
+	)
+	[data-slot="mail-reading-header"] {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 4rem;
+	padding: 0.75rem 1.25rem;
+	border: 0;
+}
+
+.mail-workspace [data-slot="mail-reading-header"] h2 {
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.5rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.mail-workspace [data-slot="mail-reading-heading-actions"] {
+	display: flex;
+	align-items: center;
+	gap: 0.125rem;
+	flex-shrink: 0;
+}
+
+.mail-workspace[data-reading-mode="split"] [data-slot="mail-reading-header"] {
+	flex-wrap: wrap;
+	row-gap: 0.25rem;
+}
+
+.mail-workspace[data-reading-mode="split"]
+	[data-slot="mail-reading-header"]
+	> [data-slot="mail-reading-title"] {
+	flex: 1 1 16rem;
+}
+
+.mail-workspace[data-reading-mode="split"]
+	[data-slot="mail-reading-heading-actions"] {
+	margin-left: auto;
+}
+
+.mail-workspace [data-slot="mail-reading-messages"] {
+	padding: 0.25rem 1.25rem 1rem;
+	overscroll-behavior: contain;
+	min-height: 0;
+}
+
+.mail-workspace [data-slot="mail-reading"] [data-slot="thread-message"] {
+	position: relative;
+	display: block;
+	padding-block: 0;
+}
+
+.mail-workspace
+	[data-slot="mail-reading"]
+	[data-slot="thread-message"]
+	> [data-slot="avatar"] {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 1.5rem;
+	height: 1.5rem;
+}
+
+.mail-workspace
+	[data-slot="mail-reading"]
+	:is(
+		[data-slot="mail-message-sender"],
+		[data-slot="mail-message-recipients"]
+	) {
+	padding-left: 2rem;
+}
+
+.mail-workspace [data-slot="mail-reading"] [data-slot="mail-message-text"] {
+	max-width: none;
+	margin-top: 0.75rem;
+}
+
+.mail-workspace
+	[data-slot="mail-reading"]
+	[data-slot="mail-message-content"]
+	> [data-slot="mail-frame-shell"] {
+	margin-top: 0.75rem;
+}
+
+.mail-workspace
+	[data-slot="mail-reading"]
+	> div
+	> [data-slot="mail-reply-actions"] {
+	background: var(--card);
+	min-height: 3.25rem;
+	border-top: 1px solid var(--border);
+}
+
+.mail-workspace:not([data-inline-reply="true"]) [data-slot="mail-inline-reply"],
+.mail-workspace[data-inline-reply="true"]
+	[data-slot="mail-reading"]
+	> div
+	> [data-slot="mail-reply-actions"] {
+	display: none;
+}
+
+.mail-workspace [data-slot="mail-inline-reply"] {
+	max-height: 65%;
+	overflow-y: auto;
+}
+
+.mail-workspace
+	:is(
+		[data-slot="mail-folder-collapse"],
+		[data-slot="mail-split-resizer"],
+		[data-slot="mail-customer-edge-toggle"]
+	) {
+	display: none;
+}
+
+@media (min-width: 1024px) {
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-columns"] {
+		--mail-folder-width: 221px;
+		--mail-list-width: max(
+			16rem,
+			calc((100% - var(--mail-folder-width)) * var(--mail-list-ratio, 0.3))
+		);
+		grid-template-columns: var(--mail-folder-width) var(--mail-list-width) minmax(
+				0,
+				1fr
+			);
+	}
+	.mail-workspace[data-reading-mode="split"][data-folders-collapsed="true"]
+		[data-slot="mail-columns"] {
+		--mail-folder-width: 0px;
+	}
+	.mail-workspace[data-reading-mode="split"][data-folders-collapsed="true"]
+		[data-slot="mail-folders"] {
+		display: none;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-thread-list"] {
+		grid-column: 2;
+		grid-row: 1;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-reading"] {
+		grid-column: 3;
+		grid-row: 1;
+		padding-right: 1.25rem;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-customer-panel"] {
+		grid-column: 4;
+		grid-row: 1;
+	}
+	.mail-workspace[data-reading-mode="split"]
+		[data-slot="mail-folder-collapse"] {
+		display: flex;
+		position: absolute;
+		left: max(0px, calc(var(--mail-folder-width) - 0.5rem));
+		top: 50%;
+		transform: translateY(-50%);
+		width: 1rem;
+		height: 3rem;
+		padding: 0;
+		z-index: 15;
+		border-radius: var(--radius-sm);
+		background: var(--card);
+		box-shadow: var(--shadow-sm);
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-split-resizer"] {
+		display: block;
+		position: absolute;
+		left: calc(var(--mail-folder-width) + var(--mail-list-width) - 3px);
+		top: 0;
+		bottom: 0;
+		width: 6px;
+		z-index: 14;
+		cursor: col-resize;
+		touch-action: none;
+	}
+	.mail-workspace [data-slot="mail-split-resizer"]:is(:hover, :focus-visible) {
+		background: color-mix(in srgb, var(--primary) 25%, transparent);
+		outline: none;
+	}
+	.mail-workspace [data-slot="mail-customer-edge-toggle"] {
+		display: flex;
+		position: absolute;
+		right: 0;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 1.25rem;
+		height: 3.25rem;
+		padding: 0;
+		z-index: 21;
+		border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+		background: var(--card);
+	}
+	.mail-workspace [data-slot="mail-customer-toolbar-toggle"] {
+		display: none;
+	}
+	.mail-workspace[data-reading-mode="split"][data-tools-open="false"]
+		[data-slot="mail-search-toolbar"] {
+		display: none;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-category-nav"] {
+		min-height: 3rem;
+		gap: 0.75rem;
+		padding-inline: 0.75rem;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-category-count"] {
+		display: none;
+	}
+	.mail-workspace[data-reading-mode="split"]
+		[data-slot="mail-list-tools-toggle"] {
+		margin-left: auto;
+		flex-shrink: 0;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-list-row"] {
+		position: relative;
+		min-height: 94px;
+		height: 94px;
+		margin-inline: 0.5rem;
+		padding: 0.75rem 0.5rem;
+		border: 0;
+		border-radius: var(--radius-sm);
+		gap: 0.25rem;
+	}
+	.mail-workspace[data-reading-mode="split"]
+		[data-slot="mail-sender"]:has([data-slot="mail-correspondent-detail"])
+		[data-slot="mail-correspondent"] {
+		flex: 1 1 auto;
+		max-width: none;
+	}
+	.mail-workspace[data-reading-mode="split"]
+		[data-slot="mail-correspondent-detail"] {
+		display: none;
+	}
+	.mail-workspace[data-reading-mode="split"]
+		[data-slot="mail-list-row"][data-active="true"] {
+		box-shadow: none;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-row-select"] {
+		position: absolute;
+		left: 0.5rem;
+		top: 0.875rem;
+		opacity: 0;
+	}
+	.mail-workspace[data-reading-mode="split"]
+		[data-slot="mail-list-row"]:is(:hover, :focus-within, [data-checked="true"])
+		[data-slot="mail-row-select"] {
+		opacity: 1;
+	}
+	.mail-workspace[data-reading-mode="split"]
+		[data-slot="mail-list-row"]:is(:hover, :focus-within, [data-checked="true"])
+		[data-slot="mail-unread-space"] {
+		visibility: hidden;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-conversation"] {
+		gap: 0;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-overview"] {
+		padding-left: 2.5rem;
+		padding-right: 5.25rem;
+		line-height: 1.5rem;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-row-meta"] {
+		position: absolute;
+		bottom: 0.5rem;
+		right: 1rem;
+	}
+	.mail-workspace[data-reading-mode="split"] [data-slot="mail-date-divider"] {
+		min-height: 2.5rem;
+		display: flex;
+		align-items: center;
+	}
+}
+
+@media (min-width: 1280px) {
+	.mail-workspace[data-reading-mode="split"]
+		[data-slot="mail-columns"][data-panel-open="true"] {
+		grid-template-columns: var(--mail-folder-width) var(--mail-list-width) minmax(
+				0,
+				1fr
+			) 400px;
+	}
+	.mail-workspace[data-reading-mode="split"]
+		[data-panel-open="true"]
+		[data-slot="mail-reading"] {
+		padding-right: 0;
+	}
+	.mail-workspace
+		[data-panel-open="true"]
+		[data-slot="mail-customer-edge-toggle"] {
+		right: 400px;
+	}
+	.mail-workspace [data-slot="mail-customer-panel"] {
+		width: 400px;
+	}
+}
+
+@media (max-width: 1023px) {
+	.mail-workspace [data-slot="mail-reading-heading-actions"] {
+		flex-wrap: wrap;
+	}
+	.mail-workspace:is(
+			[data-reading-mode="split"],
+			[data-reading-mode="detail"],
+			[data-reading-mode="list"]
+		)
+		[data-slot="mail-reading-header"] {
+		flex-wrap: wrap;
+		padding-inline: 0.75rem;
+	}
+	.mail-workspace [data-slot="mail-reading-header"] > div:first-of-type {
+		flex-basis: 100%;
+	}
+	.mail-workspace [data-slot="mail-reading-messages"] {
+		padding-inline: 0.75rem;
+	}
+	.mail-workspace [data-slot="mail-reading-navigation"] > span {
+		display: none;
+	}
+}
+.mail-workspace {
+	overflow: clip;
+}
+
+.mail-workspace [data-slot="mail-reading"] {
+	overflow: clip;
+}
+
+.dark .mail-workspace [data-slot="mail-frame-shell"] {
+	padding: 0.75rem;
+	border-radius: var(--radius-sm);
+	background: #ffffff;
+	--muted: #eef0f3;
+}

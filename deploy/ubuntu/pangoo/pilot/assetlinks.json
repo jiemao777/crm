@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.pangoogroup.crm",
+      "sha256_cert_fingerprints": [
+        "74:C8:AD:56:1F:75:E6:4B:07:EB:7E:D9:C2:EC:F7:D3:CD:04:BB:3D:3D:9B:94:0A:43:B2:8E:77:6F:05:E7:A4"
+      ]
+    }
+  }
+]

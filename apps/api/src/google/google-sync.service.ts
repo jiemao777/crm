@@ -1,4 +1,6 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { safeSyncReason } from "../mail/sync-safety";
+import { MailAccountsService } from "../mail-accounts/mail-accounts.service";
 import { CalendarSyncService } from "./calendar-sync.service";
 import { GmailSyncService } from "./gmail-sync.service";
 import type { SyncSource } from "./google.constants";
@@ -26,6 +28,7 @@ export class GoogleSyncService {
 		private readonly gmail: GmailSyncService,
 		private readonly connections: GoogleConnectionService,
 		private readonly zoho: ZohoConnectionService,
+		private readonly accounts?: MailAccountsService,
 	) {}
 
 	async runDue(): Promise<TickSummary> {
@@ -54,7 +57,10 @@ export class GoogleSyncService {
 			summary.attempted += 1;
 
 			try {
-				const outcome = await this.runOne(row.userId, row.source as SyncSource);
+				const outcome =
+					row.source === "calendar"
+						? await this.calendar.sync(row)
+						: await this.gmail.sync(row);
 
 				if (outcome === null || outcome.status === "skipped") {
 					summary.skipped += 1;
@@ -78,7 +84,7 @@ export class GoogleSyncService {
 						userId: row.userId,
 						source: row.source,
 					},
-					error instanceof Error ? error.stack : String(error),
+					safeSyncReason(error),
 				);
 			}
 		}
@@ -89,6 +95,11 @@ export class GoogleSyncService {
 					new Date(),
 					startedAt + TICK_BUDGET_MS,
 				);
+				const additional = this.accounts
+					? await this.accounts.runDue(new Date(), startedAt + TICK_BUDGET_MS)
+					: { attempted: 0, synced: 0, failed: 0, skipped: 0 };
+				for (const key of ["attempted", "synced", "failed", "skipped"] as const)
+					summary[key] += additional[key];
 				summary.attempted += zoho.attempted;
 				summary.synced += zoho.synced;
 				summary.skipped += zoho.skipped;
@@ -97,7 +108,7 @@ export class GoogleSyncService {
 				summary.failed += 1;
 				this.logger.error(
 					{ message: "Zoho IMAP sync tick threw" },
-					error instanceof Error ? error.stack : String(error),
+					safeSyncReason(error),
 				);
 			}
 		}
@@ -116,8 +127,8 @@ export class GoogleSyncService {
 		return summary;
 	}
 
-	async runOne(userId: string, source: SyncSource) {
-		const row = await this.state.get(userId, source);
+	async runOne(userId: string, source: SyncSource, accountId?: string) {
+		const row = await this.state.get(userId, source, accountId);
 		if (!row) return null;
 
 		return source === "calendar"
@@ -125,13 +136,63 @@ export class GoogleSyncService {
 			: this.gmail.sync(row);
 	}
 
-	async runForUser(userId: string): Promise<void> {
-		for (const source of ["calendar", "gmail"] as const) {
-			await this.runOne(userId, source);
+	async runMailDue(): Promise<void> {
+		const deadline = Date.now() + TICK_BUDGET_MS;
+		await this.connections.reconcileAll();
+		const due = await this.state.due(new Date());
+		for (const row of due.filter(
+			(row) => row.source === "gmail" || row.source.startsWith("gmail:"),
+		)) {
+			if (Date.now() >= deadline) break;
+			try {
+				await this.gmail.sync(row);
+			} catch (error) {
+				await this.state.markFailed(row.id, safeSyncReason(error));
+			}
 		}
+		await this.zoho.runDue(new Date(), deadline);
+		if (this.accounts) await this.accounts.runDue(new Date(), deadline);
 	}
 
-	async refreshMail(userId: string): Promise<{ providers: string[] }> {
+	async runForUser(userId: string): Promise<void> {
+		await this.connections.onConnected(userId);
+		for (const row of await this.state.listForUser(userId))
+			await (row.source === "calendar"
+				? this.calendar.sync(row)
+				: this.gmail.sync(row));
+	}
+
+	async refreshMail(
+		userId: string,
+		accountId?: string,
+	): Promise<{ providers: string[]; complete: boolean }> {
+		if (this.accounts) {
+			await this.connections.onConnected(userId);
+			const accounts = await this.accounts.list(userId);
+			const selected = accounts.items.filter(
+				(item) =>
+					item.owned && item.enabled && (!accountId || item.id === accountId),
+			);
+			if (accountId && !selected.length)
+				throw new NotFoundException("Mailbox account not found or disabled.");
+			if (selected.length) {
+				for (const account of selected)
+					await this.accounts.syncNow(userId, account.id);
+				const current = await this.accounts.list(userId);
+				return {
+					providers: [
+						...new Set(selected.map((item) => item.provider.toLowerCase())),
+					],
+					complete: current.items
+						.filter((item) =>
+							selected.some(
+								(selectedAccount) => selectedAccount.id === item.id,
+							),
+						)
+						.every((item) => item.status === "IDLE" && !item.retryAfter),
+				};
+			}
+		}
 		const [google, zoho] = await Promise.all([
 			this.connections.status(userId),
 			this.zoho.status(userId),
@@ -154,6 +215,20 @@ export class GoogleSyncService {
 				"Connect Gmail or Zoho Mail before refreshing.",
 			);
 		}
-		return { providers };
+		const [currentGoogle, currentZoho] = await Promise.all([
+			this.connections.status(userId),
+			this.zoho.status(userId),
+		]);
+		const gmail = currentGoogle.sources.find(
+			(source) => source.source === "gmail",
+		);
+		const complete =
+			(!providers.includes("gmail") ||
+				(gmail?.connected && gmail.status === "IDLE" && !gmail.retryAfter)) &&
+			(!providers.includes("zoho") ||
+				(currentZoho.connected &&
+					currentZoho.status === "IDLE" &&
+					!currentZoho.retryAfter));
+		return { providers, complete: Boolean(complete) };
 	}
 }

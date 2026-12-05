@@ -7,12 +7,18 @@ import { cn } from "@crm/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useMemo } from "react";
 
-function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
+function FieldSet({
+	className,
+	variant,
+	...props
+}: React.ComponentProps<"fieldset"> & { variant?: "editor" }) {
 	return (
 		<fieldset
 			data-slot="field-set"
 			className={cn(
 				"flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
+				variant === "editor" &&
+					"[&_[data-slot=field-label]]:font-medium [&_[data-slot=field-label]]:text-sm [&_input::placeholder]:text-muted-foreground [&_[data-placeholder]]:text-muted-foreground",
 				className,
 			)}
 			{...props}
@@ -24,13 +30,14 @@ function FieldLegend({
 	className,
 	variant = "legend",
 	...props
-}: React.ComponentProps<"legend"> & { variant?: "legend" | "label" }) {
+}: React.ComponentProps<"legend"> & { variant?: "legend" | "label" | "section" }) {
 	return (
 		<legend
 			data-slot="field-legend"
 			data-variant={variant}
 			className={cn(
 				"mb-2.5 font-medium data-[variant=label]:text-xs data-[variant=legend]:text-sm",
+				variant === "section" && "font-semibold text-base text-foreground",
 				className,
 			)}
 			{...props}
@@ -56,11 +63,12 @@ const fieldVariants = cva(
 	{
 		variants: {
 			orientation: {
-				vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
+				vertical:
+					"flex-col *:w-full [&>.sr-only]:w-auto [&>[data-slot=button]:not(.w-full)]:w-fit",
 				horizontal:
 					"flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
 				responsive:
-					"flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
+					"flex-col *:w-full [&>[data-slot=button]:not(.w-full)]:w-fit @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
 			},
 		},
 		defaultVariants: {
@@ -133,7 +141,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
 		<p
 			data-slot="field-description"
 			className={cn(
-				"text-left text-xs/relaxed leading-normal font-normal text-muted-foreground group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
+				"text-left text-xs/relaxed leading-normal font-normal text-muted-foreground group-has-data-horizontal/field:text-balance [[data-slot=field-legend]:not([data-variant=label])+&]:-mt-1.5",
 				"last:mt-0 nth-last-2:-mt-1",
 				"[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
 				className,

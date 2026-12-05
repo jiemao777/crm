@@ -14,6 +14,22 @@ const REMINDER_STALE = "stale-inquiry";
 const REMINDER_QUOTE = "quote-expiring";
 const REMINDER_SAMPLE = "sample-follow-up";
 
+export function sampleFollowUpTarget(id: string, input: unknown) {
+	if (
+		!input ||
+		typeof input !== "object" ||
+		!("reminder" in input) ||
+		input.reminder !== REMINDER_SAMPLE ||
+		!("sampleId" in input) ||
+		!("revisionId" in input) ||
+		typeof input.sampleId !== "string" ||
+		typeof input.revisionId !== "string" ||
+		id !== `sample-follow-up-${input.revisionId}`
+	)
+		return null;
+	return { sampleId: input.sampleId, revisionId: input.revisionId };
+}
+
 @Injectable()
 export class RemindersService {
 	private readonly logger = new Logger(RemindersService.name);
@@ -62,6 +78,8 @@ export class RemindersService {
 				select: {
 					id: true,
 					quoteNumber: true,
+					companyId: true,
+					company: { select: { name: true, ownerId: true } },
 					validUntil: true,
 					dealId: true,
 					deal: {
@@ -73,14 +91,26 @@ export class RemindersService {
 				where: {
 					status: "DELIVERED",
 					deliveredAt: { lte: sampleCutoff },
+					archivedAt: null,
+					customerFeedback: null,
+					company: {
+						ownerId: { not: null },
+						poolState: "PRIVATE",
+						recycleEntry: { is: null },
+						fumengLegacyId: null,
+						owner: { disabledAt: null },
+					},
 				},
 				select: {
 					id: true,
 					product: true,
 					deliveredAt: true,
-					dealId: true,
-					deal: {
-						select: { name: true, ownerId: true, companyId: true },
+					companyId: true,
+					company: { select: { ownerId: true } },
+					revisions: {
+						orderBy: { version: "desc" },
+						take: 1,
+						select: { id: true, version: true },
 					},
 				},
 			}),
@@ -107,6 +137,7 @@ export class RemindersService {
 		const remindedDeals = new Set(recentStale.map((row) => row.dealId));
 		const remindedQuotes = new Set<string>();
 		const remindedSamples = new Set<string>();
+		const remindedSampleRevisions = new Set<string>();
 		for (const row of reminded) {
 			const meta = row.meta as Record<string, unknown> | null;
 			if (
@@ -119,7 +150,9 @@ export class RemindersService {
 				meta?.reminder === REMINDER_SAMPLE &&
 				typeof meta.sampleId === "string"
 			) {
-				remindedSamples.add(meta.sampleId);
+				if (typeof meta.revisionId === "string")
+					remindedSampleRevisions.add(meta.revisionId);
+				else remindedSamples.add(meta.sampleId);
 			}
 		}
 
@@ -143,48 +176,68 @@ export class RemindersService {
 		}
 
 		for (const quote of expiringQuotes) {
-			if (remindedQuotes.has(quote.id) || !quote.validUntil) continue;
+			const ownerId = quote.deal?.ownerId ?? quote.company.ownerId;
+			if (!ownerId || remindedQuotes.has(quote.id) || !quote.validUntil)
+				continue;
 			tasks.push({
 				type: ActivityType.TASK,
-				subject: `Quotation ${quote.quoteNumber} (${quote.deal.name}) expires ${quote.validUntil.toISOString().slice(0, 10)}`,
+				subject: `Quotation ${quote.quoteNumber} (${quote.deal?.name ?? quote.company.name}) expires ${quote.validUntil.toISOString().slice(0, 10)}`,
 				dueAt: quote.validUntil,
-				companyId: quote.deal.companyId,
+				companyId: quote.companyId,
 				dealId: quote.dealId,
-				createdById: quote.deal.ownerId,
+				createdById: ownerId,
 				meta: { reminder: REMINDER_QUOTE, quotationId: quote.id },
 			});
 		}
 
 		for (const sample of deliveredSamples) {
-			if (remindedSamples.has(sample.id) || !sample.deliveredAt) continue;
+			const revision = sample.revisions[0];
+			const ownerId = sample.company.ownerId;
+			if (
+				!revision ||
+				!ownerId ||
+				!sample.deliveredAt ||
+				remindedSampleRevisions.has(revision.id) ||
+				(revision.version === 1 && remindedSamples.has(sample.id))
+			)
+				continue;
 			const days = Math.floor(
 				(now.getTime() - sample.deliveredAt.getTime()) / DAY_MS,
 			);
 			tasks.push({
+				id: `sample-follow-up-${revision.id}`,
 				type: ActivityType.TASK,
-				subject: `Sample "${sample.product}" delivered ${days} days ago — ask for feedback`,
+				subject: `样品「${sample.product}」已签收 ${days} 天，请跟进客户反馈`,
 				dueAt: now,
-				companyId: sample.deal.companyId,
-				dealId: sample.dealId,
-				createdById: sample.deal.ownerId,
-				meta: { reminder: REMINDER_SAMPLE, sampleId: sample.id },
+				companyId: sample.companyId,
+				createdById: ownerId,
+				meta: {
+					reminder: REMINDER_SAMPLE,
+					sampleId: sample.id,
+					revisionId: revision.id,
+				},
 			});
 		}
 
-		if (tasks.length > 0) {
-			await this.db.activity.createMany({ data: tasks });
-		}
+		const created = tasks.length
+			? (
+					await this.db.activity.createMany({
+						data: tasks,
+						skipDuplicates: true,
+					})
+				).count
+			: 0;
 
 		this.logger.log({
 			message: "Reminder sweep finished",
-			created: tasks.length,
+			created,
 			staleCandidates: staleDeals.length,
 			quoteCandidates: expiringQuotes.length,
 			sampleCandidates: deliveredSamples.length,
 		});
 
 		return {
-			created: tasks.length,
+			created,
 			candidates: {
 				stale: staleDeals.length,
 				quotes: expiringQuotes.length,

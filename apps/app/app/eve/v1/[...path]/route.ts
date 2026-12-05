@@ -1,3 +1,8 @@
+import { db } from "@crm/db";
+import {
+	readWorkspaceAiEnabled,
+	WORKSPACE_AI_DISABLED,
+} from "@crm/db/settings";
 import {
 	AGENT_URL,
 	bridgeConfigured,
@@ -21,6 +26,13 @@ async function handler(request: Request): Promise<Response> {
 	}
 
 	const url = new URL(request.url);
+	if (
+		request.method === "POST" &&
+		!/^\/eve\/v1\/session\/[^/]+\/cancel\/?$/.test(url.pathname) &&
+		!(await readWorkspaceAiEnabled(db).catch(() => false))
+	) {
+		return Response.json({ error: WORKSPACE_AI_DISABLED }, { status: 412 });
+	}
 	const target = `${AGENT_URL}${url.pathname}${url.search}`;
 
 	const headers = new Headers(request.headers);

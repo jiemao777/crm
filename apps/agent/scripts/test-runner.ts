@@ -15,9 +15,7 @@ const root = join(import.meta.dir, "..");
 const specs = [...new Glob("test/**/*.spec.ts").scanSync({ cwd: root })].sort();
 
 function isIntegration(file: string): boolean {
-	if (/\.(integration|e2e)\.spec\.ts$/.test(file)) return true;
-	const source = readFileSync(join(root, file), "utf8");
-	return source.includes("@crm/db") || source.includes("createTestingModule");
+	return /\.(integration|e2e)\.spec\.ts$/.test(file);
 }
 
 const integration = specs.filter(isIntegration);
@@ -70,7 +68,7 @@ function run(files: string[]): number {
 	return result.exitCode ?? 1;
 }
 
-const dbUp = await probeDatabase();
+const dbUp = mode === "unit" ? false : await probeDatabase();
 const skipIntegration =
 	!dbUp && !process.env.CI && integration.length > 0 && mode !== "unit";
 

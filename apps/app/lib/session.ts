@@ -6,7 +6,10 @@ import { cache } from "react";
 
 export const getSession = cache(
 	async (): Promise<Session | null> =>
-		auth.api.getSession({ headers: await headers() }),
+		auth.api.getSession({
+			headers: await headers(),
+			query: { disableCookieCache: true },
+		}),
 );
 
 export async function requireSession(): Promise<Session> {
@@ -21,7 +24,7 @@ export async function requireSession(): Promise<Session> {
 
 export const signInAccounts = cache(async (userId: string) =>
 	db.account.findMany({
-		where: { userId },
+		where: { userId, providerId: { not: "google-mail" } },
 		select: { providerId: true, scope: true },
 	}),
 );

@@ -1,7 +1,12 @@
 import { auth, type SignInAccount } from "@crm/auth";
 import { type Db } from "@crm/db";
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { InjectDatabase } from "../database/database.constants";
+import {
+	GOOGLE_MAIL_PROVIDER_ID,
+	MailGoogleOAuthService,
+	parseGoogleMailScopes,
+} from "../mail-accounts/mail-google-oauth.service";
 import {
 	GOOGLE_PROVIDER_ID,
 	SCOPE_FOR_SOURCE,
@@ -18,30 +23,42 @@ export type TokenResult = { outcome: "ok"; accessToken: string } | TokenFailure;
 export class GoogleTokenService {
 	private readonly logger = new Logger(GoogleTokenService.name);
 
-	constructor(@InjectDatabase() private readonly db: Db) {}
+	constructor(
+		@InjectDatabase() private readonly db: Db,
+		@Optional() private readonly mailOAuth?: MailGoogleOAuthService,
+	) {}
 
-	async grantedScopes(userId: string): Promise<string[]> {
+	async grantedScopes(
+		userId: string,
+		oauthAccountId?: string,
+	): Promise<string[]> {
 		const account = await this.db.account.findFirst({
-			where: { userId, providerId: GOOGLE_PROVIDER_ID },
+			where: {
+				userId,
+				providerId: oauthAccountId
+					? { in: [GOOGLE_PROVIDER_ID, GOOGLE_MAIL_PROVIDER_ID] }
+					: GOOGLE_PROVIDER_ID,
+				...(oauthAccountId ? { id: oauthAccountId } : {}),
+			},
+			orderBy: { createdAt: "asc" },
 			select: { scope: true },
 		});
 
-		return (
-			account?.scope
-				?.split(",")
-				.map((scope) => scope.trim())
-				.filter(Boolean) ?? []
-		);
+		return parseGoogleMailScopes(account?.scope);
 	}
 
-	async isConnected(userId: string, source: SyncSource): Promise<boolean> {
-		const scopes = await this.grantedScopes(userId);
+	async isConnected(
+		userId: string,
+		source: SyncSource,
+		oauthAccountId?: string,
+	): Promise<boolean> {
+		const scopes = await this.grantedScopes(userId, oauthAccountId);
 		return scopes.includes(SCOPE_FOR_SOURCE[source]);
 	}
 
 	async signInAccounts(userId: string): Promise<SignInAccount[]> {
 		return this.db.account.findMany({
-			where: { userId },
+			where: { userId, providerId: { not: GOOGLE_MAIL_PROVIDER_ID } },
 			select: { providerId: true, scope: true },
 		});
 	}
@@ -58,8 +75,22 @@ export class GoogleTokenService {
 	async accessTokenFor(
 		userId: string,
 		source: SyncSource,
+		oauthAccountId?: string,
 	): Promise<TokenResult> {
-		if (!(await this.isConnected(userId, source))) {
+		if (oauthAccountId && source === "gmail") {
+			const selected = await this.db.account.findFirst({
+				where: { id: oauthAccountId, userId },
+				select: { providerId: true },
+			});
+			if (selected?.providerId === GOOGLE_MAIL_PROVIDER_ID)
+				return this.mailOAuth
+					? this.mailOAuth.accessTokenFor(userId, oauthAccountId)
+					: {
+							outcome: "not-connected",
+							reason: "Gmail mailbox authorization is not configured.",
+						};
+		}
+		if (!(await this.isConnected(userId, source, oauthAccountId))) {
 			return {
 				outcome: "not-connected",
 				reason: `The ${source} scope has not been granted.`,
@@ -67,8 +98,27 @@ export class GoogleTokenService {
 		}
 
 		try {
+			const selected = oauthAccountId
+				? await this.db.account.findFirst({
+						where: {
+							id: oauthAccountId,
+							userId,
+							providerId: GOOGLE_PROVIDER_ID,
+						},
+						select: { accountId: true },
+					})
+				: null;
+			if (oauthAccountId && !selected)
+				return {
+					outcome: "not-connected",
+					reason: "The selected Google account is no longer linked.",
+				};
 			const { accessToken } = await auth.api.getAccessToken({
-				body: { providerId: GOOGLE_PROVIDER_ID, userId },
+				body: {
+					providerId: GOOGLE_PROVIDER_ID,
+					userId,
+					...(selected ? { accountId: selected.accountId } : {}),
+				},
 			});
 
 			if (!accessToken) {

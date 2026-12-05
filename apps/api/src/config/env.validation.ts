@@ -5,6 +5,7 @@ import {
 	IsOptional,
 	IsString,
 	IsUrl,
+	Matches,
 	Max,
 	Min,
 	MinLength,
@@ -18,6 +19,61 @@ export enum NodeEnv {
 }
 
 export class EnvironmentVariables {
+	@IsOptional()
+	@Matches(/^[a-z][a-z0-9-]{0,47}$/)
+	AUTH_COOKIE_PREFIX?: string;
+
+	@IsOptional()
+	@Matches(/^(true|false)$/)
+	WORKSPACE_EXTERNAL_ACCESS_ENABLED?: string;
+
+	@IsOptional()
+	@Matches(/^(true|false)$/)
+	SUPPLIER_DIRECTORY_READ_FOR_MEMBERS?: string;
+
+	@IsOptional()
+	@IsString()
+	CUSTOMER_NOTIFICATION_SMTP_HOST?: string;
+	@IsOptional()
+	@IsString()
+	CUSTOMER_NOTIFICATION_SMTP_PORT?: string;
+	@IsOptional()
+	@IsString()
+	CUSTOMER_NOTIFICATION_FROM?: string;
+	@IsOptional()
+	@IsString()
+	CUSTOMER_NOTIFICATION_SMTP_USER?: string;
+	@IsOptional()
+	@IsString()
+	CUSTOMER_NOTIFICATION_SMTP_PASSWORD?: string;
+	@IsOptional()
+	@IsString()
+	MAIL_SEND_QUEUE_ENABLED?: string;
+
+	@IsOptional()
+	@IsString()
+	MAIL_IMPORT_STORAGE_DIR?: string;
+
+	@IsOptional()
+	@IsString()
+	CUSTOMER_DOCUMENT_STORAGE_DIR?: string;
+	@IsOptional()
+	@IsString()
+	ORDER_DOCUMENT_PDF_CONVERTER_PATH?: string;
+	@IsOptional()
+	@IsString()
+	CUSTOMER_EXPORT_STORAGE_DIR?: string;
+	@IsOptional()
+	@IsString()
+	PRODUCT_IMAGE_STORAGE_DIR?: string;
+	@IsOptional()
+	@IsString()
+	CUSTOMER_EXPORT_QUEUE_ENABLED?: string;
+
+	@IsOptional()
+	@IsString()
+	MAIL_TRACKING_PUBLIC_URL?: string;
+
 	@IsEnum(NodeEnv)
 	NODE_ENV: NodeEnv = NodeEnv.Development;
 
@@ -98,6 +154,18 @@ export class EnvironmentVariables {
 	BLOB_READ_WRITE_TOKEN?: string;
 
 	@IsOptional()
+	@IsString()
+	WEB_PUSH_PUBLIC_KEY?: string;
+
+	@IsOptional()
+	@IsString()
+	WEB_PUSH_PRIVATE_KEY?: string;
+
+	@IsOptional()
+	@IsString()
+	WEB_PUSH_SUBJECT?: string;
+
+	@IsOptional()
 	@IsUrl(
 		{ require_tld: false, require_protocol: true },
 		{
@@ -110,6 +178,33 @@ export class EnvironmentVariables {
 	@IsOptional()
 	@IsString()
 	AGENT_BRIDGE_SECRET?: string;
+
+	@IsOptional()
+	@IsString()
+	AGENT_BACKGROUND_TASKS_ENABLED?: string;
+
+	@IsOptional()
+	@IsString()
+	MAIL_SENDING_ENABLED?: string;
+
+	@IsOptional()
+	@IsString()
+	MAIL_AUTO_SYNC_ENABLED?: string;
+
+	@IsOptional()
+	@IsString()
+	MAIL_DRAFT_SYNC_ENABLED?: string;
+
+	@IsOptional()
+	@Type(() => Number)
+	@IsInt()
+	@Min(30)
+	@Max(3600)
+	MAIL_SYNC_INTERVAL_SECONDS?: number;
+
+	@IsOptional()
+	@IsString()
+	EXCHANGE_RATE_AUTO_SYNC_ENABLED?: string;
 }
 
 export function validateEnv(

@@ -1,0 +1,22 @@
+{
+  "passed": 13,
+  "checks": [
+    "real library editor saves a linked signature and authenticated raster logo",
+    "team publication cannot be saved without explicit sharing confirmation",
+    "new draft receives one copied default signature",
+    "preview and server template application preserve Chinese, table and signature",
+    "applied template body can be undone and redone without dropping the copied signature",
+    "reopening a server draft restores the canonical rich body and frozen signature",
+    "send review shows actual sender and recipients before submission",
+    "cancelled review unlocks the live editor without losing content",
+    "authenticated writing workbench submits only after explicit confirmation",
+    "personal pending views exclude the fixture moved to the reader's CRM recycle bin",
+    "the shared follow-up queue retains the personally trashed thread and its saved local-zone deadline after reload",
+    "authenticated bulk personal archive and unarchive use the CRM-only folder",
+    "390px authenticated iframe keeps the rich workbench inside its viewport"
+  ],
+  "viewport": "390px same-origin iframe; not a real mobile device",
+  "provider": "local SMTP substitute; no real mail",
+  "browser": "isolated headless Chrome",
+  "capturedAt": "2026-11-30T06:23:06.922Z"
+}

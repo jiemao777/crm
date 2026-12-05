@@ -1,14 +1,25 @@
+import { HydrateClient } from "@/lib/trpc/hydrate";
+import { getServerQueryClient, getServerTrpc } from "@/lib/trpc/server";
+import { SettingsFrame } from "./settings-frame";
 import { SettingsSidebar } from "./settings-sidebar";
 
-export default function SettingsLayout({
+export default async function SettingsLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
+	await getServerQueryClient().prefetchQuery(
+		getServerTrpc().access.me.queryOptions(),
+	);
 	return (
-		<div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-			<SettingsSidebar />
+		<SettingsFrame
+			sidebar={
+				<HydrateClient>
+					<SettingsSidebar />
+				</HydrateClient>
+			}
+		>
 			{children}
-		</div>
+		</SettingsFrame>
 	);
 }

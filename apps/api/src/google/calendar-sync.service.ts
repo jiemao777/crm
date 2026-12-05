@@ -1,5 +1,4 @@
 import {
-	ActivityType,
 	type Db,
 	GoogleSyncStatus,
 	type MailboxSyncModel as MailboxSync,
@@ -15,6 +14,11 @@ import {
 	eventTime,
 	type GoogleEvent,
 } from "./calendar.client";
+import {
+	persistMatchedCalendarAttendees,
+	persistMatchedCalendarEvent,
+	projectMatchedCalendarEvent,
+} from "./calendar-match-write";
 import { GoogleMatchService, type MatchContext } from "./google-match.service";
 import { GoogleTokenService } from "./google-token.service";
 import { isMachineAddress, type Participant } from "./participants";
@@ -23,6 +27,35 @@ import { SyncStateService } from "./sync-state.service";
 const MAX_PAGES_PER_TICK = 5;
 
 const HORIZON_DAYS = 180;
+
+type CalendarCursor = {
+	syncToken?: string;
+	pageToken?: string;
+	timeMin?: string;
+	timeMax?: string;
+};
+
+function text(value: unknown): string | undefined {
+	return typeof value === "string" && value ? value : undefined;
+}
+
+export function readCalendarCursor(value: string | null): CalendarCursor {
+	if (!value) return {};
+	if (!value.startsWith("{")) return { syncToken: value };
+	try {
+		const parsed: unknown = JSON.parse(value);
+		if (!parsed || typeof parsed !== "object") return {};
+		const cursor = parsed as Record<string, unknown>;
+		return {
+			syncToken: text(cursor.syncToken),
+			pageToken: text(cursor.pageToken),
+			timeMin: text(cursor.timeMin),
+			timeMax: text(cursor.timeMax),
+		};
+	} catch {
+		return {};
+	}
+}
 
 export type SyncOutcome = {
 	source: "calendar";
@@ -84,8 +117,12 @@ export class CalendarSyncService {
 			suppressedEmails,
 		};
 
-		let pageToken: string | undefined;
-		let syncToken = row.cursor ?? undefined;
+		const saved = readCalendarCursor(row.cursor);
+		let pageToken = saved.pageToken;
+		let syncToken = saved.syncToken;
+		const timeMin = (pageToken && saved.timeMin) || new Date().toISOString();
+		const timeMax =
+			(pageToken && saved.timeMax) || this.horizon().toISOString();
 		let written = 0;
 		let removed = 0;
 
@@ -93,8 +130,8 @@ export class CalendarSyncService {
 			const result = await this.calendar.listEvents(token.accessToken, {
 				syncToken,
 				pageToken,
-				timeMin: new Date().toISOString(),
-				timeMax: this.horizon().toISOString(),
+				timeMin,
+				timeMax,
 			});
 
 			if (result.outcome === "cursor-invalid") {
@@ -149,10 +186,14 @@ export class CalendarSyncService {
 
 			if (!pageToken) {
 				syncToken = result.data.nextSyncToken ?? syncToken;
-				await this.state.settle(row.id, {
-					cursor: syncToken ?? null,
-					status: GoogleSyncStatus.RUNNING,
-				});
+				await this.state.settle(
+					row.id,
+					{
+						cursor: syncToken ?? null,
+						status: GoogleSyncStatus.IDLE,
+					},
+					row.cursor,
+				);
 
 				this.logger.log({
 					message: "Calendar sync complete",
@@ -171,9 +212,14 @@ export class CalendarSyncService {
 			}
 		}
 
-		await this.state.settle(row.id, {
-			status: GoogleSyncStatus.IDLE,
-		});
+		await this.state.settle(
+			row.id,
+			{
+				cursor: JSON.stringify({ syncToken, pageToken, timeMin, timeMax }),
+				status: GoogleSyncStatus.RUNNING,
+			},
+			row.cursor,
+		);
 
 		return {
 			source: "calendar",
@@ -251,56 +297,57 @@ export class CalendarSyncService {
 
 		const organizer = event.organizer?.email?.toLowerCase() ?? null;
 
-		const record = await this.db.calendarEvent.upsert({
-			where: key,
-			create: {
-				iCalUid,
-				originalStartTime: originalStart.at,
-				recurringEventId: event.recurringEventId ?? null,
-				title: event.summary ?? null,
-				description: event.description ?? null,
-				location: event.location ?? null,
-				conferenceUrl: conferenceUrl(event),
-				startsAt: start.at,
-				endsAt: end.at,
-				isAllDay: start.isAllDay,
-				status: event.status ?? "confirmed",
-				organizerEmail: organizer,
-				companyId: match.companyId,
-				contactId: match.contactId,
-				syncedByUserId: row.userId,
-				googleEventId: event.id ?? null,
+		const record = await persistMatchedCalendarEvent(
+			this.db,
+			row.userId,
+			match,
+			{
+				where: key,
+				create: {
+					iCalUid,
+					originalStartTime: originalStart.at,
+					recurringEventId: event.recurringEventId ?? null,
+					title: event.summary ?? null,
+					description: event.description ?? null,
+					location: event.location ?? null,
+					conferenceUrl: conferenceUrl(event),
+					startsAt: start.at,
+					endsAt: end.at,
+					isAllDay: start.isAllDay,
+					status: event.status ?? "confirmed",
+					organizerEmail: organizer,
+					companyId: match.companyId,
+					contactId: match.contactId,
+					syncedByUserId: row.userId,
+					googleEventId: event.id ?? null,
+				},
+				update: {
+					title: event.summary ?? null,
+					description: event.description ?? null,
+					location: event.location ?? null,
+					conferenceUrl: conferenceUrl(event),
+					startsAt: start.at,
+					endsAt: end.at,
+					isAllDay: start.isAllDay,
+					status: event.status ?? "confirmed",
+					organizerEmail: organizer,
+					companyId: match.companyId,
+					contactId: match.contactId,
+				},
+				select: { id: true },
 			},
-			update: {
-				title: event.summary ?? null,
-				description: event.description ?? null,
-				location: event.location ?? null,
-				conferenceUrl: conferenceUrl(event),
-				startsAt: start.at,
-				endsAt: end.at,
-				isAllDay: start.isAllDay,
-				status: event.status ?? "confirmed",
-				organizerEmail: organizer,
-				companyId: match.companyId,
-				contactId: match.contactId,
-			},
-			select: { id: true },
-		});
+		);
 
-		await this.db.calendarEventSync.createMany({
-			data: { eventId: record.id, userId: row.userId },
-			skipDuplicates: true,
-		});
+		if (!record) return "ignored";
 
-		await this.syncAttendees(record.id, event);
-		await this.prepareForMeeting(record.id, start.at);
-		await this.project(record.id, row.userId, {
-			title: event.summary ?? "Meeting",
-			startsAt: start.at,
-			companyId: match.companyId,
-			contactId: match.contactId,
-			location: event.location ?? null,
-		});
+		await this.syncAttendees(record.id, event, row.userId);
+		await this.prepareForMeeting(record.id, start.at, row.userId);
+		await projectMatchedCalendarEvent(
+			this.db,
+			this.stamp,
+			record.id,
+			row.userId,
+		);
 
 		return "written";
 	}
@@ -308,6 +355,7 @@ export class CalendarSyncService {
 	private async syncAttendees(
 		eventId: string,
 		event: GoogleEvent,
+		userId: string,
 	): Promise<void> {
 		const attendees = (event.attendees ?? []).filter(
 			(attendee) =>
@@ -316,47 +364,30 @@ export class CalendarSyncService {
 				!isMachineAddress(attendee.email.toLowerCase()),
 		);
 
-		if (attendees.length === 0) return;
-
-		const emails = attendees.map((attendee) =>
-			(attendee.email as string).toLowerCase(),
+		await persistMatchedCalendarAttendees(
+			this.db,
+			userId,
+			eventId,
+			attendees.map((attendee) => ({
+				email: (attendee.email as string).trim().toLowerCase(),
+				name: attendee.displayName ?? null,
+				responseStatus: attendee.responseStatus ?? null,
+				isOrganizer: attendee.organizer ?? false,
+			})),
+			{
+				replaceMissing:
+					!event.attendeesOmitted &&
+					!event.attendees?.some(
+						(attendee) => attendee.asyncOperation === "inProgress",
+					),
+			},
 		);
-
-		const contacts = await this.db.contact.findMany({
-			where: { email: { in: emails } },
-			select: { id: true, email: true },
-		});
-
-		const contactByEmail = new Map(
-			contacts.map((contact) => [contact.email as string, contact.id]),
-		);
-
-		for (const attendee of attendees) {
-			const email = (attendee.email as string).toLowerCase();
-
-			await this.db.calendarAttendee.upsert({
-				where: { eventId_email: { eventId, email } },
-				create: {
-					eventId,
-					email,
-					name: attendee.displayName ?? null,
-					responseStatus: attendee.responseStatus ?? null,
-					isOrganizer: attendee.organizer ?? false,
-					contactId: contactByEmail.get(email) ?? null,
-				},
-				update: {
-					name: attendee.displayName ?? null,
-					responseStatus: attendee.responseStatus ?? null,
-					isOrganizer: attendee.organizer ?? false,
-					contactId: contactByEmail.get(email) ?? null,
-				},
-			});
-		}
 	}
 
 	private async prepareForMeeting(
 		eventId: string,
 		startsAt: Date,
+		userId: string,
 	): Promise<void> {
 		const soon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 		if (startsAt <= new Date() || startsAt > soon) return;
@@ -372,51 +403,14 @@ export class CalendarSyncService {
 
 		for (const attendee of attendees) {
 			if (attendee.contactId) {
-				await this.agent.meetingSoon(attendee.contactId, startsAt);
+				await this.agent.meetingSoon(
+					attendee.contactId,
+					startsAt,
+					userId,
+					eventId,
+				);
 			}
 		}
-	}
-
-	private async project(
-		calendarEventId: string,
-		userId: string,
-		summary: {
-			title: string;
-			startsAt: Date;
-			companyId: string | null;
-			contactId: string | null;
-			location: string | null;
-		},
-	): Promise<void> {
-		const body = summary.location ? `Location: ${summary.location}` : null;
-
-		const activity = await this.db.activity.upsert({
-			where: { calendarEventId },
-			create: {
-				type: ActivityType.MEETING,
-				subject: summary.title,
-				body,
-				occurredAt: summary.startsAt,
-				companyId: summary.companyId,
-				contactId: summary.contactId,
-				createdById: userId,
-				calendarEventId,
-				meta: { synced: true, source: "calendar" },
-			},
-			update: {
-				subject: summary.title,
-				body,
-				occurredAt: summary.startsAt,
-				companyId: summary.companyId,
-				contactId: summary.contactId,
-			},
-			select: { createdAt: true },
-		});
-
-		await this.stamp.touch(
-			{ companyId: summary.companyId, contactId: summary.contactId },
-			activity.createdAt,
-		);
 	}
 
 	private participantsOf(event: GoogleEvent): Participant[] {

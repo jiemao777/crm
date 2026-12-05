@@ -20,7 +20,7 @@ jobs:
   check:
     name: check-types, lint, test
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90
 
     services:
       postgres:
@@ -30,7 +30,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: crm
         ports:
-          - 5432:5432
+          - 55441:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d crm"
           --health-interval 3s
@@ -38,7 +38,11 @@ jobs:
           --health-retries 20
 
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/crm?schema=public
+      MAIL_AUTO_SYNC_ENABLED: "false"
+      MAIL_SENDING_ENABLED: "false"
+      MAIL_SEND_QUEUE_ENABLED: "false"
+      AGENT_BACKGROUND_TASKS_ENABLED: "false"
+      ORDER_DOCUMENT_PDF_CONVERTER_PATH: /usr/bin/soffice
       ALLOWED_SIGN_IN: example.com
       BETTER_AUTH_SECRET: ci-only-secret-regenerate-for-any-real-deployment
       API_URL: http://localhost:3001
@@ -49,9 +53,25 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+
+      - name: Prepare isolated database and PDF converter
+        env:
+          PGPASSWORD: postgres
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer fonts-noto-cjk poppler-utils postgresql-client
+          soffice --headless --version
+          database="crm_main_products_test_$(tr -d '-' < /proc/sys/kernel/random/uuid)"
+          createdb -h 127.0.0.1 -p 55441 -U postgres "$database"
+          echo "OWNED_TEST_DATABASE=$database" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55441/$database" >> "$GITHUB_ENV"
 
       - run: bun install --frozen-lockfile
 
@@ -62,4 +82,6 @@ jobs:
 
       - run: bun run lint
 
-      - run: bun run test
+      - run: bun run test:unit
+
+      - run: bun run test:integration

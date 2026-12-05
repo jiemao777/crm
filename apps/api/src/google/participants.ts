@@ -5,6 +5,26 @@ export type Participant = {
 	name: string | null;
 };
 
+export function recipientsOf(
+	value: unknown,
+): (Participant & { kind: string })[] {
+	if (!Array.isArray(value)) return [];
+
+	return value.flatMap((entry) => {
+		if (typeof entry !== "object" || entry === null) return [];
+		const record = entry as Record<string, unknown>;
+		if (typeof record.email !== "string") return [];
+
+		return [
+			{
+				email: record.email,
+				name: typeof record.name === "string" ? record.name : null,
+				kind: typeof record.kind === "string" ? record.kind : "to",
+			},
+		];
+	});
+}
+
 const AUTOMATED_LOCAL_PARTS = [
 	"noreply",
 	"no-reply",

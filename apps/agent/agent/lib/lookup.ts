@@ -1,5 +1,5 @@
-import { db } from "@crm/db";
 import { domainOf, normalise } from "./names";
+import { readDatabase } from "./read-access";
 
 export type RecordKind = "contact" | "company" | "deal";
 
@@ -87,7 +87,7 @@ async function searchContacts(
 		{ email: { contains: word, mode: "insensitive" as const } },
 	]);
 
-	const rows = await db.contact.findMany({
+	const rows = await readDatabase.contact.findMany({
 		where: {
 			OR: [
 				...(email
@@ -137,7 +137,7 @@ async function searchCompanies(
 	domain: string | null,
 	limit: number,
 ): Promise<CompanyHit[]> {
-	const rows = await db.company.findMany({
+	const rows = await readDatabase.company.findMany({
 		where: {
 			OR: [
 				{ name: { contains: term, mode: "insensitive" } },
@@ -183,7 +183,7 @@ async function searchDeals(
 	words: string[],
 	limit: number,
 ): Promise<DealHit[]> {
-	const rows = await db.deal.findMany({
+	const rows = await readDatabase.deal.findMany({
 		where: {
 			OR: [
 				{ name: { contains: term, mode: "insensitive" } },

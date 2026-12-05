@@ -2,7 +2,13 @@
 
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { createTRPCClient, httpBatchLink, type TRPCClient } from "@trpc/client";
+import {
+	createTRPCClient,
+	httpBatchLink,
+	httpBatchStreamLink,
+	splitLink,
+	type TRPCClient,
+} from "@trpc/client";
 import {
 	createTRPCContext,
 	type TRPCOptionsProxy,
@@ -12,8 +18,11 @@ import type { FC, ReactNode } from "react";
 import { useState } from "react";
 import { getQueryClient } from "./query-client";
 
-const { TRPCProvider: ContextProvider, useTRPC: useTRPCContext } =
-	createTRPCContext<AppRouter>();
+const {
+	TRPCProvider: ContextProvider,
+	useTRPC: useTRPCContext,
+	useTRPCClient: useTRPCClientContext,
+} = createTRPCContext<AppRouter>();
 
 const TRPCProvider: FC<{
 	children: ReactNode;
@@ -23,12 +32,19 @@ const TRPCProvider: FC<{
 }> = ContextProvider;
 
 export const useTRPC: () => TRPCOptionsProxy<AppRouter> = useTRPCContext;
+export const useTRPCClient: () => TRPCClient<AppRouter> = useTRPCClientContext;
 
 export function TRPCReactProvider({ children }: { children: ReactNode }) {
 	const queryClient = getQueryClient();
 	const [trpcClient] = useState(() =>
 		createTRPCClient<AppRouter>({
-			links: [httpBatchLink({ url: "/api/trpc" })],
+			links: [
+				splitLink({
+					condition: (operation) => operation.type === "query",
+					true: httpBatchStreamLink({ url: "/api/trpc" }),
+					false: httpBatchLink({ url: "/api/trpc" }),
+				}),
+			],
 		}),
 	);
 

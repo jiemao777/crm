@@ -2,6 +2,16 @@ import type { Db } from "./client";
 
 export const SETTINGS_ID = "app";
 
+export const WORKSPACE_AI_DISABLED = "此工作区的 AI 功能已关闭。";
+
+export async function readWorkspaceAiEnabled(db: Pick<Db, "appSetting">) {
+	const row = await db.appSetting.findUnique({
+		where: { id: SETTINGS_ID },
+		select: { aiEnabled: true },
+	});
+	return row?.aiEnabled ?? true;
+}
+
 export const DEFAULT_AGENT_MODEL = {
 	id: "zai/glm-5.2-fast",
 	contextWindowTokens: 1_000_000,

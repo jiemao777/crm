@@ -1,0 +1,123 @@
+.mail-compose [data-slot="mail-compose-footer"] {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 0;
+	padding-block: 0;
+}
+
+.mail-compose [data-slot="mail-compose-tools"],
+.mail-compose [data-slot="mail-compose-secondary-actions"] {
+	min-height: 2.5rem;
+	padding: 0.25rem 0.5rem;
+	background: var(--muted);
+}
+
+.mail-compose [data-slot="mail-compose-tools"] [data-slot="button"] {
+	border-color: transparent;
+	background: transparent;
+	box-shadow: none;
+}
+
+.mail-compose [data-slot="mail-compose-options"] {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	grid-column: 1 / -1;
+	min-height: 3rem;
+	padding-top: 0.5rem;
+}
+
+.mail-compose
+	[data-slot="mail-compose-options"]
+	> [data-slot="button"]:last-child {
+	order: -1;
+}
+
+.mail-compose [data-slot="mail-compose-body"] {
+	min-height: 8rem;
+}
+
+.mail-compose[data-compose-layout="workspace"] {
+	overflow-y: auto;
+}
+
+.mail-compose[data-compose-layout="workspace"] > form,
+.mail-compose[data-compose-layout="workspace"] > form > fieldset {
+	min-height: 0;
+}
+
+.mail-compose [data-slot="mail-quick-controls"] {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-width: 0;
+	flex: 1;
+}
+
+.mail-compose [data-slot="mail-quick-controls"] > span {
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 0.75rem;
+	color: var(--muted-foreground);
+}
+
+.mail-compose[data-quick-compact="true"] {
+	height: 16rem;
+	min-height: 0;
+	max-height: none;
+}
+
+.mail-compose[data-quick-compact="true"] [data-slot="mail-compose-header"] {
+	min-height: 2.5rem;
+	padding-block: 0.25rem;
+}
+
+.mail-compose[data-quick-compact="true"] .mail-compose-sender,
+.mail-compose[data-quick-compact="true"] [data-slot="mail-compose-addresses"],
+.mail-compose[data-quick-compact="true"]
+	[data-slot="mail-editor"]
+	> [role="toolbar"],
+.mail-compose[data-quick-compact="true"] [data-slot="mail-compose-tools"],
+.mail-compose[data-quick-compact="true"] [data-slot="mail-compose-options"] {
+	display: none;
+}
+
+.mail-compose[data-quick-compact="true"]
+	[data-slot="mail-editor-document"]
+	blockquote {
+	display: none;
+}
+
+.mail-compose[data-quick-compact="true"] [data-slot="mail-compose-body"] {
+	padding: 0.25rem 0.75rem;
+	min-height: 5rem;
+}
+
+.mail-compose[data-quick-compact="true"]
+	[data-slot="mail-compose-secondary-actions"] {
+	grid-column: 1 / -1;
+	justify-content: flex-end;
+	background: transparent;
+}
+
+.mail-compose[data-editor-expanded="true"] .mail-compose-sender,
+.mail-compose[data-editor-expanded="true"] [data-slot="mail-compose-addresses"],
+.mail-compose[data-editor-expanded="true"] [data-slot="mail-compose-options"] {
+	display: none;
+}
+
+@media (max-width: 767px) {
+	.mail-compose [data-slot="mail-compose-footer"] {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.mail-compose [data-slot="mail-compose-secondary-actions"] {
+		justify-content: flex-end;
+	}
+	.mail-compose [data-slot="mail-compose-tools"] {
+		gap: 0.25rem;
+	}
+}

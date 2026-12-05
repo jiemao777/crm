@@ -1,4 +1,11 @@
-import { db, FactBand, FactStatus } from "@crm/db";
+import { db, FactBand, FactStatus, type Prisma } from "@crm/db";
+import {
+	assertStoredContactDuplicateAllowed,
+	CustomerDuplicateRejectedError,
+	CustomerDuplicateScopeError,
+	readCustomerDuplicateScope,
+} from "@crm/db/customer-duplicate-check";
+import { isTransactionWriteConflict } from "@crm/db/transaction-conflict";
 import { type Evidence, scoreEvidence } from "./evidence";
 import { currentFocus } from "./focus";
 import { isDerivedName, splitName } from "./names";
@@ -40,6 +47,7 @@ export type RecordFactResult = {
 
 export async function recordFact(
 	input: RecordFactInput,
+	authorizeWrite?: (tx: Prisma.TransactionClient) => Promise<void>,
 ): Promise<RecordFactResult> {
 	const { contactId, field, value } = input;
 	const trimmed = value.trim();
@@ -137,48 +145,83 @@ export async function recordFact(
 	const applies = scored.band === FactBand.VERIFIED;
 	const sessionId = currentFocus().sessionId;
 
-	await db.$transaction(async (tx) => {
-		if (applies && currentApplied) {
-			await tx.contactFact.update({
-				where: { id: currentApplied.id },
-				data: { status: FactStatus.SUPERSEDED, supersededAt: new Date() },
-			});
-		}
+	try {
+		for (let attempt = 0; ; attempt++) {
+			try {
+				await db.$transaction(
+					async (tx) => {
+						await readCustomerDuplicateScope(tx);
+						if (authorizeWrite) await authorizeWrite(tx);
+						if (applies && currentApplied) {
+							await tx.contactFact.update({
+								where: { id: currentApplied.id },
+								data: {
+									status: FactStatus.SUPERSEDED,
+									supersededAt: new Date(),
+								},
+							});
+						}
 
-		await tx.contactFact.create({
-			data: {
-				contactId,
-				field,
-				value: trimmed,
-				score: scored.score,
-				band: scored.band as FactBand,
-				evidence: input.evidence as unknown as object,
-				method: input.method,
-				sourceUrl: input.sourceUrl ?? null,
-				sessionId,
-				status: applies ? FactStatus.APPLIED : FactStatus.PROPOSED,
-			},
-		});
+						await tx.contactFact.create({
+							data: {
+								contactId,
+								field,
+								value: trimmed,
+								score: scored.score,
+								band: scored.band as FactBand,
+								evidence: input.evidence as unknown as object,
+								method: input.method,
+								sourceUrl: input.sourceUrl ?? null,
+								sessionId,
+								status: applies ? FactStatus.APPLIED : FactStatus.PROPOSED,
+							},
+						});
 
-		if (!applies) return;
+						if (!applies) return;
 
-		if (column) {
-			await tx.contact.update({
-				where: { id: contactId },
-				data: { [column]: trimmed },
-			});
-		}
+						if (column) {
+							await tx.contact.update({
+								where: { id: contactId },
+								data: { [column]: trimmed },
+							});
+							if (field === "linkedinUrl" || field === "twitterUrl")
+								await assertStoredContactDuplicateAllowed(
+									tx,
+									contactId,
+									undefined,
+									["socialPlatform"],
+								);
+						}
 
-		if (field === "name") {
-			const split = splitName(trimmed);
-			if (split) {
-				await tx.contact.update({
-					where: { id: contactId },
-					data: { firstName: split.firstName, lastName: split.lastName },
-				});
+						if (field === "name") {
+							const split = splitName(trimmed);
+							if (split) {
+								await tx.contact.update({
+									where: { id: contactId },
+									data: {
+										firstName: split.firstName,
+										lastName: split.lastName,
+									},
+								});
+							}
+						}
+					},
+					{ isolationLevel: "Serializable" },
+				);
+				break;
+			} catch (error) {
+				if (attempt < 2 && isTransactionWriteConflict(error)) continue;
+				throw error;
 			}
 		}
-	});
+	} catch (error) {
+		if (
+			!(error instanceof CustomerDuplicateRejectedError) &&
+			!(error instanceof CustomerDuplicateScopeError)
+		)
+			throw error;
+		return { ...base, stored: false, applied: false, reason: error.message };
+	}
 
 	return {
 		...base,
@@ -190,14 +233,17 @@ export async function recordFact(
 	};
 }
 
-export async function lastEmployerChange(contactId: string) {
+export async function lastEmployerChange(
+	contactId: string,
+	database: Pick<Prisma.TransactionClient, "contactFact"> = db,
+) {
 	const [previous, current] = await Promise.all([
-		db.contactFact.findFirst({
+		database.contactFact.findFirst({
 			where: { contactId, field: "employer", status: FactStatus.SUPERSEDED },
 			orderBy: { supersededAt: "desc" },
 			select: { value: true, supersededAt: true },
 		}),
-		db.contactFact.findFirst({
+		database.contactFact.findFirst({
 			where: { contactId, field: "employer", status: FactStatus.APPLIED },
 			orderBy: { observedAt: "desc" },
 			select: { value: true, observedAt: true, sourceUrl: true },
@@ -225,13 +271,16 @@ export type BriefSections = {
 	location?: string;
 };
 
-export async function writeBrief(input: {
-	contactId: string;
-	narrative: string;
-	sections: BriefSections;
-	evidence: Evidence[];
-	sourceUrl?: string;
-}): Promise<{ written: boolean; score: number; reason?: string }> {
+export async function writeBrief(
+	input: {
+		contactId: string;
+		narrative: string;
+		sections: BriefSections;
+		evidence: Evidence[];
+		sourceUrl?: string;
+	},
+	authorizeWrite?: (tx: Prisma.TransactionClient) => Promise<void>,
+): Promise<{ written: boolean; score: number; reason?: string }> {
 	const scored = scoreEvidence(input.evidence);
 
 	if (scored.band === null) {
@@ -251,10 +300,13 @@ export async function writeBrief(input: {
 		refreshedAt: new Date(),
 	};
 
-	await db.contactBrief.upsert({
-		where: { contactId: input.contactId },
-		create: { contactId: input.contactId, ...data },
-		update: data,
+	await db.$transaction(async (tx) => {
+		await authorizeWrite?.(tx);
+		await tx.contactBrief.upsert({
+			where: { contactId: input.contactId },
+			create: { contactId: input.contactId, ...data },
+			update: data,
+		});
 	});
 
 	return { written: true, score: scored.score };

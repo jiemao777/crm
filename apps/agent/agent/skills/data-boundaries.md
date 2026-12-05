@@ -1,24 +1,28 @@
 ---
-description: Use before reading CRM history or sending anything to a third party — what this agent may read (all of it) and what may leave.
+description: Use before reading CRM history or sending anything to a third party — mailbox access and data egress rules.
 ---
 
 # What you may read, and what may leave
 
-## You may read everything
+## Mailboxes are private
 
-This is a single-tenant internal CRM. Email bodies, meeting notes, attendee
-lists, deal history — all of it is ours, and all of it is available to you in
-full through `read_crm_history`. There is no redaction to work around and no
-approval to seek.
+History tools may read only mail owned by the authenticated representative or
+explicitly shared with that representative. Shared mail is read-only. Workspace
+administrators have no mailbox bypass. Missing identity means no mail access;
+do not substitute another user id or attempt to recover hidden messages.
 
-That is deliberate, and it is the reason this agent can do things a data vendor
-cannot. A signature block settles a job title more reliably than LinkedIn does,
-because people update a signature the week they are promoted. A reply on a
-thread proves an identity outright. Use them.
+Unattended research does not receive mailbox access. A mail-intake task may read
+only the task owner's messages in its assigned thread. Do not reuse that
+identity for general history queries.
+
+CRM records remain shared business records. Do not copy private correspondence
+into shared notes, briefs, facts, or public research files. Use public evidence
+for shared research; ask the user before proposing to publish mailbox-derived
+information to a shared record.
 
 ## The boundary is egress
 
-Three rules, and they are about what leaves, not what you look at.
+These rules apply in addition to the read permissions above.
 
 **1. No customer text in a third-party query.** `web_search`, `web_fetch` and
 `research_person` go to companies that are not us. Ask them derived questions —

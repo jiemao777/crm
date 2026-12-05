@@ -1,0 +1,24 @@
+[Unit]
+Description=AIcrm eve agent
+After=network-online.target docker.service aicrm-proxy.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=cs
+Group=cs
+SupplementaryGroups=docker
+WorkingDirectory=/opt/aicrm/current/apps/agent
+EnvironmentFile=/opt/aicrm/current/.env
+Environment=PATH=/opt/aicrm/runtime/node-v24.21.0-linux-x64/bin:/opt/aicrm/runtime/bun-linux-x64:/usr/local/bin:/usr/bin:/bin
+Environment=NODE_EXTRA_CA_CERTS=/opt/aicrm/data/caddy/pki/authorities/local/root.crt
+ExecStart=/opt/aicrm/runtime/node-v24.21.0-linux-x64/bin/node node_modules/eve/bin/eve.js start --host 127.0.0.1 --port 2010
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

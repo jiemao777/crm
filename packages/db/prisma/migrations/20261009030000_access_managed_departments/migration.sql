@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE "accessMember" ADD COLUMN "managedTeamIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+
+COMMIT;

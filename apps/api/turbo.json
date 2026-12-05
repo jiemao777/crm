@@ -19,12 +19,14 @@
 			"persistent": true,
 			"passThroughEnv": [
 				"AUTH_COOKIE_DOMAIN",
-				"AUTH_TRUSTED_ORIGINS",
 				"BLOB_READ_WRITE_TOKEN",
 				"BETTER_AUTH_SECRET",
 				"BETTER_AUTH_URL",
 				"CACHE_TTL_MS",
 				"DATABASE_URL",
+				"MAIL_SENDING_ENABLED",
+				"MAIL_AUTO_SYNC_ENABLED",
+				"MAIL_SYNC_INTERVAL_SECONDS",
 				"GOOGLE_CLIENT_ID",
 				"GOOGLE_CLIENT_SECRET",
 				"PORT",
@@ -34,7 +36,6 @@
 		"test": {
 			"passThroughEnv": [
 				"AUTH_COOKIE_DOMAIN",
-				"AUTH_TRUSTED_ORIGINS",
 				"BLOB_READ_WRITE_TOKEN",
 				"BETTER_AUTH_SECRET",
 				"BETTER_AUTH_URL",

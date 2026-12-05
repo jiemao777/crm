@@ -1,4 +1,10 @@
+import {
+	type CustomerDuplicateRejection,
+	customerDuplicateRejection,
+} from "@crm/db/customer-duplicate-policy";
+import { ConflictException } from "@nestjs/common";
 import type { TRPCDefaultErrorShape, TRPCErrorFormatter } from "@trpc/server";
+import { CustomerImportDuplicateConflict } from "../companies/customer-import-duplicate-conflict";
 
 interface Issue {
 	message?: unknown;
@@ -55,11 +61,41 @@ export function readableInputError(
 	return sentences.length > 0 ? sentences.join(" ") : message;
 }
 
-export const formatTrpcError: TRPCErrorFormatter<
-	object,
-	TRPCDefaultErrorShape
-> = ({ shape, error }) => {
-	const readable = readableInputError(shape.message, error.cause);
+type CrmErrorShape = Omit<TRPCDefaultErrorShape, "data"> & {
+	data: TRPCDefaultErrorShape["data"] & {
+		duplicate?: CustomerDuplicateRejection;
+		importRowId?: string;
+	};
+};
 
-	return readable ? { ...shape, message: readable } : shape;
+export const formatTrpcError: TRPCErrorFormatter<object, CrmErrorShape> = ({
+	shape,
+	error,
+}) => {
+	const readable = readableInputError(shape.message, error.cause);
+	const result = readable ? { ...shape, message: readable } : shape;
+	if (error.code !== "CONFLICT" || !(error.cause instanceof ConflictException))
+		return result;
+	const response = error.cause.getResponse();
+	if (typeof response !== "object" || !("duplicate" in response)) return result;
+	const duplicate = customerDuplicateRejection.safeParse(response.duplicate);
+	if (!duplicate.success) return result;
+	const importRowId =
+		error.cause instanceof CustomerImportDuplicateConflict &&
+		/^[a-zA-Z0-9_-]{1,100}$/.test(error.cause.rowId)
+			? error.cause.rowId
+			: undefined;
+	return {
+		...result,
+		data: {
+			...result.data,
+			duplicate: duplicate.data,
+			...("duplicateTargetId" in response &&
+			typeof response.duplicateTargetId === "string" &&
+			/^[a-zA-Z0-9_-]{1,100}$/.test(response.duplicateTargetId)
+				? { duplicateTargetId: response.duplicateTargetId }
+				: {}),
+			...(importRowId ? { importRowId } : {}),
+		},
+	};
 };

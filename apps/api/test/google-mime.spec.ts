@@ -140,6 +140,30 @@ describe("stripQuotedHistory", () => {
 		expect(stripQuotedHistory("Yes.\n> earlier\n> earlier still")).toBe("Yes.");
 	});
 
+	it("preserves a contact-form inquiry beginning with From", () => {
+		const body =
+			"From: Buyer <buyer@example.test>\nSubject: Glassware inquiry\nMessage: Please quote 500 glasses.";
+		expect(stripQuotedHistory(body)).toBe(body);
+	});
+
+	it("does not mistake a sender field inside a form for a reply", () => {
+		const body =
+			"New inquiry\nFrom: Buyer\nEmail: buyer@example.test\nMessage: Please send your catalog.";
+		expect(stripQuotedHistory(body)).toBe(body);
+	});
+
+	it("cuts a complete Outlook reply header without a separator", () => {
+		const body =
+			"Approved.\n\nFrom: Buyer\nSent: Monday, 5 October 2026\nTo: Sales\nSubject: Glassware inquiry\nPrevious message.";
+		expect(stripQuotedHistory(body)).toBe("Approved.");
+	});
+
+	it("preserves a forwarded-only message rather than deleting its body", () => {
+		const body =
+			"---------- Forwarded message ---------\nFrom: Buyer\nMessage: Please quote 500 glasses.";
+		expect(stripQuotedHistory(body)).toBe(body);
+	});
+
 	it("leaves an unquoted body alone", () => {
 		expect(stripQuotedHistory("Just a first message.")).toBe(
 			"Just a first message.",

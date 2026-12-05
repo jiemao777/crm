@@ -56,7 +56,12 @@ export function EnrichmentIndicator({
 			tone={tone}
 			busy={busy}
 			label={enrichmentLabel(status, language, queued)}
-			title={title ?? undefined}
+			title={
+				title ??
+				(status === "PENDING" && !queued
+					? "尚未调研。开启后台调研后会自动补全行业、社媒和公司简介。"
+					: undefined)
+			}
 			className={className}
 		/>
 	);

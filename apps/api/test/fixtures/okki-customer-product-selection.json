@@ -1,0 +1,2790 @@
+{
+	"source": "https://crm.xiaoman.cn/crm/customer/list",
+	"surface": "unsubmitted-customer-create-draft",
+	"observedAt": "2026-10-11T00:31:58.777Z",
+	"nativeClicks": true,
+	"submitted": false,
+	"cleanup": {
+		"tagRemoved": true,
+		"emptyBeforeCancel": true,
+		"cancelInvoked": true,
+		"discardConfirmationInvoked": true,
+		"editorClosedVerified": true,
+		"discardClosedVerified": true,
+		"sessionStopped": true
+	},
+	"steps": [
+		{
+			"name": "initial",
+			"tags": [],
+			"rows": [
+				{
+					"value": "1",
+					"label": "农业",
+					"checked": false
+				},
+				{
+					"value": "2",
+					"label": "食品及饮料",
+					"checked": false
+				},
+				{
+					"value": "3",
+					"label": "服装",
+					"checked": false
+				},
+				{
+					"value": "4",
+					"label": "纺织及皮革制品",
+					"checked": false
+				},
+				{
+					"value": "5",
+					"label": "电气设备和产品",
+					"checked": false
+				},
+				{
+					"value": "6",
+					"label": "家用电器",
+					"checked": false
+				},
+				{
+					"value": "8",
+					"label": "化工",
+					"checked": false
+				},
+				{
+					"value": "9",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "10",
+					"label": "能源",
+					"checked": false
+				},
+				{
+					"value": "11",
+					"label": "环保",
+					"checked": false
+				},
+				{
+					"value": "12",
+					"label": "运输",
+					"checked": false
+				},
+				{
+					"value": "13",
+					"label": "建筑",
+					"checked": false
+				},
+				{
+					"value": "15",
+					"label": "家居用品",
+					"checked": false
+				},
+				{
+					"value": "16",
+					"label": "医药保健",
+					"checked": false
+				},
+				{
+					"value": "17",
+					"label": "礼品工艺品",
+					"checked": false
+				},
+				{
+					"value": "18",
+					"label": "运动及娱乐",
+					"checked": false
+				},
+				{
+					"value": "21",
+					"label": "办公文教用品",
+					"checked": false
+				},
+				{
+					"value": "23",
+					"label": "包装与印刷",
+					"checked": false
+				},
+				{
+					"value": "26",
+					"label": "玩具",
+					"checked": false
+				},
+				{
+					"value": "28",
+					"label": "商务服务",
+					"checked": false
+				},
+				{
+					"value": "30",
+					"label": "安全防护",
+					"checked": false
+				},
+				{
+					"value": "32",
+					"label": "过剩库存",
+					"checked": false
+				},
+				{
+					"value": "34",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "36",
+					"label": "钟表,珠宝首饰,眼镜",
+					"checked": false
+				},
+				{
+					"value": "39",
+					"label": "照明",
+					"checked": false
+				},
+				{
+					"value": "41",
+					"label": "机械部件及定制加工",
+					"checked": false
+				},
+				{
+					"value": "42",
+					"label": "五金",
+					"checked": false
+				},
+				{
+					"value": "43",
+					"label": "机械",
+					"checked": false
+				},
+				{
+					"value": "44",
+					"label": "消费电子",
+					"checked": false
+				},
+				{
+					"value": "66",
+					"label": "美容及个人护理",
+					"checked": false
+				},
+				{
+					"value": "80",
+					"label": "橡塑原料及制品",
+					"checked": false
+				},
+				{
+					"value": "322",
+					"label": "鞋类",
+					"checked": false
+				},
+				{
+					"value": "339",
+					"label": "服饰",
+					"checked": false
+				},
+				{
+					"value": "502",
+					"label": "电子元器件",
+					"checked": false
+				},
+				{
+					"value": "509",
+					"label": "通讯",
+					"checked": false
+				},
+				{
+					"value": "1420",
+					"label": "工具",
+					"checked": false
+				},
+				{
+					"value": "1503",
+					"label": "家具和室内装饰品",
+					"checked": false
+				},
+				{
+					"value": "1524",
+					"label": "箱包",
+					"checked": false
+				},
+				{
+					"value": "1537",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "2829",
+					"label": "服务设备",
+					"checked": false
+				},
+				{
+					"value": "190001164",
+					"label": "电子元器件、模组、附件及通信",
+					"checked": false
+				},
+				{
+					"value": "190001329",
+					"label": "面料及纺织原材料",
+					"checked": false
+				},
+				{
+					"value": "190001450",
+					"label": "定制加工",
+					"checked": false
+				},
+				{
+					"value": "190002679",
+					"label": "家纺",
+					"checked": false
+				},
+				{
+					"value": "190003835",
+					"label": "五金工具",
+					"checked": false
+				},
+				{
+					"value": "190004414",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "190005285",
+					"label": "商用服务设备",
+					"checked": false
+				},
+				{
+					"value": "190005804",
+					"label": "物料搬运",
+					"checked": false
+				},
+				{
+					"value": "190005838",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "190006011",
+					"label": "传动",
+					"checked": false
+				},
+				{
+					"value": "190006064",
+					"label": "可再生能源",
+					"checked": false
+				},
+				{
+					"value": "190006127",
+					"label": "安全用品",
+					"checked": false
+				},
+				{
+					"value": "190006178",
+					"label": "安防",
+					"checked": false
+				},
+				{
+					"value": "190006339",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "190006597",
+					"label": "整车及交通",
+					"checked": false
+				},
+				{
+					"value": "1/101",
+					"label": "谷物",
+					"checked": false
+				},
+				{
+					"value": "1/103",
+					"label": "新鲜水果",
+					"checked": false
+				},
+				{
+					"value": "1/104",
+					"label": "坚果和果仁",
+					"checked": false
+				},
+				{
+					"value": "1/105",
+					"label": "豆类",
+					"checked": false
+				},
+				{
+					"value": "1/106",
+					"label": "食用菌",
+					"checked": false
+				},
+				{
+					"value": "1/135",
+					"label": "其他农产品",
+					"checked": false
+				},
+				{
+					"value": "1/136",
+					"label": "动植物油",
+					"checked": false
+				},
+				{
+					"value": "1/138",
+					"label": "农业废弃物",
+					"checked": false
+				},
+				{
+					"value": "1/10202",
+					"label": "新鲜蔬菜",
+					"checked": false
+				},
+				{
+					"value": "1/10502",
+					"label": "可可豆",
+					"checked": false
+				},
+				{
+					"value": "1/10503",
+					"label": "咖啡豆",
+					"checked": false
+				},
+				{
+					"value": "1/10508",
+					"label": "香子兰豆",
+					"checked": false
+				},
+				{
+					"value": "1/100001862",
+					"label": "植物种子及鳞茎",
+					"checked": false
+				},
+				{
+					"value": "1/100002200",
+					"label": "观赏植物",
+					"checked": false
+				},
+				{
+					"value": "1/100002818",
+					"label": "动物饲料",
+					"checked": false
+				},
+				{
+					"value": "1/100002874",
+					"label": "畜禽产品",
+					"checked": false
+				},
+				{
+					"value": "1/100004477",
+					"label": "农用设备",
+					"checked": false
+				},
+				{
+					"value": "1/100009208",
+					"label": "草药雪茄/草药香烟",
+					"checked": false
+				},
+				{
+					"value": "1/100009254",
+					"label": "木材原料",
+					"checked": false
+				},
+				{
+					"value": "1/190000235",
+					"label": "大麻",
+					"checked": false
+				},
+				{
+					"value": "1/190004877",
+					"label": "冷冻产品",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/110",
+					"label": "家禽和牲畜",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/112",
+					"label": "蛋",
+					"checked": false
+				}
+			]
+		},
+		{
+			"name": "second-child-first",
+			"tags": ["蛋"],
+			"rows": [
+				{
+					"value": "1",
+					"label": "农业",
+					"checked": "indeterminate"
+				},
+				{
+					"value": "2",
+					"label": "食品及饮料",
+					"checked": false
+				},
+				{
+					"value": "3",
+					"label": "服装",
+					"checked": false
+				},
+				{
+					"value": "4",
+					"label": "纺织及皮革制品",
+					"checked": false
+				},
+				{
+					"value": "5",
+					"label": "电气设备和产品",
+					"checked": false
+				},
+				{
+					"value": "6",
+					"label": "家用电器",
+					"checked": false
+				},
+				{
+					"value": "8",
+					"label": "化工",
+					"checked": false
+				},
+				{
+					"value": "9",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "10",
+					"label": "能源",
+					"checked": false
+				},
+				{
+					"value": "11",
+					"label": "环保",
+					"checked": false
+				},
+				{
+					"value": "12",
+					"label": "运输",
+					"checked": false
+				},
+				{
+					"value": "13",
+					"label": "建筑",
+					"checked": false
+				},
+				{
+					"value": "15",
+					"label": "家居用品",
+					"checked": false
+				},
+				{
+					"value": "16",
+					"label": "医药保健",
+					"checked": false
+				},
+				{
+					"value": "17",
+					"label": "礼品工艺品",
+					"checked": false
+				},
+				{
+					"value": "18",
+					"label": "运动及娱乐",
+					"checked": false
+				},
+				{
+					"value": "21",
+					"label": "办公文教用品",
+					"checked": false
+				},
+				{
+					"value": "23",
+					"label": "包装与印刷",
+					"checked": false
+				},
+				{
+					"value": "26",
+					"label": "玩具",
+					"checked": false
+				},
+				{
+					"value": "28",
+					"label": "商务服务",
+					"checked": false
+				},
+				{
+					"value": "30",
+					"label": "安全防护",
+					"checked": false
+				},
+				{
+					"value": "32",
+					"label": "过剩库存",
+					"checked": false
+				},
+				{
+					"value": "34",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "36",
+					"label": "钟表,珠宝首饰,眼镜",
+					"checked": false
+				},
+				{
+					"value": "39",
+					"label": "照明",
+					"checked": false
+				},
+				{
+					"value": "41",
+					"label": "机械部件及定制加工",
+					"checked": false
+				},
+				{
+					"value": "42",
+					"label": "五金",
+					"checked": false
+				},
+				{
+					"value": "43",
+					"label": "机械",
+					"checked": false
+				},
+				{
+					"value": "44",
+					"label": "消费电子",
+					"checked": false
+				},
+				{
+					"value": "66",
+					"label": "美容及个人护理",
+					"checked": false
+				},
+				{
+					"value": "80",
+					"label": "橡塑原料及制品",
+					"checked": false
+				},
+				{
+					"value": "322",
+					"label": "鞋类",
+					"checked": false
+				},
+				{
+					"value": "339",
+					"label": "服饰",
+					"checked": false
+				},
+				{
+					"value": "502",
+					"label": "电子元器件",
+					"checked": false
+				},
+				{
+					"value": "509",
+					"label": "通讯",
+					"checked": false
+				},
+				{
+					"value": "1420",
+					"label": "工具",
+					"checked": false
+				},
+				{
+					"value": "1503",
+					"label": "家具和室内装饰品",
+					"checked": false
+				},
+				{
+					"value": "1524",
+					"label": "箱包",
+					"checked": false
+				},
+				{
+					"value": "1537",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "2829",
+					"label": "服务设备",
+					"checked": false
+				},
+				{
+					"value": "190001164",
+					"label": "电子元器件、模组、附件及通信",
+					"checked": false
+				},
+				{
+					"value": "190001329",
+					"label": "面料及纺织原材料",
+					"checked": false
+				},
+				{
+					"value": "190001450",
+					"label": "定制加工",
+					"checked": false
+				},
+				{
+					"value": "190002679",
+					"label": "家纺",
+					"checked": false
+				},
+				{
+					"value": "190003835",
+					"label": "五金工具",
+					"checked": false
+				},
+				{
+					"value": "190004414",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "190005285",
+					"label": "商用服务设备",
+					"checked": false
+				},
+				{
+					"value": "190005804",
+					"label": "物料搬运",
+					"checked": false
+				},
+				{
+					"value": "190005838",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "190006011",
+					"label": "传动",
+					"checked": false
+				},
+				{
+					"value": "190006064",
+					"label": "可再生能源",
+					"checked": false
+				},
+				{
+					"value": "190006127",
+					"label": "安全用品",
+					"checked": false
+				},
+				{
+					"value": "190006178",
+					"label": "安防",
+					"checked": false
+				},
+				{
+					"value": "190006339",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "190006597",
+					"label": "整车及交通",
+					"checked": false
+				},
+				{
+					"value": "1/101",
+					"label": "谷物",
+					"checked": false
+				},
+				{
+					"value": "1/103",
+					"label": "新鲜水果",
+					"checked": false
+				},
+				{
+					"value": "1/104",
+					"label": "坚果和果仁",
+					"checked": false
+				},
+				{
+					"value": "1/105",
+					"label": "豆类",
+					"checked": false
+				},
+				{
+					"value": "1/106",
+					"label": "食用菌",
+					"checked": false
+				},
+				{
+					"value": "1/135",
+					"label": "其他农产品",
+					"checked": false
+				},
+				{
+					"value": "1/136",
+					"label": "动植物油",
+					"checked": false
+				},
+				{
+					"value": "1/138",
+					"label": "农业废弃物",
+					"checked": false
+				},
+				{
+					"value": "1/10202",
+					"label": "新鲜蔬菜",
+					"checked": false
+				},
+				{
+					"value": "1/10502",
+					"label": "可可豆",
+					"checked": false
+				},
+				{
+					"value": "1/10503",
+					"label": "咖啡豆",
+					"checked": false
+				},
+				{
+					"value": "1/10508",
+					"label": "香子兰豆",
+					"checked": false
+				},
+				{
+					"value": "1/100001862",
+					"label": "植物种子及鳞茎",
+					"checked": false
+				},
+				{
+					"value": "1/100002200",
+					"label": "观赏植物",
+					"checked": false
+				},
+				{
+					"value": "1/100002818",
+					"label": "动物饲料",
+					"checked": false
+				},
+				{
+					"value": "1/100002874",
+					"label": "畜禽产品",
+					"checked": "indeterminate"
+				},
+				{
+					"value": "1/100004477",
+					"label": "农用设备",
+					"checked": false
+				},
+				{
+					"value": "1/100009208",
+					"label": "草药雪茄/草药香烟",
+					"checked": false
+				},
+				{
+					"value": "1/100009254",
+					"label": "木材原料",
+					"checked": false
+				},
+				{
+					"value": "1/190000235",
+					"label": "大麻",
+					"checked": false
+				},
+				{
+					"value": "1/190004877",
+					"label": "冷冻产品",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/110",
+					"label": "家禽和牲畜",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/112",
+					"label": "蛋",
+					"checked": true
+				}
+			]
+		},
+		{
+			"name": "all-children-selected",
+			"tags": ["畜禽产品"],
+			"rows": [
+				{
+					"value": "1",
+					"label": "农业",
+					"checked": "indeterminate"
+				},
+				{
+					"value": "2",
+					"label": "食品及饮料",
+					"checked": false
+				},
+				{
+					"value": "3",
+					"label": "服装",
+					"checked": false
+				},
+				{
+					"value": "4",
+					"label": "纺织及皮革制品",
+					"checked": false
+				},
+				{
+					"value": "5",
+					"label": "电气设备和产品",
+					"checked": false
+				},
+				{
+					"value": "6",
+					"label": "家用电器",
+					"checked": false
+				},
+				{
+					"value": "8",
+					"label": "化工",
+					"checked": false
+				},
+				{
+					"value": "9",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "10",
+					"label": "能源",
+					"checked": false
+				},
+				{
+					"value": "11",
+					"label": "环保",
+					"checked": false
+				},
+				{
+					"value": "12",
+					"label": "运输",
+					"checked": false
+				},
+				{
+					"value": "13",
+					"label": "建筑",
+					"checked": false
+				},
+				{
+					"value": "15",
+					"label": "家居用品",
+					"checked": false
+				},
+				{
+					"value": "16",
+					"label": "医药保健",
+					"checked": false
+				},
+				{
+					"value": "17",
+					"label": "礼品工艺品",
+					"checked": false
+				},
+				{
+					"value": "18",
+					"label": "运动及娱乐",
+					"checked": false
+				},
+				{
+					"value": "21",
+					"label": "办公文教用品",
+					"checked": false
+				},
+				{
+					"value": "23",
+					"label": "包装与印刷",
+					"checked": false
+				},
+				{
+					"value": "26",
+					"label": "玩具",
+					"checked": false
+				},
+				{
+					"value": "28",
+					"label": "商务服务",
+					"checked": false
+				},
+				{
+					"value": "30",
+					"label": "安全防护",
+					"checked": false
+				},
+				{
+					"value": "32",
+					"label": "过剩库存",
+					"checked": false
+				},
+				{
+					"value": "34",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "36",
+					"label": "钟表,珠宝首饰,眼镜",
+					"checked": false
+				},
+				{
+					"value": "39",
+					"label": "照明",
+					"checked": false
+				},
+				{
+					"value": "41",
+					"label": "机械部件及定制加工",
+					"checked": false
+				},
+				{
+					"value": "42",
+					"label": "五金",
+					"checked": false
+				},
+				{
+					"value": "43",
+					"label": "机械",
+					"checked": false
+				},
+				{
+					"value": "44",
+					"label": "消费电子",
+					"checked": false
+				},
+				{
+					"value": "66",
+					"label": "美容及个人护理",
+					"checked": false
+				},
+				{
+					"value": "80",
+					"label": "橡塑原料及制品",
+					"checked": false
+				},
+				{
+					"value": "322",
+					"label": "鞋类",
+					"checked": false
+				},
+				{
+					"value": "339",
+					"label": "服饰",
+					"checked": false
+				},
+				{
+					"value": "502",
+					"label": "电子元器件",
+					"checked": false
+				},
+				{
+					"value": "509",
+					"label": "通讯",
+					"checked": false
+				},
+				{
+					"value": "1420",
+					"label": "工具",
+					"checked": false
+				},
+				{
+					"value": "1503",
+					"label": "家具和室内装饰品",
+					"checked": false
+				},
+				{
+					"value": "1524",
+					"label": "箱包",
+					"checked": false
+				},
+				{
+					"value": "1537",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "2829",
+					"label": "服务设备",
+					"checked": false
+				},
+				{
+					"value": "190001164",
+					"label": "电子元器件、模组、附件及通信",
+					"checked": false
+				},
+				{
+					"value": "190001329",
+					"label": "面料及纺织原材料",
+					"checked": false
+				},
+				{
+					"value": "190001450",
+					"label": "定制加工",
+					"checked": false
+				},
+				{
+					"value": "190002679",
+					"label": "家纺",
+					"checked": false
+				},
+				{
+					"value": "190003835",
+					"label": "五金工具",
+					"checked": false
+				},
+				{
+					"value": "190004414",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "190005285",
+					"label": "商用服务设备",
+					"checked": false
+				},
+				{
+					"value": "190005804",
+					"label": "物料搬运",
+					"checked": false
+				},
+				{
+					"value": "190005838",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "190006011",
+					"label": "传动",
+					"checked": false
+				},
+				{
+					"value": "190006064",
+					"label": "可再生能源",
+					"checked": false
+				},
+				{
+					"value": "190006127",
+					"label": "安全用品",
+					"checked": false
+				},
+				{
+					"value": "190006178",
+					"label": "安防",
+					"checked": false
+				},
+				{
+					"value": "190006339",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "190006597",
+					"label": "整车及交通",
+					"checked": false
+				},
+				{
+					"value": "1/101",
+					"label": "谷物",
+					"checked": false
+				},
+				{
+					"value": "1/103",
+					"label": "新鲜水果",
+					"checked": false
+				},
+				{
+					"value": "1/104",
+					"label": "坚果和果仁",
+					"checked": false
+				},
+				{
+					"value": "1/105",
+					"label": "豆类",
+					"checked": false
+				},
+				{
+					"value": "1/106",
+					"label": "食用菌",
+					"checked": false
+				},
+				{
+					"value": "1/135",
+					"label": "其他农产品",
+					"checked": false
+				},
+				{
+					"value": "1/136",
+					"label": "动植物油",
+					"checked": false
+				},
+				{
+					"value": "1/138",
+					"label": "农业废弃物",
+					"checked": false
+				},
+				{
+					"value": "1/10202",
+					"label": "新鲜蔬菜",
+					"checked": false
+				},
+				{
+					"value": "1/10502",
+					"label": "可可豆",
+					"checked": false
+				},
+				{
+					"value": "1/10503",
+					"label": "咖啡豆",
+					"checked": false
+				},
+				{
+					"value": "1/10508",
+					"label": "香子兰豆",
+					"checked": false
+				},
+				{
+					"value": "1/100001862",
+					"label": "植物种子及鳞茎",
+					"checked": false
+				},
+				{
+					"value": "1/100002200",
+					"label": "观赏植物",
+					"checked": false
+				},
+				{
+					"value": "1/100002818",
+					"label": "动物饲料",
+					"checked": false
+				},
+				{
+					"value": "1/100002874",
+					"label": "畜禽产品",
+					"checked": true
+				},
+				{
+					"value": "1/100004477",
+					"label": "农用设备",
+					"checked": false
+				},
+				{
+					"value": "1/100009208",
+					"label": "草药雪茄/草药香烟",
+					"checked": false
+				},
+				{
+					"value": "1/100009254",
+					"label": "木材原料",
+					"checked": false
+				},
+				{
+					"value": "1/190000235",
+					"label": "大麻",
+					"checked": false
+				},
+				{
+					"value": "1/190004877",
+					"label": "冷冻产品",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/110",
+					"label": "家禽和牲畜",
+					"checked": true
+				},
+				{
+					"value": "1/100002874/112",
+					"label": "蛋",
+					"checked": true
+				}
+			]
+		},
+		{
+			"name": "remove-first-child-from-parent",
+			"tags": ["蛋"],
+			"rows": [
+				{
+					"value": "1",
+					"label": "农业",
+					"checked": "indeterminate"
+				},
+				{
+					"value": "2",
+					"label": "食品及饮料",
+					"checked": false
+				},
+				{
+					"value": "3",
+					"label": "服装",
+					"checked": false
+				},
+				{
+					"value": "4",
+					"label": "纺织及皮革制品",
+					"checked": false
+				},
+				{
+					"value": "5",
+					"label": "电气设备和产品",
+					"checked": false
+				},
+				{
+					"value": "6",
+					"label": "家用电器",
+					"checked": false
+				},
+				{
+					"value": "8",
+					"label": "化工",
+					"checked": false
+				},
+				{
+					"value": "9",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "10",
+					"label": "能源",
+					"checked": false
+				},
+				{
+					"value": "11",
+					"label": "环保",
+					"checked": false
+				},
+				{
+					"value": "12",
+					"label": "运输",
+					"checked": false
+				},
+				{
+					"value": "13",
+					"label": "建筑",
+					"checked": false
+				},
+				{
+					"value": "15",
+					"label": "家居用品",
+					"checked": false
+				},
+				{
+					"value": "16",
+					"label": "医药保健",
+					"checked": false
+				},
+				{
+					"value": "17",
+					"label": "礼品工艺品",
+					"checked": false
+				},
+				{
+					"value": "18",
+					"label": "运动及娱乐",
+					"checked": false
+				},
+				{
+					"value": "21",
+					"label": "办公文教用品",
+					"checked": false
+				},
+				{
+					"value": "23",
+					"label": "包装与印刷",
+					"checked": false
+				},
+				{
+					"value": "26",
+					"label": "玩具",
+					"checked": false
+				},
+				{
+					"value": "28",
+					"label": "商务服务",
+					"checked": false
+				},
+				{
+					"value": "30",
+					"label": "安全防护",
+					"checked": false
+				},
+				{
+					"value": "32",
+					"label": "过剩库存",
+					"checked": false
+				},
+				{
+					"value": "34",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "36",
+					"label": "钟表,珠宝首饰,眼镜",
+					"checked": false
+				},
+				{
+					"value": "39",
+					"label": "照明",
+					"checked": false
+				},
+				{
+					"value": "41",
+					"label": "机械部件及定制加工",
+					"checked": false
+				},
+				{
+					"value": "42",
+					"label": "五金",
+					"checked": false
+				},
+				{
+					"value": "43",
+					"label": "机械",
+					"checked": false
+				},
+				{
+					"value": "44",
+					"label": "消费电子",
+					"checked": false
+				},
+				{
+					"value": "66",
+					"label": "美容及个人护理",
+					"checked": false
+				},
+				{
+					"value": "80",
+					"label": "橡塑原料及制品",
+					"checked": false
+				},
+				{
+					"value": "322",
+					"label": "鞋类",
+					"checked": false
+				},
+				{
+					"value": "339",
+					"label": "服饰",
+					"checked": false
+				},
+				{
+					"value": "502",
+					"label": "电子元器件",
+					"checked": false
+				},
+				{
+					"value": "509",
+					"label": "通讯",
+					"checked": false
+				},
+				{
+					"value": "1420",
+					"label": "工具",
+					"checked": false
+				},
+				{
+					"value": "1503",
+					"label": "家具和室内装饰品",
+					"checked": false
+				},
+				{
+					"value": "1524",
+					"label": "箱包",
+					"checked": false
+				},
+				{
+					"value": "1537",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "2829",
+					"label": "服务设备",
+					"checked": false
+				},
+				{
+					"value": "190001164",
+					"label": "电子元器件、模组、附件及通信",
+					"checked": false
+				},
+				{
+					"value": "190001329",
+					"label": "面料及纺织原材料",
+					"checked": false
+				},
+				{
+					"value": "190001450",
+					"label": "定制加工",
+					"checked": false
+				},
+				{
+					"value": "190002679",
+					"label": "家纺",
+					"checked": false
+				},
+				{
+					"value": "190003835",
+					"label": "五金工具",
+					"checked": false
+				},
+				{
+					"value": "190004414",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "190005285",
+					"label": "商用服务设备",
+					"checked": false
+				},
+				{
+					"value": "190005804",
+					"label": "物料搬运",
+					"checked": false
+				},
+				{
+					"value": "190005838",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "190006011",
+					"label": "传动",
+					"checked": false
+				},
+				{
+					"value": "190006064",
+					"label": "可再生能源",
+					"checked": false
+				},
+				{
+					"value": "190006127",
+					"label": "安全用品",
+					"checked": false
+				},
+				{
+					"value": "190006178",
+					"label": "安防",
+					"checked": false
+				},
+				{
+					"value": "190006339",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "190006597",
+					"label": "整车及交通",
+					"checked": false
+				},
+				{
+					"value": "1/101",
+					"label": "谷物",
+					"checked": false
+				},
+				{
+					"value": "1/103",
+					"label": "新鲜水果",
+					"checked": false
+				},
+				{
+					"value": "1/104",
+					"label": "坚果和果仁",
+					"checked": false
+				},
+				{
+					"value": "1/105",
+					"label": "豆类",
+					"checked": false
+				},
+				{
+					"value": "1/106",
+					"label": "食用菌",
+					"checked": false
+				},
+				{
+					"value": "1/135",
+					"label": "其他农产品",
+					"checked": false
+				},
+				{
+					"value": "1/136",
+					"label": "动植物油",
+					"checked": false
+				},
+				{
+					"value": "1/138",
+					"label": "农业废弃物",
+					"checked": false
+				},
+				{
+					"value": "1/10202",
+					"label": "新鲜蔬菜",
+					"checked": false
+				},
+				{
+					"value": "1/10502",
+					"label": "可可豆",
+					"checked": false
+				},
+				{
+					"value": "1/10503",
+					"label": "咖啡豆",
+					"checked": false
+				},
+				{
+					"value": "1/10508",
+					"label": "香子兰豆",
+					"checked": false
+				},
+				{
+					"value": "1/100001862",
+					"label": "植物种子及鳞茎",
+					"checked": false
+				},
+				{
+					"value": "1/100002200",
+					"label": "观赏植物",
+					"checked": false
+				},
+				{
+					"value": "1/100002818",
+					"label": "动物饲料",
+					"checked": false
+				},
+				{
+					"value": "1/100002874",
+					"label": "畜禽产品",
+					"checked": "indeterminate"
+				},
+				{
+					"value": "1/100004477",
+					"label": "农用设备",
+					"checked": false
+				},
+				{
+					"value": "1/100009208",
+					"label": "草药雪茄/草药香烟",
+					"checked": false
+				},
+				{
+					"value": "1/100009254",
+					"label": "木材原料",
+					"checked": false
+				},
+				{
+					"value": "1/190000235",
+					"label": "大麻",
+					"checked": false
+				},
+				{
+					"value": "1/190004877",
+					"label": "冷冻产品",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/110",
+					"label": "家禽和牲畜",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/112",
+					"label": "蛋",
+					"checked": true
+				}
+			]
+		},
+		{
+			"name": "add-independent-root",
+			"tags": ["蛋", "过剩库存"],
+			"rows": [
+				{
+					"value": "1",
+					"label": "农业",
+					"checked": "indeterminate"
+				},
+				{
+					"value": "2",
+					"label": "食品及饮料",
+					"checked": false
+				},
+				{
+					"value": "3",
+					"label": "服装",
+					"checked": false
+				},
+				{
+					"value": "4",
+					"label": "纺织及皮革制品",
+					"checked": false
+				},
+				{
+					"value": "5",
+					"label": "电气设备和产品",
+					"checked": false
+				},
+				{
+					"value": "6",
+					"label": "家用电器",
+					"checked": false
+				},
+				{
+					"value": "8",
+					"label": "化工",
+					"checked": false
+				},
+				{
+					"value": "9",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "10",
+					"label": "能源",
+					"checked": false
+				},
+				{
+					"value": "11",
+					"label": "环保",
+					"checked": false
+				},
+				{
+					"value": "12",
+					"label": "运输",
+					"checked": false
+				},
+				{
+					"value": "13",
+					"label": "建筑",
+					"checked": false
+				},
+				{
+					"value": "15",
+					"label": "家居用品",
+					"checked": false
+				},
+				{
+					"value": "16",
+					"label": "医药保健",
+					"checked": false
+				},
+				{
+					"value": "17",
+					"label": "礼品工艺品",
+					"checked": false
+				},
+				{
+					"value": "18",
+					"label": "运动及娱乐",
+					"checked": false
+				},
+				{
+					"value": "21",
+					"label": "办公文教用品",
+					"checked": false
+				},
+				{
+					"value": "23",
+					"label": "包装与印刷",
+					"checked": false
+				},
+				{
+					"value": "26",
+					"label": "玩具",
+					"checked": false
+				},
+				{
+					"value": "28",
+					"label": "商务服务",
+					"checked": false
+				},
+				{
+					"value": "30",
+					"label": "安全防护",
+					"checked": false
+				},
+				{
+					"value": "32",
+					"label": "过剩库存",
+					"checked": true
+				},
+				{
+					"value": "34",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "36",
+					"label": "钟表,珠宝首饰,眼镜",
+					"checked": false
+				},
+				{
+					"value": "39",
+					"label": "照明",
+					"checked": false
+				},
+				{
+					"value": "41",
+					"label": "机械部件及定制加工",
+					"checked": false
+				},
+				{
+					"value": "42",
+					"label": "五金",
+					"checked": false
+				},
+				{
+					"value": "43",
+					"label": "机械",
+					"checked": false
+				},
+				{
+					"value": "44",
+					"label": "消费电子",
+					"checked": false
+				},
+				{
+					"value": "66",
+					"label": "美容及个人护理",
+					"checked": false
+				},
+				{
+					"value": "80",
+					"label": "橡塑原料及制品",
+					"checked": false
+				},
+				{
+					"value": "322",
+					"label": "鞋类",
+					"checked": false
+				},
+				{
+					"value": "339",
+					"label": "服饰",
+					"checked": false
+				},
+				{
+					"value": "502",
+					"label": "电子元器件",
+					"checked": false
+				},
+				{
+					"value": "509",
+					"label": "通讯",
+					"checked": false
+				},
+				{
+					"value": "1420",
+					"label": "工具",
+					"checked": false
+				},
+				{
+					"value": "1503",
+					"label": "家具和室内装饰品",
+					"checked": false
+				},
+				{
+					"value": "1524",
+					"label": "箱包",
+					"checked": false
+				},
+				{
+					"value": "1537",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "2829",
+					"label": "服务设备",
+					"checked": false
+				},
+				{
+					"value": "190001164",
+					"label": "电子元器件、模组、附件及通信",
+					"checked": false
+				},
+				{
+					"value": "190001329",
+					"label": "面料及纺织原材料",
+					"checked": false
+				},
+				{
+					"value": "190001450",
+					"label": "定制加工",
+					"checked": false
+				},
+				{
+					"value": "190002679",
+					"label": "家纺",
+					"checked": false
+				},
+				{
+					"value": "190003835",
+					"label": "五金工具",
+					"checked": false
+				},
+				{
+					"value": "190004414",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "190005285",
+					"label": "商用服务设备",
+					"checked": false
+				},
+				{
+					"value": "190005804",
+					"label": "物料搬运",
+					"checked": false
+				},
+				{
+					"value": "190005838",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "190006011",
+					"label": "传动",
+					"checked": false
+				},
+				{
+					"value": "190006064",
+					"label": "可再生能源",
+					"checked": false
+				},
+				{
+					"value": "190006127",
+					"label": "安全用品",
+					"checked": false
+				},
+				{
+					"value": "190006178",
+					"label": "安防",
+					"checked": false
+				},
+				{
+					"value": "190006339",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "190006597",
+					"label": "整车及交通",
+					"checked": false
+				},
+				{
+					"value": "1/101",
+					"label": "谷物",
+					"checked": false
+				},
+				{
+					"value": "1/103",
+					"label": "新鲜水果",
+					"checked": false
+				},
+				{
+					"value": "1/104",
+					"label": "坚果和果仁",
+					"checked": false
+				},
+				{
+					"value": "1/105",
+					"label": "豆类",
+					"checked": false
+				},
+				{
+					"value": "1/106",
+					"label": "食用菌",
+					"checked": false
+				},
+				{
+					"value": "1/135",
+					"label": "其他农产品",
+					"checked": false
+				},
+				{
+					"value": "1/136",
+					"label": "动植物油",
+					"checked": false
+				},
+				{
+					"value": "1/138",
+					"label": "农业废弃物",
+					"checked": false
+				},
+				{
+					"value": "1/10202",
+					"label": "新鲜蔬菜",
+					"checked": false
+				},
+				{
+					"value": "1/10502",
+					"label": "可可豆",
+					"checked": false
+				},
+				{
+					"value": "1/10503",
+					"label": "咖啡豆",
+					"checked": false
+				},
+				{
+					"value": "1/10508",
+					"label": "香子兰豆",
+					"checked": false
+				},
+				{
+					"value": "1/100001862",
+					"label": "植物种子及鳞茎",
+					"checked": false
+				},
+				{
+					"value": "1/100002200",
+					"label": "观赏植物",
+					"checked": false
+				},
+				{
+					"value": "1/100002818",
+					"label": "动物饲料",
+					"checked": false
+				},
+				{
+					"value": "1/100002874",
+					"label": "畜禽产品",
+					"checked": "indeterminate"
+				},
+				{
+					"value": "1/100004477",
+					"label": "农用设备",
+					"checked": false
+				},
+				{
+					"value": "1/100009208",
+					"label": "草药雪茄/草药香烟",
+					"checked": false
+				},
+				{
+					"value": "1/100009254",
+					"label": "木材原料",
+					"checked": false
+				},
+				{
+					"value": "1/190000235",
+					"label": "大麻",
+					"checked": false
+				},
+				{
+					"value": "1/190004877",
+					"label": "冷冻产品",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/110",
+					"label": "家禽和牲畜",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/112",
+					"label": "蛋",
+					"checked": true
+				}
+			]
+		},
+		{
+			"name": "select-parent-after-root",
+			"tags": ["过剩库存", "畜禽产品"],
+			"rows": [
+				{
+					"value": "1",
+					"label": "农业",
+					"checked": "indeterminate"
+				},
+				{
+					"value": "2",
+					"label": "食品及饮料",
+					"checked": false
+				},
+				{
+					"value": "3",
+					"label": "服装",
+					"checked": false
+				},
+				{
+					"value": "4",
+					"label": "纺织及皮革制品",
+					"checked": false
+				},
+				{
+					"value": "5",
+					"label": "电气设备和产品",
+					"checked": false
+				},
+				{
+					"value": "6",
+					"label": "家用电器",
+					"checked": false
+				},
+				{
+					"value": "8",
+					"label": "化工",
+					"checked": false
+				},
+				{
+					"value": "9",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "10",
+					"label": "能源",
+					"checked": false
+				},
+				{
+					"value": "11",
+					"label": "环保",
+					"checked": false
+				},
+				{
+					"value": "12",
+					"label": "运输",
+					"checked": false
+				},
+				{
+					"value": "13",
+					"label": "建筑",
+					"checked": false
+				},
+				{
+					"value": "15",
+					"label": "家居用品",
+					"checked": false
+				},
+				{
+					"value": "16",
+					"label": "医药保健",
+					"checked": false
+				},
+				{
+					"value": "17",
+					"label": "礼品工艺品",
+					"checked": false
+				},
+				{
+					"value": "18",
+					"label": "运动及娱乐",
+					"checked": false
+				},
+				{
+					"value": "21",
+					"label": "办公文教用品",
+					"checked": false
+				},
+				{
+					"value": "23",
+					"label": "包装与印刷",
+					"checked": false
+				},
+				{
+					"value": "26",
+					"label": "玩具",
+					"checked": false
+				},
+				{
+					"value": "28",
+					"label": "商务服务",
+					"checked": false
+				},
+				{
+					"value": "30",
+					"label": "安全防护",
+					"checked": false
+				},
+				{
+					"value": "32",
+					"label": "过剩库存",
+					"checked": true
+				},
+				{
+					"value": "34",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "36",
+					"label": "钟表,珠宝首饰,眼镜",
+					"checked": false
+				},
+				{
+					"value": "39",
+					"label": "照明",
+					"checked": false
+				},
+				{
+					"value": "41",
+					"label": "机械部件及定制加工",
+					"checked": false
+				},
+				{
+					"value": "42",
+					"label": "五金",
+					"checked": false
+				},
+				{
+					"value": "43",
+					"label": "机械",
+					"checked": false
+				},
+				{
+					"value": "44",
+					"label": "消费电子",
+					"checked": false
+				},
+				{
+					"value": "66",
+					"label": "美容及个人护理",
+					"checked": false
+				},
+				{
+					"value": "80",
+					"label": "橡塑原料及制品",
+					"checked": false
+				},
+				{
+					"value": "322",
+					"label": "鞋类",
+					"checked": false
+				},
+				{
+					"value": "339",
+					"label": "服饰",
+					"checked": false
+				},
+				{
+					"value": "502",
+					"label": "电子元器件",
+					"checked": false
+				},
+				{
+					"value": "509",
+					"label": "通讯",
+					"checked": false
+				},
+				{
+					"value": "1420",
+					"label": "工具",
+					"checked": false
+				},
+				{
+					"value": "1503",
+					"label": "家具和室内装饰品",
+					"checked": false
+				},
+				{
+					"value": "1524",
+					"label": "箱包",
+					"checked": false
+				},
+				{
+					"value": "1537",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "2829",
+					"label": "服务设备",
+					"checked": false
+				},
+				{
+					"value": "190001164",
+					"label": "电子元器件、模组、附件及通信",
+					"checked": false
+				},
+				{
+					"value": "190001329",
+					"label": "面料及纺织原材料",
+					"checked": false
+				},
+				{
+					"value": "190001450",
+					"label": "定制加工",
+					"checked": false
+				},
+				{
+					"value": "190002679",
+					"label": "家纺",
+					"checked": false
+				},
+				{
+					"value": "190003835",
+					"label": "五金工具",
+					"checked": false
+				},
+				{
+					"value": "190004414",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "190005285",
+					"label": "商用服务设备",
+					"checked": false
+				},
+				{
+					"value": "190005804",
+					"label": "物料搬运",
+					"checked": false
+				},
+				{
+					"value": "190005838",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "190006011",
+					"label": "传动",
+					"checked": false
+				},
+				{
+					"value": "190006064",
+					"label": "可再生能源",
+					"checked": false
+				},
+				{
+					"value": "190006127",
+					"label": "安全用品",
+					"checked": false
+				},
+				{
+					"value": "190006178",
+					"label": "安防",
+					"checked": false
+				},
+				{
+					"value": "190006339",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "190006597",
+					"label": "整车及交通",
+					"checked": false
+				},
+				{
+					"value": "1/101",
+					"label": "谷物",
+					"checked": false
+				},
+				{
+					"value": "1/103",
+					"label": "新鲜水果",
+					"checked": false
+				},
+				{
+					"value": "1/104",
+					"label": "坚果和果仁",
+					"checked": false
+				},
+				{
+					"value": "1/105",
+					"label": "豆类",
+					"checked": false
+				},
+				{
+					"value": "1/106",
+					"label": "食用菌",
+					"checked": false
+				},
+				{
+					"value": "1/135",
+					"label": "其他农产品",
+					"checked": false
+				},
+				{
+					"value": "1/136",
+					"label": "动植物油",
+					"checked": false
+				},
+				{
+					"value": "1/138",
+					"label": "农业废弃物",
+					"checked": false
+				},
+				{
+					"value": "1/10202",
+					"label": "新鲜蔬菜",
+					"checked": false
+				},
+				{
+					"value": "1/10502",
+					"label": "可可豆",
+					"checked": false
+				},
+				{
+					"value": "1/10503",
+					"label": "咖啡豆",
+					"checked": false
+				},
+				{
+					"value": "1/10508",
+					"label": "香子兰豆",
+					"checked": false
+				},
+				{
+					"value": "1/100001862",
+					"label": "植物种子及鳞茎",
+					"checked": false
+				},
+				{
+					"value": "1/100002200",
+					"label": "观赏植物",
+					"checked": false
+				},
+				{
+					"value": "1/100002818",
+					"label": "动物饲料",
+					"checked": false
+				},
+				{
+					"value": "1/100002874",
+					"label": "畜禽产品",
+					"checked": true
+				},
+				{
+					"value": "1/100004477",
+					"label": "农用设备",
+					"checked": false
+				},
+				{
+					"value": "1/100009208",
+					"label": "草药雪茄/草药香烟",
+					"checked": false
+				},
+				{
+					"value": "1/100009254",
+					"label": "木材原料",
+					"checked": false
+				},
+				{
+					"value": "1/190000235",
+					"label": "大麻",
+					"checked": false
+				},
+				{
+					"value": "1/190004877",
+					"label": "冷冻产品",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/110",
+					"label": "家禽和牲畜",
+					"checked": true
+				},
+				{
+					"value": "1/100002874/112",
+					"label": "蛋",
+					"checked": true
+				}
+			]
+		},
+		{
+			"name": "remove-selected-parent",
+			"tags": ["过剩库存"],
+			"rows": [
+				{
+					"value": "1",
+					"label": "农业",
+					"checked": false
+				},
+				{
+					"value": "2",
+					"label": "食品及饮料",
+					"checked": false
+				},
+				{
+					"value": "3",
+					"label": "服装",
+					"checked": false
+				},
+				{
+					"value": "4",
+					"label": "纺织及皮革制品",
+					"checked": false
+				},
+				{
+					"value": "5",
+					"label": "电气设备和产品",
+					"checked": false
+				},
+				{
+					"value": "6",
+					"label": "家用电器",
+					"checked": false
+				},
+				{
+					"value": "8",
+					"label": "化工",
+					"checked": false
+				},
+				{
+					"value": "9",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "10",
+					"label": "能源",
+					"checked": false
+				},
+				{
+					"value": "11",
+					"label": "环保",
+					"checked": false
+				},
+				{
+					"value": "12",
+					"label": "运输",
+					"checked": false
+				},
+				{
+					"value": "13",
+					"label": "建筑",
+					"checked": false
+				},
+				{
+					"value": "15",
+					"label": "家居用品",
+					"checked": false
+				},
+				{
+					"value": "16",
+					"label": "医药保健",
+					"checked": false
+				},
+				{
+					"value": "17",
+					"label": "礼品工艺品",
+					"checked": false
+				},
+				{
+					"value": "18",
+					"label": "运动及娱乐",
+					"checked": false
+				},
+				{
+					"value": "21",
+					"label": "办公文教用品",
+					"checked": false
+				},
+				{
+					"value": "23",
+					"label": "包装与印刷",
+					"checked": false
+				},
+				{
+					"value": "26",
+					"label": "玩具",
+					"checked": false
+				},
+				{
+					"value": "28",
+					"label": "商务服务",
+					"checked": false
+				},
+				{
+					"value": "30",
+					"label": "安全防护",
+					"checked": false
+				},
+				{
+					"value": "32",
+					"label": "过剩库存",
+					"checked": true
+				},
+				{
+					"value": "34",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "36",
+					"label": "钟表,珠宝首饰,眼镜",
+					"checked": false
+				},
+				{
+					"value": "39",
+					"label": "照明",
+					"checked": false
+				},
+				{
+					"value": "41",
+					"label": "机械部件及定制加工",
+					"checked": false
+				},
+				{
+					"value": "42",
+					"label": "五金",
+					"checked": false
+				},
+				{
+					"value": "43",
+					"label": "机械",
+					"checked": false
+				},
+				{
+					"value": "44",
+					"label": "消费电子",
+					"checked": false
+				},
+				{
+					"value": "66",
+					"label": "美容及个人护理",
+					"checked": false
+				},
+				{
+					"value": "80",
+					"label": "橡塑原料及制品",
+					"checked": false
+				},
+				{
+					"value": "322",
+					"label": "鞋类",
+					"checked": false
+				},
+				{
+					"value": "339",
+					"label": "服饰",
+					"checked": false
+				},
+				{
+					"value": "502",
+					"label": "电子元器件",
+					"checked": false
+				},
+				{
+					"value": "509",
+					"label": "通讯",
+					"checked": false
+				},
+				{
+					"value": "1420",
+					"label": "工具",
+					"checked": false
+				},
+				{
+					"value": "1503",
+					"label": "家具和室内装饰品",
+					"checked": false
+				},
+				{
+					"value": "1524",
+					"label": "箱包",
+					"checked": false
+				},
+				{
+					"value": "1537",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "2829",
+					"label": "服务设备",
+					"checked": false
+				},
+				{
+					"value": "190001164",
+					"label": "电子元器件、模组、附件及通信",
+					"checked": false
+				},
+				{
+					"value": "190001329",
+					"label": "面料及纺织原材料",
+					"checked": false
+				},
+				{
+					"value": "190001450",
+					"label": "定制加工",
+					"checked": false
+				},
+				{
+					"value": "190002679",
+					"label": "家纺",
+					"checked": false
+				},
+				{
+					"value": "190003835",
+					"label": "五金工具",
+					"checked": false
+				},
+				{
+					"value": "190004414",
+					"label": "汽车、摩托车",
+					"checked": false
+				},
+				{
+					"value": "190005285",
+					"label": "商用服务设备",
+					"checked": false
+				},
+				{
+					"value": "190005804",
+					"label": "物料搬运",
+					"checked": false
+				},
+				{
+					"value": "190005838",
+					"label": "矿物和冶金",
+					"checked": false
+				},
+				{
+					"value": "190006011",
+					"label": "传动",
+					"checked": false
+				},
+				{
+					"value": "190006064",
+					"label": "可再生能源",
+					"checked": false
+				},
+				{
+					"value": "190006127",
+					"label": "安全用品",
+					"checked": false
+				},
+				{
+					"value": "190006178",
+					"label": "安防",
+					"checked": false
+				},
+				{
+					"value": "190006339",
+					"label": "仪器仪表",
+					"checked": false
+				},
+				{
+					"value": "190006597",
+					"label": "整车及交通",
+					"checked": false
+				},
+				{
+					"value": "1/101",
+					"label": "谷物",
+					"checked": false
+				},
+				{
+					"value": "1/103",
+					"label": "新鲜水果",
+					"checked": false
+				},
+				{
+					"value": "1/104",
+					"label": "坚果和果仁",
+					"checked": false
+				},
+				{
+					"value": "1/105",
+					"label": "豆类",
+					"checked": false
+				},
+				{
+					"value": "1/106",
+					"label": "食用菌",
+					"checked": false
+				},
+				{
+					"value": "1/135",
+					"label": "其他农产品",
+					"checked": false
+				},
+				{
+					"value": "1/136",
+					"label": "动植物油",
+					"checked": false
+				},
+				{
+					"value": "1/138",
+					"label": "农业废弃物",
+					"checked": false
+				},
+				{
+					"value": "1/10202",
+					"label": "新鲜蔬菜",
+					"checked": false
+				},
+				{
+					"value": "1/10502",
+					"label": "可可豆",
+					"checked": false
+				},
+				{
+					"value": "1/10503",
+					"label": "咖啡豆",
+					"checked": false
+				},
+				{
+					"value": "1/10508",
+					"label": "香子兰豆",
+					"checked": false
+				},
+				{
+					"value": "1/100001862",
+					"label": "植物种子及鳞茎",
+					"checked": false
+				},
+				{
+					"value": "1/100002200",
+					"label": "观赏植物",
+					"checked": false
+				},
+				{
+					"value": "1/100002818",
+					"label": "动物饲料",
+					"checked": false
+				},
+				{
+					"value": "1/100002874",
+					"label": "畜禽产品",
+					"checked": false
+				},
+				{
+					"value": "1/100004477",
+					"label": "农用设备",
+					"checked": false
+				},
+				{
+					"value": "1/100009208",
+					"label": "草药雪茄/草药香烟",
+					"checked": false
+				},
+				{
+					"value": "1/100009254",
+					"label": "木材原料",
+					"checked": false
+				},
+				{
+					"value": "1/190000235",
+					"label": "大麻",
+					"checked": false
+				},
+				{
+					"value": "1/190004877",
+					"label": "冷冻产品",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/110",
+					"label": "家禽和牲畜",
+					"checked": false
+				},
+				{
+					"value": "1/100002874/112",
+					"label": "蛋",
+					"checked": false
+				}
+			]
+		}
+	]
+}

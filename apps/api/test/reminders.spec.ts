@@ -117,13 +117,14 @@ describe("reminders", () => {
 		expect((await second.runDue(NOW)).created).toBe(0);
 	});
 
-	it("creates a sample follow-up task three days after delivery, once per sample", async () => {
+	it("creates a sample follow-up task three days after delivery, once per revision", async () => {
 		const sample = {
 			id: "sample-1",
 			product: "Glass tumbler",
 			deliveredAt: new Date(NOW.getTime() - 4 * DAY),
-			dealId: "deal-1",
-			deal: { name: "Tumblers RFQ", ownerId: "user-1", companyId: "company-1" },
+			companyId: "company-1",
+			company: { ownerId: "user-1" },
+			revisions: [{ id: "sample-1-revision-1", version: 1 }],
 		};
 		const { db, created } = remindersDb({ samples: [sample] });
 		const service = new RemindersService(db);
@@ -132,9 +133,13 @@ describe("reminders", () => {
 
 		expect(result.created).toBe(1);
 		expect(created()[0]).toMatchObject({
-			meta: { reminder: "sample-follow-up", sampleId: "sample-1" },
+			meta: {
+				reminder: "sample-follow-up",
+				sampleId: "sample-1",
+				revisionId: "sample-1-revision-1",
+			},
 		});
-		expect(String(created()[0]?.subject)).toContain("4 days");
+		expect(String(created()[0]?.subject)).toContain("4 天");
 
 		const again = remindersDb({
 			samples: [sample],
@@ -142,5 +147,15 @@ describe("reminders", () => {
 		});
 		const second = new RemindersService(again.db);
 		expect((await second.runDue(NOW)).created).toBe(0);
+
+		const revised = remindersDb({
+			samples: [
+				{ ...sample, revisions: [{ id: "sample-1-revision-2", version: 2 }] },
+			],
+			remindedMeta: [{ reminder: "sample-follow-up", sampleId: "sample-1" }],
+		});
+		expect((await new RemindersService(revised.db).runDue(NOW)).created).toBe(
+			1,
+		);
 	});
 });

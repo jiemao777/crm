@@ -1,0 +1,126 @@
+#!/usr/bin/python3 -I
+import fcntl
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+STATE = Path("/var/lib/pangoo-frontend")
+BASE = Path("/opt/aicrm-pangoo/current")
+WORKER = "/usr/local/lib/pangoo-frontend/frontend.py"
+SERVICE = "aicrm-pangoo-app.service"
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
+ACTIVE = STATE / "active.json"
+
+
+def run(*cmd, **kwargs):
+    return subprocess.run(cmd, check=True, env=ENV, cwd="/", **kwargs)
+
+
+def worker(*args, **kwargs):
+    return run("/usr/sbin/runuser", "-u", "cs", "--", WORKER, *args, **kwargs)
+
+
+def version(*path):
+    value = worker("id", *path, capture_output=True, text=True).stdout.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", value):
+        raise ValueError("Unexpected build ID")
+    return value
+
+
+def record(data):
+    if data is None:
+        ACTIVE.unlink(missing_ok=True)
+        return
+    with tempfile.NamedTemporaryFile(mode="w", dir=STATE, delete=False) as tmp:
+        json.dump(data, tmp)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+        os.fchmod(tmp.fileno(), 0o644)
+    os.replace(tmp.name, ACTIVE)
+
+
+def switch(base, old, new, expected, previous):
+    if str(BASE.resolve(strict=True)) != base or version() != previous:
+        raise RuntimeError("Concurrent office release detected")
+    record(new)
+    try:
+        run("/usr/bin/systemctl", "restart", SERVICE)
+        worker("live", expected)
+    except BaseException:
+        record(old)
+        run("/usr/bin/systemctl", "restart", SERVICE)
+        worker("live", version())
+        raise
+
+
+def main():
+    if os.geteuid() != 0 or len(sys.argv) != 1:
+        raise ValueError("Use the installed frontend publish command without arguments")
+    raw = sys.stdin.buffer.read(2_097_153)
+    if not raw or len(raw) > 2_097_152:
+        raise ValueError("Expected a JSON request of at most 2 MiB")
+    request = json.loads(raw)
+    action = request["action"]
+    with (STATE / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        base = str(BASE.resolve(strict=True))
+        current = version()
+        old = json.loads(ACTIVE.read_text()) if ACTIVE.exists() else None
+        if action == "status":
+            worker("live", current)
+            print(json.dumps({"base": Path(base).name, "build": current, "service": SERVICE}))
+            return
+        if action == "source":
+            worker("source", request["path"])
+            return
+        if action not in ("publish", "rebuild", "rollback") or request.get("base_build") != current:
+            raise ValueError("Unknown operation or stale base_build")
+        if action == "rollback":
+            if not old or old["base"] != base or not old.get("previous_build"):
+                raise ValueError("No previous frontend for this office release")
+            previous = old.get("previous_release")
+            new = {"base": base, "release": previous} if previous else None
+            switch(base, old, new, old["previous_build"], current)
+            print(json.dumps({"rolled_back_to": old["previous_build"]}))
+            return
+        files = request.get("files", [])
+        if not isinstance(files, list) or len(files) > 32 or (action == "publish") != bool(files):
+            raise ValueError("Publish requires 1–32 UI files; rebuild takes none")
+        if shutil.disk_usage(STATE).free < 8 * 1024**3:
+            raise ValueError("Insufficient build space")
+        worker("live", current)
+        dst = Path(tempfile.mkdtemp(prefix="release-", dir=STATE))
+        user = pwd.getpwnam("cs")
+        os.chown(dst, user.pw_uid, user.pw_gid)
+        try:
+            worker("prepare", str(dst), input=json.dumps({"base_build": current, "files": files}).encode())
+            run("/usr/bin/systemd-run", "--wait", "--pipe", "--collect", "--quiet", "--uid=cs",
+                "-p", "NoNewPrivileges=yes", "-p", "PrivateNetwork=yes", "-p", "PrivateTmp=yes",
+                "-p", "ProtectSystem=strict", "-p", "ProtectHome=yes", "-p", "PrivateDevices=yes",
+                "-p", "ProtectProc=invisible", "-p", "InaccessiblePaths=/opt/aicrm-pangoo",
+                "-p", "TemporaryFileSystem=/run",
+                "-p", f"ReadWritePaths={dst}", "-p", "RuntimeMaxSec=20min", WORKER, "build", str(dst))
+            candidate = version(str(dst))
+            new = {"base": base, "release": dst.name, "previous_build": current,
+                   "previous_release": old["release"] if old and old["base"] == base else None}
+            switch(base, old, new, candidate, current)
+        except BaseException:
+            if not ACTIVE.exists() or json.loads(ACTIVE.read_text())["release"] != dst.name:
+                worker_cleanup = ["/usr/bin/find", str(dst), "-xdev", "-depth", "-mindepth", "1", "-delete"]
+                run("/usr/sbin/runuser", "-u", "cs", "--", *worker_cleanup)
+                dst.rmdir()
+            raise
+        print(json.dumps({"published": candidate, "previous": current, "base": Path(base).name}))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

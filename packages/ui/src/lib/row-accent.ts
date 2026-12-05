@@ -8,6 +8,7 @@ const BAR = [
 
 export const ROW_ACCENT = [
 	"cursor-pointer",
+	"focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2",
 	BAR,
 	"[&>td:first-child]:transition-[padding] [&>td:first-child]:duration-200 [&>td:first-child]:ease-out",
 	"[&:hover>td:first-child]:pl-5",
@@ -15,6 +16,7 @@ export const ROW_ACCENT = [
 
 export const ROW_ACCENT_EXPANDABLE = [
 	"cursor-pointer",
+	"focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2",
 	BAR,
 	"[&>td:nth-child(2)]:transition-[padding] [&>td:nth-child(2)]:duration-200 [&>td:nth-child(2)]:ease-out",
 	"[&:hover>td:nth-child(2)]:pl-5",

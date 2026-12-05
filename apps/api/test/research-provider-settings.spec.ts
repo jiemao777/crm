@@ -9,16 +9,22 @@ import type { BackfillService } from "../src/backfill/backfill.service";
 import { SettingsService } from "../src/settings/settings.service";
 import type { SettingsCredentialsService } from "../src/settings/settings-credentials.service";
 
-function harness(outcome: ResearchProviderCheck = { outcome: "valid" }) {
+function harness(
+	outcome: ResearchProviderCheck = { outcome: "valid" },
+	aiEnabled = true,
+) {
 	let row = {
 		id: "app",
+		aiEnabled,
 		researchProviderKind: null as string | null,
 		encryptedResearchApiKey: null as string | null,
 		researchApiKeyHint: null as string | null,
 		contextDevApiKey: "legacy-context-key" as string | null,
 	};
 	let verified: { kind: string; apiKey: string | null } | null = null;
+	let backfills = 0;
 	const db = {
+		user: { findUnique: async () => ({ disabledAt: null }) },
 		member: { findUnique: async () => ({ role: "owner" }) },
 		appSetting: {
 			findUnique: async () => row,
@@ -51,13 +57,35 @@ function harness(outcome: ResearchProviderCheck = { outcome: "valid" }) {
 		{} as AgentProviderVerificationService,
 		credentials,
 		{
-			run: async () => ({ queued: 0, remaining: 0 }),
+			run: async () => {
+				backfills += 1;
+				return { queued: 0, remaining: 0 };
+			},
 		} as unknown as BackfillService,
 	);
-	return { service, row: () => row, verified: () => verified };
+	return {
+		service,
+		row: () => row,
+		verified: () => verified,
+		backfills: () => backfills,
+	};
 }
 
 describe("research provider settings", () => {
+	it("saves a research provider without verifying it or queueing work while AI is off", async () => {
+		const test = harness({ outcome: "valid" }, false);
+
+		const result = await test.service.setResearchProvider(
+			{ kind: "tavily", apiKey: null },
+			"owner-1",
+		);
+
+		expect(result).toMatchObject({ configured: true, kind: "tavily" });
+		expect(test.row().aiEnabled).toBe(false);
+		expect(test.verified()).toBeNull();
+		expect(test.backfills()).toBe(0);
+	});
+
 	it("activates official Tavily keyless access without credential storage", async () => {
 		const test = harness();
 		const result = await test.service.setResearchProvider(

@@ -13,6 +13,9 @@
 			"!packages/ui/src/components",
 			"!packages/ui/src/hooks/use-mobile.ts",
 			"!**/.next",
+			"!!**/.next-*",
+			"!!apps/app/.admin-step1-retained",
+			"!!apps/api/.task-c-sales-ui-fixture*",
 			"!**/dist",
 			"!**/*.svg",
 			"!.claude",
@@ -55,6 +58,23 @@
 		{
 			"includes": ["apps/app/**"],
 			"linter": {
+				"rules": {
+					"a11y": {
+						"noLabelWithoutControl": {
+							"level": "error",
+							"options": {
+								"inputComponents": [
+									"Input",
+									"Textarea",
+									"Checkbox",
+									"Switch",
+									"AdviceSelect",
+									"AdviceCheckbox"
+								]
+							}
+						}
+					}
+				},
 				"domains": {
 					"next": "recommended",
 					"react": "recommended"

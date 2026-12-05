@@ -32,8 +32,8 @@ export class ContactsRouter {
 	}
 
 	@Query({ input: contactIdInput })
-	async byId(@Input("id") id: string) {
-		return this.contacts.byId(id);
+	async byId(@Ctx() ctx: AuthedTrpcContext, @Input("id") id: string) {
+		return this.contacts.byId(id, ctx.user.id);
 	}
 
 	@Mutation({ input: contactCreateInput })

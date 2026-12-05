@@ -20,3 +20,9 @@ export const setMemberRoleInput = z.object({
 
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceInput>;
 export type SetMemberRoleInput = z.infer<typeof setMemberRoleInput>;
+
+export const setExternalAccessInput = z.object({
+	memberId: z.string().min(1),
+	enabled: z.boolean(),
+});
+export type SetExternalAccessInput = z.infer<typeof setExternalAccessInput>;

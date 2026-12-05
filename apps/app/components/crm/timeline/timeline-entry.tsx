@@ -1,7 +1,9 @@
 "use client";
-
+import { contactDisplayName } from "@crm/db/contact-display-name";
 import { Checkbox } from "@crm/ui/components/checkbox";
+import { CustomerFollowUpContent } from "@crm/ui/components/customer-follow-up-content";
 import { StatusIndicator } from "@crm/ui/components/status-indicator";
+import { TimelineMarker } from "@crm/ui/components/timeline-marker";
 import { cn } from "@crm/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,7 +14,12 @@ import { formatRelativeTime } from "@/lib/i18n-core";
 import { useCrmCache } from "@/lib/trpc/cache";
 import { useTRPC } from "@/lib/trpc/client";
 import type { RouterOutputs } from "@/lib/trpc/types";
-import { ActivityIcon, activityLabel } from "./activity-icon";
+import { useAccess } from "@/lib/use-access";
+import {
+	ActivityIcon,
+	activityLabel,
+	activityMarkerTone,
+} from "./activity-icon";
 import { EmailThreadEntry } from "./email-thread-entry";
 import { MeetingEntry } from "./meeting-entry";
 import type { TimelineAnchor } from "./timeline";
@@ -39,6 +46,7 @@ export function TimelineEntry({
 	entry: TimelineEntryData;
 	anchor: TimelineAnchor;
 }) {
+	const access = useAccess();
 	const { language, locale, t } = useLanguage();
 	const timeFormat = new Intl.DateTimeFormat(locale, {
 		hour: "numeric",
@@ -98,7 +106,10 @@ export function TimelineEntry({
 				{isTask ? (
 					<Checkbox
 						checked={done}
-						disabled={complete.isPending}
+						disabled={complete.isPending || !access.can("followup", "complete")}
+						title={
+							!access.can("followup", "complete") ? access.reason : undefined
+						}
 						aria-label={
 							done ? t("timeline.markNotDone") : t("timeline.markDone")
 						}
@@ -107,9 +118,13 @@ export function TimelineEntry({
 						}
 					/>
 				) : (
-					<span role="img" aria-label={activityLabel(entry.type, language)}>
+					<TimelineMarker
+						tone={activityMarkerTone[entry.type]}
+						role="img"
+						aria-label={activityLabel(entry.type, language)}
+					>
 						<ActivityIcon type={entry.type} />
-					</span>
+					</TimelineMarker>
 				)}
 			</span>
 
@@ -127,7 +142,27 @@ export function TimelineEntry({
 							</p>
 						) : null}
 
-						{entry.body ? (
+						{entry.meta?.kind === "CUSTOMER_FOLLOWUP" &&
+						entry.meta.document &&
+						entry.company?.id ? (
+							<CustomerFollowUpContent
+								document={entry.meta.document}
+								companyId={entry.company.id}
+								attachments={
+									Array.isArray(entry.meta.attachments)
+										? entry.meta.attachments.filter(
+												(item): item is { id: string; name: string } =>
+													!!item &&
+													typeof item === "object" &&
+													"id" in item &&
+													typeof item.id === "string" &&
+													"name" in item &&
+													typeof item.name === "string",
+											)
+										: []
+								}
+							/>
+						) : entry.body ? (
 							<p
 								className={cn(
 									"whitespace-pre-wrap text-pretty wrap-anywhere",
@@ -136,6 +171,35 @@ export function TimelineEntry({
 							>
 								{entry.body}
 							</p>
+						) : null}
+
+						{Array.isArray(entry.meta?.relatedEmails) &&
+						entry.meta.relatedEmails.length ? (
+							<div
+								className="mt-1 flex flex-wrap gap-1"
+								data-slot="followup-related-emails"
+							>
+								{entry.meta.relatedEmails.map((email) => {
+									const item =
+										email && typeof email === "object"
+											? (email as { id?: unknown; subject?: unknown })
+											: null;
+									if (!item || typeof item.id !== "string") return null;
+									const subject =
+										typeof item.subject === "string" && item.subject.trim()
+											? item.subject
+											: item.id;
+									return (
+										<span
+											key={item.id}
+											className="inline-flex max-w-full items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+											title={subject}
+										>
+											<span className="truncate">{subject}</span>
+										</span>
+									);
+								})}
+							</div>
 						) : null}
 
 						{!headline && !entry.body ? (
@@ -197,9 +261,7 @@ export function TimelineEntry({
 
 						{contact ? (
 							<RecordLink kind="contact" id={contact.id}>
-								{[contact.firstName, contact.lastName]
-									.filter(Boolean)
-									.join(" ")}
+								{contactDisplayName(contact) || t("contact.title")}
 							</RecordLink>
 						) : null}
 					</div>

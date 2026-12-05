@@ -67,6 +67,7 @@ function settingsHarness() {
 		},
 	};
 	const db = {
+		user: { findUnique: async () => ({ disabledAt: null }) },
 		member: { findUnique: async () => ({ role: "owner" }) },
 		agentModelProvider: providerTable,
 		appSetting: {

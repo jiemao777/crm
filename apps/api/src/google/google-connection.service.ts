@@ -5,6 +5,8 @@ import { normalizeDomain } from "../companies/domain";
 import { requireWorkspaceAdmin } from "../crm/access";
 import { ActivityStampService } from "../crm/activity-stamp.service";
 import { InjectDatabase } from "../database/database.constants";
+import { safeSyncReason } from "../mail/sync-safety";
+import { MailAccountsService } from "../mail-accounts/mail-accounts.service";
 import {
 	GOOGLE_PROVIDER_ID,
 	SCOPE_FOR_SOURCE,
@@ -21,6 +23,7 @@ export type SourceStatus = {
 	status: GoogleSyncStatus | null;
 	lastSyncedAt: string | null;
 	lastError: string | null;
+	retryAfter: string | null;
 	autoCreate: boolean;
 };
 
@@ -42,6 +45,7 @@ export class GoogleConnectionService {
 		private readonly state: SyncStateService,
 		private readonly match: GoogleMatchService,
 		private readonly stamp: ActivityStampService,
+		private readonly mailAccounts?: MailAccountsService,
 	) {}
 
 	async status(userId: string): Promise<ConnectionStatus> {
@@ -65,7 +69,8 @@ export class GoogleConnectionService {
 				connected,
 				status: row?.status ?? null,
 				lastSyncedAt: row?.lastSyncedAt?.toISOString() ?? null,
-				lastError: row?.lastError ?? null,
+				lastError: row?.lastError ? safeSyncReason(row.lastError) : null,
+				retryAfter: row?.retryAfter?.toISOString() ?? null,
 				autoCreate: row?.autoCreate ?? false,
 			};
 		});
@@ -105,6 +110,7 @@ export class GoogleConnectionService {
 		if (added.length > 0) {
 			this.logger.log({ message: "Google connected", userId, sources: added });
 		}
+		if (this.mailAccounts) await this.mailAccounts.reconcileGoogle(userId);
 	}
 
 	async reconcileAll(): Promise<void> {
@@ -126,27 +132,62 @@ export class GoogleConnectionService {
 	async purgeSyncedData(userId: string): Promise<{ purged: number }> {
 		const result = await this.db.$transaction(async (tx) => {
 			const messageLinks = await tx.emailMessageSync.findMany({
-				where: { userId, source: "gmail" },
+				where: {
+					userId,
+					OR: [{ source: "gmail" }, { source: { startsWith: "gmail:" } }],
+				},
 				select: { messageId: true },
 			});
-			await tx.emailMessageSync.deleteMany({
-				where: { userId, source: "gmail" },
-			});
-
 			const legacyMessages = await tx.emailMessage.findMany({
-				where: { syncedByUserId: userId, syncs: { none: {} } },
-				select: { id: true, threadId: true },
+				where: {
+					syncedByUserId: userId,
+					gmailMessageId: { not: null },
+					zohoMessageId: null,
+					zohoMailboxFolderId: null,
+					syncs: {
+						none: {
+							userId,
+							AND: [
+								{ source: { notIn: ["gmail", "legacy-ownership"] } },
+								{ NOT: { source: { startsWith: "gmail:" } } },
+							],
+						},
+					},
+				},
+				select: { id: true },
 			});
 			const candidateMessageIds = new Set([
 				...messageLinks.map((link) => link.messageId),
 				...legacyMessages.map((message) => message.id),
 			]);
+			await tx.emailMessageSync.deleteMany({
+				where: {
+					userId,
+					OR: [
+						{ source: "gmail" },
+						{ source: { startsWith: "gmail:" } },
+						{
+							source: "legacy-ownership",
+							messageId: { in: legacyMessages.map((message) => message.id) },
+						},
+					],
+				},
+			});
+			await tx.emailMessage.updateMany({
+				where: {
+					id: { in: [...candidateMessageIds] },
+					syncedByUserId: userId,
+					syncs: { none: { userId } },
+				},
+				data: { syncedByUserId: null },
+			});
 			const messages =
 				candidateMessageIds.size === 0
 					? []
 					: await tx.emailMessage.findMany({
 							where: {
 								id: { in: [...candidateMessageIds] },
+								syncedByUserId: null,
 								syncs: { none: {} },
 							},
 							select: { id: true, threadId: true },
@@ -179,6 +220,7 @@ export class GoogleConnectionService {
 			await tx.emailMessage.deleteMany({
 				where: {
 					id: { in: messages.map((message) => message.id) },
+					syncedByUserId: null,
 					syncs: { none: {} },
 				},
 			});
@@ -220,8 +262,24 @@ export class GoogleConnectionService {
 	}
 
 	async revoke(userId: string): Promise<{ revoked: boolean }> {
-		await this.state.remove(userId);
+		await this.db.mailboxSync.deleteMany({
+			where: {
+				userId,
+				OR: [
+					{ source: { in: ["gmail", "calendar"] } },
+					{ mailboxAccount: { oauthAccount: { providerId: "google" } } },
+				],
+			},
+		});
 		const revoked = await this.tokens.revoke(userId);
+		await this.db.mailboxAccount.updateMany({
+			where: {
+				userId,
+				provider: "GMAIL",
+				oauthAccount: { providerId: "google" },
+			},
+			data: { enabled: false, version: { increment: 1 } },
+		});
 		return { revoked };
 	}
 
@@ -264,16 +322,21 @@ export class GoogleConnectionService {
 
 		if (!options.purge) return { domain: normalised, purged: 0 };
 
-		const company = await this.db.company.findUnique({
+		const companies = await this.db.company.findMany({
 			where: { domain: normalised },
 			select: { id: true },
 		});
 
-		if (!company) return { domain: normalised, purged: 0 };
+		if (companies.length === 0) return { domain: normalised, purged: 0 };
+		const companyIds = companies.map((company) => company.id);
 
 		const [threads, events] = await this.db.$transaction([
-			this.db.emailThread.deleteMany({ where: { companyId: company.id } }),
-			this.db.calendarEvent.deleteMany({ where: { companyId: company.id } }),
+			this.db.emailThread.deleteMany({
+				where: { companyId: { in: companyIds } },
+			}),
+			this.db.calendarEvent.deleteMany({
+				where: { companyId: { in: companyIds } },
+			}),
 		]);
 
 		await this.stamp.recomputeAll();

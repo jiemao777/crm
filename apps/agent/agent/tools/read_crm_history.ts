@@ -2,6 +2,8 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { readCrmHistory } from "../lib/crm";
 import { focusOn } from "../lib/focus";
+import { mailReader } from "../lib/mail-identity";
+import { withReadAccess } from "../lib/read-access";
 
 export default defineTool({
 	description:
@@ -16,10 +18,16 @@ export default defineTool({
 			.default(5)
 			.describe("How many recent threads to read."),
 	}),
-	async execute({ contactId, threads }) {
+	async execute({ contactId, threads }, ctx) {
 		focusOn({ contactId });
 
-		const history = await readCrmHistory(contactId, { threads });
+		const userId = await mailReader(ctx.session);
+		const history = await withReadAccess(ctx.session, () =>
+			readCrmHistory(contactId, {
+				threads,
+				userId,
+			}),
+		);
 		if (!history) return { found: false as const, reason: "No such contact." };
 
 		const evidence =

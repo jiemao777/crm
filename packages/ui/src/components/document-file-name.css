@@ -1,0 +1,31 @@
+[data-slot="document-file-icon"] {
+	color: var(--muted-foreground);
+}
+
+[data-slot="document-file-icon"][data-kind="pdf"] {
+	color: #ed4c5c;
+}
+
+[data-slot="document-file-icon"][data-kind="image"] {
+	color: #8250cf;
+}
+
+[data-slot="document-file-icon"][data-kind="spreadsheet"] {
+	color: var(--success);
+}
+
+[data-slot="document-file-icon"][data-kind="archive"] {
+	color: var(--warning);
+}
+
+[data-slot="document-file-icon"][data-kind="document"] {
+	color: #2879cf;
+}
+
+.dark [data-slot="document-file-icon"][data-kind="image"] {
+	color: #bf9aed;
+}
+
+.dark [data-slot="document-file-icon"][data-kind="document"] {
+	color: #78b5f4;
+}

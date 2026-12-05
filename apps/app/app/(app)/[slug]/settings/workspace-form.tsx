@@ -75,7 +75,7 @@ export function WorkspaceForm() {
 		setDraft({ ...values, ...patch });
 
 	return (
-		<Card>
+		<Card variant="settings">
 			<CardHeader>
 				<CardTitle>{t("settings.workspace")}</CardTitle>
 				<CardDescription>{t("settings.workspaceDescription")}</CardDescription>

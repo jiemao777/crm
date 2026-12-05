@@ -13,14 +13,18 @@ export type TableQuery<TKey extends string> = {
 	input: ListInput<TKey>;
 };
 
-export function useTableQuery<TTab extends string, TFacet extends string>(
-	searchParams: ListSearchParams<TTab, TFacet>,
-): TableQuery<TTab | TFacet> {
+export function useTableQuery<
+	TTab extends string,
+	TFacet extends string,
+	TSearch extends string = never,
+>(
+	searchParams: ListSearchParams<TTab, TFacet, TSearch>,
+): TableQuery<TTab | TFacet | TSearch> {
 	const { parsers, config, toInput } = searchParams;
-	const { defaultDir, pageSize, tabId, facetIds, facetDefaults } = config;
+	const { defaultDir, tabId, facetIds, facetDefaults } = config;
 
 	const [state, setState] = useQueryStates(parsers);
-	const values = state as ListSearchValues<TTab | TFacet>;
+	const values = state as ListSearchValues<TTab | TFacet | TSearch>;
 
 	const page = values.page > 0 ? values.page : 1;
 	const tab = tabId ? values[tabId] : "all";
@@ -35,7 +39,9 @@ export function useTableQuery<TTab extends string, TFacet extends string>(
 		sort: values.sort,
 		dir: values.dir,
 		page,
-		pageSize,
+		pageSize: toInput(values).pageSize,
+		setPageSize: (pageSize) =>
+			setState((prev) => ({ ...prev, pageSize, page: 1 })),
 		tab,
 		tabId,
 		filters,

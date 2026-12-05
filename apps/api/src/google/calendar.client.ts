@@ -19,6 +19,7 @@ export type GoogleEvent = {
 	originalStartTime?: GoogleEventTime;
 	organizer?: { email?: string; displayName?: string; self?: boolean };
 	creator?: { email?: string; displayName?: string; self?: boolean };
+	attendeesOmitted?: boolean;
 	attendees?: {
 		email?: string;
 		displayName?: string;
@@ -26,6 +27,7 @@ export type GoogleEvent = {
 		organizer?: boolean;
 		self?: boolean;
 		resource?: boolean;
+		asyncOperation?: string;
 	}[];
 	conferenceData?: {
 		entryPoints?: { entryPointType?: string; uri?: string }[];

@@ -12,6 +12,7 @@ import type { AuthedTrpcContext } from "../trpc/context.types";
 import { AuthMiddleware } from "../trpc/middlewares/auth.middleware";
 import {
 	memberListInput,
+	setExternalAccessInput,
 	setMemberRoleInput,
 	updateWorkspaceInput,
 } from "./workspace.contracts";
@@ -43,6 +44,14 @@ export class WorkspaceRouter {
 		@Input() input: z.infer<typeof updateWorkspaceInput>,
 	) {
 		return this.workspace.update(ctx.user.id, input);
+	}
+
+	@Mutation({ input: setExternalAccessInput })
+	async setExternalAccess(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof setExternalAccessInput>,
+	) {
+		return this.workspace.setExternalAccess(ctx.user.id, input);
 	}
 
 	@Mutation({ input: setMemberRoleInput })

@@ -1,4 +1,5 @@
-import { db, EnrichmentStatus } from "@crm/db";
+import { db, EnrichmentStatus, type Prisma } from "@crm/db";
+import { assertAgentWrite } from "./access";
 import { mirrorBrandImages } from "./brand-images";
 import { brandToUpdate, filledFields, stillFillable } from "./brand-mapping";
 import { brandByDomain, researchProviderEnabled } from "./research-provider";
@@ -45,10 +46,12 @@ export async function runBrand({
 	companyId,
 	fresh = false,
 	spend = FREE,
+	taskId,
 }: {
 	companyId: string;
 	fresh?: boolean;
 	spend?: Spend;
+	taskId?: string;
 }): Promise<BrandResult> {
 	const company = await db.company.findUnique({
 		where: { id: companyId },
@@ -60,35 +63,42 @@ export async function runBrand({
 	if (!(await researchProviderEnabled())) {
 		const reason =
 			"Company research is not configured, so there is nowhere to look.";
-		await settle(companyId, EnrichmentStatus.SKIPPED, reason);
+		await settle(companyId, EnrichmentStatus.SKIPPED, reason, taskId);
 		return { enriched: false, reason };
 	}
 
 	if (!company.domain) {
-		await settle(companyId, EnrichmentStatus.SKIPPED, "No domain to look up.");
+		await settle(
+			companyId,
+			EnrichmentStatus.SKIPPED,
+			"No domain to look up.",
+			taskId,
+		);
 		return { enriched: false, reason: "No domain on this company." };
 	}
 
 	const charge = spend(2);
 	if (!charge.ok) return { enriched: false, reason: charge.reason };
 
-	await db.company.update({
-		where: { id: companyId },
-		data: {
-			enrichmentStatus: EnrichmentStatus.RUNNING,
-			enrichmentError: null,
-		},
-	});
+	await withBrandWrite(companyId, taskId, (tx) =>
+		tx.company.update({
+			where: { id: companyId },
+			data: {
+				enrichmentStatus: EnrichmentStatus.RUNNING,
+				enrichmentError: null,
+			},
+		}),
+	);
 
 	const result = await brandByDomain(company.domain, fresh ? 0 : undefined);
 
 	if (result.outcome === "skipped") {
-		await settle(companyId, EnrichmentStatus.SKIPPED, result.reason);
+		await settle(companyId, EnrichmentStatus.SKIPPED, result.reason, taskId);
 		return { enriched: false, reason: result.reason };
 	}
 
 	if (result.outcome === "failed") {
-		await settle(companyId, EnrichmentStatus.FAILED, result.reason);
+		await settle(companyId, EnrichmentStatus.FAILED, result.reason, taskId);
 		return {
 			enriched: false,
 			reason: result.reason,
@@ -100,7 +110,7 @@ export async function runBrand({
 
 	const { mirrored } = await mirrorBrandImages(companyId, update);
 
-	const filled = await db.$transaction(async (tx) => {
+	const filled = await withBrandWrite(companyId, taskId, async (tx) => {
 		const current = await tx.company.findUnique({
 			where: { id: companyId },
 			select: COMPANY_FIELDS,
@@ -169,9 +179,32 @@ async function settle(
 	companyId: string,
 	status: EnrichmentStatus,
 	error: string,
+	taskId?: string,
 ): Promise<void> {
-	await db.company.update({
-		where: { id: companyId },
-		data: { enrichmentStatus: status, enrichmentError: error },
+	await withBrandWrite(companyId, taskId, (tx) =>
+		tx.company.update({
+			where: { id: companyId },
+			data: { enrichmentStatus: status, enrichmentError: error },
+		}),
+	);
+}
+
+export async function withBrandWrite<T>(
+	companyId: string,
+	taskId: string | undefined,
+	write: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+	return db.$transaction(async (tx) => {
+		if (taskId)
+			await assertAgentWrite(
+				{
+					auth: {
+						current: { principalType: "service", attributes: { taskId } },
+					},
+				},
+				{ companyId },
+				tx,
+			);
+		return write(tx);
 	});
 }

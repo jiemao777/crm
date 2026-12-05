@@ -1,11 +1,14 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { assertAgentWrite } from "../lib/access";
+import { sharedRecordWrite } from "../lib/approval";
 import type { Evidence, EvidenceKind } from "../lib/evidence";
 import { WEIGHTS } from "../lib/evidence";
 import { recordFact } from "../lib/facts";
 import { focusOn } from "../lib/focus";
 
 export default defineTool({
+	approval: sharedRecordWrite,
 	description:
 		"Put a verified name to a CRM contact, with the evidence for it. Strong evidence writes the name; anything less becomes a suggestion for a rep. Never overwrites a name a person supplied.",
 	inputSchema: z.object({
@@ -24,17 +27,21 @@ export default defineTool({
 			.min(1),
 		sourceUrl: z.string().describe("The page a rep should open to check."),
 	}),
-	async execute(input) {
+	async execute(input, ctx) {
+		await assertAgentWrite(ctx.session, { contactId: input.contactId });
 		focusOn({ contactId: input.contactId });
 
-		const result = await recordFact({
-			contactId: input.contactId,
-			field: "name",
-			value: input.fullName,
-			evidence: input.evidence as Evidence[],
-			method: "identity",
-			sourceUrl: input.sourceUrl,
-		});
+		const result = await recordFact(
+			{
+				contactId: input.contactId,
+				field: "name",
+				value: input.fullName,
+				evidence: input.evidence as Evidence[],
+				method: "identity",
+				sourceUrl: input.sourceUrl,
+			},
+			(tx) => assertAgentWrite(ctx.session, { contactId: input.contactId }, tx),
+		);
 
 		return {
 			applied: result.applied,

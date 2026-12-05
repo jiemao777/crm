@@ -3,14 +3,12 @@
 import {
 	Table,
 	TableBody,
+	type TableDensity,
 	TableHead,
 	TableHeader,
 	TableRow,
 } from "@crm/ui/components/table";
-import {
-	ROW_ACCENT,
-	ROW_ACCENT_EXPANDABLE,
-} from "@crm/ui/lib/row-accent";
+import { ROW_ACCENT, ROW_ACCENT_EXPANDABLE } from "@crm/ui/lib/row-accent";
 import { cn } from "@crm/ui/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -37,6 +35,7 @@ export function SimpleTable({
 	columns,
 	children,
 	variant = "default",
+	density,
 	surface = "popover",
 	className,
 	containerClassName,
@@ -46,7 +45,8 @@ export function SimpleTable({
 }: {
 	columns: SimpleTableColumn[];
 	children: ReactNode;
-	variant?: "default" | "panel";
+	variant?: "default" | "panel" | "list";
+	density?: TableDensity;
 	surface?: keyof typeof PANEL_SURFACE;
 	className?: string;
 	containerClassName?: string;
@@ -58,10 +58,12 @@ export function SimpleTable({
 
 	return (
 		<Table
-			className={cn("w-full", panel && "table-fixed", className)}
+			density={density}
+			className={cn("w-full", panel && "table-fixed", variant === "list" && "text-sm", className)}
 			containerClassName={cn(
 				panel && "min-h-0 flex-1 overflow-x-hidden overflow-y-auto",
 				!panel && "rounded-lg border bg-card",
+				variant === "list" && "border-0",
 				containerClassName,
 			)}
 		>
@@ -69,7 +71,7 @@ export function SimpleTable({
 				className={cn(
 					panel && ["sticky top-0 z-10", PANEL_SURFACE[surface]],
 					!panel &&
-						"bg-muted [&_tr]:border-0 [&_tr]:shadow-[inset_0_-1px_0_var(--border)]",
+						"bg-muted [&_tr]:border-0 [&_tr]:shadow-[inset_0_-1px_0_var(--table-divider)]",
 					headerClassName,
 				)}
 			>
@@ -81,6 +83,7 @@ export function SimpleTable({
 							className={cn(
 								headerHeight ?? "h-9",
 								"px-3 font-normal text-muted-foreground",
+								variant === "list" && "h-10 bg-table-header font-semibold",
 								column.width,
 								ALIGN_CLASS[column.align ?? "left"],
 								column.className,
@@ -100,6 +103,8 @@ export function SimpleTableRow({
 	clickable,
 	expandable,
 	className,
+	tabIndex,
+	onKeyDown,
 	...props
 }: ComponentProps<typeof TableRow> & {
 	clickable?: boolean;
@@ -107,6 +112,19 @@ export function SimpleTableRow({
 }) {
 	return (
 		<TableRow
+			tabIndex={tabIndex ?? (clickable ? 0 : undefined)}
+			onKeyDown={(event) => {
+				onKeyDown?.(event);
+				if (
+					!event.defaultPrevented &&
+					clickable &&
+					event.target === event.currentTarget &&
+					(event.key === "Enter" || event.key === " ")
+				) {
+					event.preventDefault();
+					event.currentTarget.click();
+				}
+			}}
 			className={cn(
 				"hover:bg-transparent",
 				clickable && (expandable ? ROW_ACCENT_EXPANDABLE : ROW_ACCENT),

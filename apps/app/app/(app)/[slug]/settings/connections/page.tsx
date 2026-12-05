@@ -1,3 +1,7 @@
+import {
+	SettingsContent,
+	SettingsSection,
+} from "@crm/ui/components/settings-workspace";
 import type { Metadata } from "next";
 import {
 	PageShell,
@@ -12,7 +16,9 @@ import { getRequestTranslation } from "@/lib/i18n-server";
 import { requireSession } from "@/lib/session";
 import { HydrateClient } from "@/lib/trpc/hydrate";
 import { getServerQueryClient, getServerTrpc } from "@/lib/trpc/server";
+import { SettingsSectionLinks } from "../settings-section-links";
 import { GoogleConnection } from "./google-connection";
+import { MailSharing } from "./mail-sharing";
 import { ZohoConnection } from "./zoho-connection";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,7 +30,7 @@ export default async function ConnectionsSettingsPage({
 }: {
 	searchParams: Promise<{ error?: string | string[] }>;
 }) {
-	await requireSession();
+	const session = await requireSession();
 
 	const trpc = getServerTrpc();
 	const queryClient = getServerQueryClient();
@@ -32,7 +38,6 @@ export default async function ConnectionsSettingsPage({
 	const [{ error }] = await Promise.all([
 		searchParams,
 		queryClient.prefetchQuery(trpc.google.status.queryOptions()),
-		queryClient.prefetchQuery(trpc.google.zohoStatus.queryOptions()),
 	]);
 
 	return (
@@ -50,12 +55,20 @@ export default async function ConnectionsSettingsPage({
 
 			<PageShellContent>
 				<HydrateClient>
-					<div className="flex max-w-3xl flex-col gap-6">
-						<GoogleConnection
-							connectError={Array.isArray(error) ? error[0] : error}
-						/>
-						<ZohoConnection />
-					</div>
+					<SettingsContent>
+						<SettingsSectionLinks page="connections" />
+						<SettingsSection id="settings-gmail">
+							<GoogleConnection
+								connectError={Array.isArray(error) ? error[0] : error}
+							/>
+						</SettingsSection>
+						<SettingsSection id="settings-zoho">
+							<ZohoConnection />
+						</SettingsSection>
+						<SettingsSection id="settings-sharing">
+							<MailSharing userId={session.user.id} />
+						</SettingsSection>
+					</SettingsContent>
 				</HydrateClient>
 			</PageShellContent>
 		</PageShell>

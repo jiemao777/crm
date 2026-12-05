@@ -1,0 +1,20 @@
+{
+  "passed": 13,
+  "checks": [
+    "authenticated recovery history hydrates with persisted acceptance",
+    "full application snapshot exposes private attachment download links",
+    "opened snapshot keeps keyboard focus inside an active dialog",
+    "sync health reads the actual authenticated provider status",
+    "UID continuity loss is visible without silently resetting sync",
+    "a mailbox requiring reconnection cannot be refreshed from the health dialog",
+    "an incomplete refresh does not announce success",
+    "refresh preserves the paused UID cursor",
+    "full app conflict retains unsaved browser content",
+    "native clipboard result never discards the local draft",
+    "390px application viewport has no page-level horizontal overflow",
+    "narrow recovery dialog stays within the viewport",
+    "narrow checks use an actual iframe browsing viewport"
+  ],
+  "clipboardResult": "native write succeeded",
+  "captureWarnings": []
+}

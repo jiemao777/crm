@@ -1,61 +1,107 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import type { MessageStreamEvent, SessionState } from "eve/client";
+import type { ClientSessionState, SessionStreamEvent } from "eve/client";
 import { recordCopy, recordFilter, recordHeader } from "../lib/agent-record";
-import { classify, composerState, eventsOf } from "../lib/agent-session";
+import {
+	archivedEvents,
+	classify,
+	composerState,
+	eventsOf,
+} from "../lib/agent-session";
 
 const NOW = Date.parse("2026-08-01T12:00:00.000Z");
+const AT = "2026-08-01T12:00:00.000Z";
 
 const event = (
+	line: number,
 	type: string,
-	at: string = "2026-08-01T12:00:00.000Z",
-): MessageStreamEvent =>
-	({ type, data: {}, meta: { id: `evt_${type}`, at } }) as MessageStreamEvent;
+	data: Record<string, unknown> = {},
+	at: string = AT,
+): SessionStreamEvent =>
+	({
+		type,
+		data,
+		meta: { at, endOfLine: true, position: { line, index: 0 } },
+	}) as unknown as SessionStreamEvent;
 
-const parked: SessionState = {
-	sessionId: "wrun_1",
-	continuationToken: "eve:live",
-	streamIndex: 3,
-};
+const started = event(0, "session.started");
+const turnStarted = (at: string = AT) =>
+	event(1, "turn.started", { turnId: "t1" }, at);
+const turnSettled = (outcome: string) =>
+	event(2, "turn.settled", { turnId: "t1", outcome });
 
-const unparked: SessionState = { sessionId: "wrun_1", streamIndex: 3 };
+const session: ClientSessionState = { sessionId: "ses_1", streamIndex: 3 };
 
 describe("classify", () => {
-	it("trusts the token over any reading of the events", () => {
-		expect(classify(parked, [event("message.appended")], NOW)).toBe("ready");
+	it("is ready once every turn has settled", () => {
+		expect(classify([started, turnStarted(), turnSettled("completed")], NOW)).toBe(
+			"ready",
+		);
+		expect(classify([started, turnStarted(), turnSettled("cancelled")], NOW)).toBe(
+			"ready",
+		);
+		expect(classify([started], NOW)).toBe("ready");
 	});
 
-	it("knows a terminal session cannot be continued", () => {
-		expect(classify(unparked, [event("session.completed")], NOW)).toBe("ended");
-		expect(classify(unparked, [event("session.failed")], NOW)).toBe("ended");
+	it("knows an ended session cannot be continued", () => {
+		expect(
+			classify(
+				[
+					started,
+					turnStarted(),
+					turnSettled("completed"),
+					event(3, "session.ended", { outcome: "completed" }),
+				],
+				NOW,
+			),
+		).toBe("ended");
 	});
 
-	it("reads a turn still emitting as working", () => {
-		const recent = event("message.appended", "2026-08-01T11:59:30.000Z");
-
-		expect(classify(unparked, [recent], NOW)).toBe("working");
-	});
-
-	it("retires a turn that stopped mid-sentence", () => {
-		const stalled = event("message.appended", "2026-08-01T11:50:00.000Z");
-
-		expect(classify(unparked, [stalled], NOW)).toBe("ended");
-	});
-
-	it("does not retire a live turn for want of a timestamp", () => {
-		const undated = { type: "step.started", data: {}, meta: { id: "x" } };
-
-		expect(classify(unparked, [undated as MessageStreamEvent], NOW)).toBe(
+	it("reads a turn still running as working", () => {
+		expect(classify([started, turnStarted("2026-08-01T11:59:30.000Z")], NOW)).toBe(
 			"working",
+		);
+	});
+
+	it("retires a turn that went quiet", () => {
+		expect(classify([started, turnStarted("2026-08-01T11:50:00.000Z")], NOW)).toBe(
+			"ended",
 		);
 	});
 });
 
+describe("archivedEvents", () => {
+	it("passes v27 archive rows through in order", () => {
+		const rows = [started, turnStarted()];
+		expect(archivedEvents(rows)).toEqual(rows);
+	});
+
+	it("converts a legacy v26 archive", () => {
+		const converted = archivedEvents([
+			{
+				type: "session.started",
+				data: {},
+				meta: { id: "e0", at: AT },
+			},
+		]);
+		expect(converted[0]?.type).toBe("session.started");
+		expect(converted[0]?.meta.position.line).toBe(0);
+	});
+
+	it("shows nothing rather than failing on an unreadable archive", () => {
+		expect(archivedEvents([{ type: "turn.completed", data: {}, meta: {} }])).toEqual(
+			[],
+		);
+		expect(archivedEvents([])).toEqual([]);
+	});
+});
+
 describe("the composer", () => {
-	it("takes input on a parked thread, and on one not started yet", () => {
-		expect(
-			composerState({ status: "ready", session: parked, events: [] }, false),
-		).toEqual({ locked: false, ended: false });
+	it("takes input on a settled thread, and on one not started yet", () => {
+		expect(composerState({ status: "ready", session, events: [] }, false)).toEqual({
+			locked: false,
+			ended: false,
+		});
 		expect(composerState({ status: "new" }, false)).toEqual({
 			locked: false,
 			ended: false,
@@ -68,20 +114,16 @@ describe("the composer", () => {
 
 	it("holds input while a turn is in flight, from either side", () => {
 		expect(
-			composerState({ status: "ready", session: parked, events: [] }, true)
-				.locked,
+			composerState({ status: "ready", session, events: [] }, true).locked,
 		).toBe(true);
 		expect(
-			composerState(
-				{ status: "working", session: unparked, events: [] },
-				false,
-			),
+			composerState({ status: "working", session, events: [] }, false),
 		).toEqual({ locked: true, ended: false });
 	});
 
 	it("says an ended thread is ended rather than merely busy", () => {
 		expect(
-			composerState({ status: "ended", session: unparked, events: [] }, false),
+			composerState({ status: "ended", session, events: [] }, false),
 		).toEqual({ locked: true, ended: true });
 	});
 
@@ -95,12 +137,10 @@ describe("the composer", () => {
 
 describe("eventsOf", () => {
 	it("renders the transcript in every state that has one", () => {
-		const events = [event("message.completed")];
+		const events = [started];
 
 		expect(eventsOf({ status: "offline", events })).toEqual(events);
-		expect(eventsOf({ status: "ended", session: unparked, events })).toEqual(
-			events,
-		);
+		expect(eventsOf({ status: "ended", session, events })).toEqual(events);
 		expect(eventsOf({ status: "new" })).toEqual([]);
 		expect(eventsOf(undefined)).toEqual([]);
 	});

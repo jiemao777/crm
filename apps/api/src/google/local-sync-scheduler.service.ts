@@ -7,6 +7,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import type { EnvironmentVariables } from "../config/env.validation";
 import { GoogleSyncService } from "./google-sync.service";
+import { ProviderDraftSyncService } from "./provider-draft-sync.service";
 
 export const LOCAL_SYNC_INTERVAL_MS = 5 * 60_000;
 
@@ -21,21 +22,30 @@ export class LocalSyncSchedulerService
 	constructor(
 		private readonly sync: GoogleSyncService,
 		private readonly config: ConfigService<EnvironmentVariables, true>,
+		private readonly providerDrafts?: ProviderDraftSyncService,
 	) {}
 
 	onApplicationBootstrap(): void {
-		if (this.config.get("NODE_ENV", { infer: true }) !== "development") {
+		const explicit = this.config.get("MAIL_AUTO_SYNC_ENABLED", { infer: true });
+		if (
+			explicit === "false" ||
+			(explicit !== "true" &&
+				this.config.get("NODE_ENV", { infer: true }) !== "development")
+		) {
 			return;
 		}
 
+		const intervalMs =
+			(this.config.get("MAIL_SYNC_INTERVAL_SECONDS", { infer: true }) ||
+				LOCAL_SYNC_INTERVAL_MS / 1000) * 1000;
 		this.timer = setInterval(() => {
 			this.scheduleRun();
-		}, LOCAL_SYNC_INTERVAL_MS);
+		}, intervalMs);
 		this.timer.unref();
 
 		this.logger.log({
 			message: "Local mailbox sync scheduled",
-			intervalMs: LOCAL_SYNC_INTERVAL_MS,
+			intervalMs,
 		});
 		this.scheduleRun();
 	}
@@ -57,7 +67,19 @@ export class LocalSyncSchedulerService
 
 	private async run(): Promise<void> {
 		try {
-			await this.sync.runDue();
+			if (
+				this.config.get("MAIL_AUTO_SYNC_ENABLED", { infer: true }) === "true"
+			) {
+				const drafts =
+					this.config.get("MAIL_DRAFT_SYNC_ENABLED", { infer: true }) !==
+					"false";
+				const results = await Promise.allSettled([
+					this.sync.runMailDue(),
+					drafts ? this.providerDrafts?.pull() : undefined,
+				]);
+				if (results.some((result) => result.status === "rejected"))
+					this.logger.warn("A mailbox sync task did not complete");
+			} else await this.sync.runDue();
 		} catch (error) {
 			this.logger.error(
 				{ message: "Local mailbox sync failed" },

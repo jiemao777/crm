@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@crm/ui/components/badge";
 import { EmptyCellValue } from "@crm/ui/components/empty-cell";
 import { formatMoney } from "@crm/ui/lib/format";
 import { useQuery } from "@tanstack/react-query";
@@ -8,6 +9,7 @@ import {
 	closingWindowLabel,
 } from "@/components/crm/closing-window";
 import { CompanyCell } from "@/components/crm/company-cell";
+import { CustomerWorkspace } from "@/components/crm/customer-workspace";
 import {
 	DEAL_STAGE_OPTIONS,
 	dealStageLabel,
@@ -53,7 +55,16 @@ const makeColumns = (
 		header: t("deal.customer"),
 		sortable: true,
 		width: "w-[18%]",
-		cell: (row) => <CompanyCell company={row.company} />,
+		cell: (row) => (
+			<span className="flex min-w-0 items-center gap-2">
+				<CompanyCell company={row.company} />
+				{row.company.poolState === "PUBLIC" ? (
+					<Badge variant="outline" className="shrink-0">
+						{t("deal.publicPool")}
+					</Badge>
+				) : null}
+			</span>
+		),
 	},
 	{
 		id: "stage",
@@ -74,7 +85,7 @@ const makeColumns = (
 				<EmptyCellValue />
 			) : (
 				<span className="tabular-nums">
-					{formatMoney(row.amountCents, row.currency)}
+					{formatMoney(row.amountCents, row.currency, locale)}
 				</span>
 			),
 	},
@@ -183,42 +194,46 @@ export function DealsTable() {
 	const openValueText =
 		openValue && openValue.length > 0
 			? openValue
-					.map((entry) => formatMoney(entry.valueCents, entry.currency))
+					.map((entry) => formatMoney(entry.valueCents, entry.currency, locale))
 					.join(" + ")
 			: undefined;
 
 	return (
-		<DataTable
-			query={query}
-			search={<ListSearch placeholder={t("deal.search")} />}
-			columns={makeColumns(t, language, locale)}
-			rows={deals.data?.rows ?? []}
-			total={deals.data?.total ?? 0}
-			facetCounts={facetCounts}
-			facets={facets}
-			tabs={{
-				id: "status",
-				allLabel: t("deal.all"),
-				options: [
-					{ value: "open", label: t("deal.active") },
-					{ value: "closed", label: t("deal.closed") },
-				],
-			}}
-			getRowId={(row) => row.id}
-			loading={deals.isFetching}
-			onRowHover={(row) => prefetchRecord({ kind: "deal", id: row.id })}
-			onRowClick={(row) => openRecord({ kind: "deal", id: row.id })}
-			empty={t("deal.empty")}
-			meta={
-				openValueText === undefined ? undefined : (
-					<span>
-						{t("deal.pipelineMeta", {
-							count: deals.data?.total ?? 0,
-							amount: openValueText,
-						})}
-					</span>
-				)
-			}
-		/>
+		<CustomerWorkspace query={query} facets={facets} counts={facetCounts}>
+			<DataTable
+				surface="plain"
+				density="compact"
+				query={query}
+				search={<ListSearch placeholder={t("deal.search")} />}
+				columns={makeColumns(t, language, locale)}
+				rows={deals.data?.rows ?? []}
+				total={deals.data?.total ?? 0}
+				facetCounts={facetCounts}
+				facets={facets}
+				tabs={{
+					id: "status",
+					allLabel: t("deal.all"),
+					options: [
+						{ value: "open", label: t("deal.active") },
+						{ value: "closed", label: t("deal.closed") },
+					],
+				}}
+				getRowId={(row) => row.id}
+				loading={deals.isFetching}
+				onRowHover={(row) => prefetchRecord({ kind: "deal", id: row.id })}
+				onRowClick={(row) => openRecord({ kind: "deal", id: row.id })}
+				empty={t("deal.empty")}
+				meta={
+					openValueText === undefined ? undefined : (
+						<span>
+							{t("deal.pipelineMeta", {
+								count: deals.data?.total ?? 0,
+								amount: openValueText,
+							})}
+						</span>
+					)
+				}
+			/>
+		</CustomerWorkspace>
 	);
 }

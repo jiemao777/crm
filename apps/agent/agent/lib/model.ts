@@ -5,6 +5,7 @@ import { db } from "@crm/db";
 import { DEFAULT_AGENT_MODEL, readAgentModel } from "@crm/db/settings";
 import type { LanguageModel } from "ai";
 import { configuredAgentModel } from "./model-provider";
+import { requireWorkspaceAi } from "./workspace-ai";
 
 const apiKey = process.env.ZAI_API_KEY?.trim();
 const baseURL = process.env.ZAI_API_BASE_URL?.trim();
@@ -26,6 +27,14 @@ export interface ModelSelection {
 
 export type RuntimeModel = string | LanguageModel;
 
+export function lowReasoningForOpenCodeFlash(model: RuntimeModel) {
+	return typeof model !== "string" &&
+		model.provider === "crm.opencode.chat" &&
+		model.modelId === "deepseek-v4.1-flash"
+		? "low"
+		: undefined;
+}
+
 export function customProviderConfigured(): boolean {
 	return provider !== null;
 }
@@ -42,6 +51,7 @@ export function fallbackModel(): RuntimeModel {
 }
 
 export async function activeModel(): Promise<RuntimeModel> {
+	await requireWorkspaceAi();
 	const configured = await configuredAgentModel();
 	if (configured) return configured.model;
 	const selection = await selectedModel();

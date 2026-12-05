@@ -1,0 +1,39 @@
+[data-slot="timeline-marker"][data-tone="mail"] {
+	--marker-color: #089bb8;
+	--marker-background: #d8f2f7;
+}
+
+[data-slot="timeline-marker"][data-tone="note"] {
+	--marker-color: #1769d2;
+	--marker-background: #e6f0ff;
+}
+
+[data-slot="timeline-marker"][data-tone="call"] {
+	--marker-color: #168249;
+	--marker-background: #e0f4e8;
+}
+
+[data-slot="timeline-marker"][data-tone="meeting"] {
+	--marker-color: #a7600c;
+	--marker-background: #fff0d8;
+}
+
+[data-slot="timeline-marker"][data-tone="automation"] {
+	--marker-color: #8250cf;
+	--marker-background: #f0e8fc;
+}
+
+[data-slot="timeline-marker"][data-tone="change"] {
+	--marker-color: var(--muted-foreground);
+	--marker-background: var(--muted);
+}
+
+[data-slot="timeline-marker"]:not([data-tone="default"]) {
+	color: var(--marker-color);
+	background-color: var(--marker-background);
+}
+
+.dark [data-slot="timeline-marker"]:not([data-tone="default"]):not([data-tone="change"]) {
+	color: color-mix(in srgb, var(--marker-color) 55%, white);
+	background-color: color-mix(in srgb, var(--marker-color) 22%, var(--card));
+}

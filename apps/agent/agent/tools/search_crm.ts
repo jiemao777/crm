@@ -1,6 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { searchCrm } from "../lib/lookup";
+import { withReadAccess } from "../lib/read-access";
 
 export default defineTool({
 	description:
@@ -10,7 +11,7 @@ export default defineTool({
 			.string()
 			.min(2)
 			.describe(
-				"A name, an email address, a domain, or part of one. 'Comp AI', 'marchetti', 'fernhill.com'.",
+				"A name, an email address, a domain, or part of one. 'Northstar Trading', 'marchetti', 'fernhill.com'.",
 			),
 		kinds: z
 			.array(z.enum(["contact", "company", "deal"]))
@@ -18,8 +19,10 @@ export default defineTool({
 			.describe("Narrow the search. Defaults to all three."),
 		limit: z.number().int().min(1).max(25).default(10),
 	}),
-	async execute({ query, kinds, limit }) {
-		const result = await searchCrm(query, { kinds, limit });
+	async execute({ query, kinds, limit }, ctx) {
+		const result = await withReadAccess(ctx.session, () =>
+			searchCrm(query, { kinds, limit }),
+		);
 
 		return {
 			...result,

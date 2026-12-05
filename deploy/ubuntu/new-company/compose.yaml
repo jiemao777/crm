@@ -1,0 +1,94 @@
+x-runtime: &runtime
+  NODE_ENV: production
+  APP_TITLE: ${CRM_TITLE:?}
+  APP_URL: ${CRM_ORIGIN:?}
+  API_URL: ${CRM_ORIGIN:?}
+  DATABASE_URL: postgresql://crm:${CRM_DB_SECRET:?}@db:5432/crm
+  AUTH_COOKIE_PREFIX: ${CRM_PROJECT:?}
+  BETTER_AUTH_SECRET: ${CRM_AUTH_SECRET:?}
+  ALLOWED_SIGN_IN: ${CRM_EMAIL:?}
+  CREDENTIALS_ENCRYPTION_KEY: ${CRM_ENCRYPTION_KEY:?}
+  AGENT_BRIDGE_SECRET: ${CRM_BRIDGE_SECRET:?}
+  AGENT_URL: http://assistant:2000
+  MAIL_AUTO_SYNC_ENABLED: "false"
+  MAIL_SEND_QUEUE_ENABLED: "false"
+  MAIL_SENDING_ENABLED: "false"
+  AGENT_BACKGROUND_TASKS_ENABLED: "false"
+  CUSTOMER_DOCUMENT_STORAGE_DIR: /data/documents
+  PRODUCT_IMAGE_STORAGE_DIR: /data/products
+  MAIL_IMPORT_STORAGE_DIR: /data/mail-imports
+  CUSTOMER_EXPORT_STORAGE_DIR: /data/exports
+  TZ: Asia/Shanghai
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: crm
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${CRM_DB_SECRET:?}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "crm", "-d", "crm"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+  api:
+    image: ${CRM_PROJECT:?}-core
+    build:
+      context: ../../..
+      dockerfile: deploy/ubuntu/new-company/Dockerfile
+      target: core
+      args: &build_args
+        CRM_ORIGIN: ${CRM_ORIGIN:?}
+        CRM_TITLE: ${CRM_TITLE:?}
+    working_dir: /srv/crm/apps/api
+    command: [bun, src/main.ts]
+    environment:
+      <<: *runtime
+      PORT: "3001"
+    volumes: [files:/data]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+  web:
+    image: ${CRM_PROJECT:?}-core
+    working_dir: /srv/crm/apps/app
+    command: [node, node_modules/next/dist/bin/next, start, --hostname, 0.0.0.0, --port, "3000"]
+    environment:
+      <<: *runtime
+      API_URL: http://api:3001
+    restart: unless-stopped
+  gateway:
+    image: caddy:2-alpine
+    ports: ["${CRM_IP:?}:${CRM_PORT:?}:8443"]
+    environment:
+      CRM_IP: ${CRM_IP:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    restart: unless-stopped
+  assistant:
+    profiles: [assistant]
+    image: ${CRM_PROJECT:?}-assistant
+    build:
+      context: ../../..
+      dockerfile: deploy/ubuntu/new-company/Dockerfile
+      target: assistant
+      args: *build_args
+    working_dir: /srv/crm/apps/agent
+    command: [node, node_modules/eve/bin/eve.js, start, --host, 0.0.0.0, --port, "2000"]
+    environment:
+      <<: *runtime
+      API_URL: http://api:3001
+    volumes:
+      - workflows:/srv/crm/apps/agent/.eve/.workflow-data
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+volumes:
+  database:
+  files:
+  certificates:
+  workflows:

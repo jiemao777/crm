@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseLabelProvider } from "@crm/ui/components/close-label";
 import {
 	createContext,
 	type ReactNode,
@@ -40,7 +41,7 @@ export function LanguageProvider({
 
 	const setLanguage = useCallback(async (next: Language) => {
 		setLanguageState(next);
-		document.documentElement.lang = next === "zh" ? "zh-CN" : "en";
+		document.documentElement.lang = localeFor(next);
 		const writeLegacyCookie = () => {
 			const secure = window.location.protocol === "https:" ? "; Secure" : "";
 			Reflect.set(
@@ -82,7 +83,9 @@ export function LanguageProvider({
 
 	return (
 		<LanguageContext.Provider value={value}>
-			{children}
+			<CloseLabelProvider label={t("common.close")}>
+				{children}
+			</CloseLabelProvider>
 		</LanguageContext.Provider>
 	);
 }

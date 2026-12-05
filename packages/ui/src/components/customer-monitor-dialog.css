@@ -1,0 +1,42 @@
+[data-customer-monitor] {
+  width: 800px;
+  max-width: calc(100vw - 32px);
+  padding: 0;
+  gap: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+[data-customer-monitor] > [data-slot="dialog-header"] {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+}
+[data-customer-monitor] [data-slot="dialog-title"] {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+[data-customer-monitor] > div:not([data-slot]) {
+  padding: 16px 24px;
+}
+[data-customer-monitor] > [data-slot="dialog-footer"] {
+  margin: 0;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+}
+[data-customer-monitor] [data-monitor-compare] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+[data-customer-monitor] [data-monitor-compare] > :first-child {
+  padding: 12px 16px;
+  background: var(--muted);
+}
+[data-customer-monitor] [data-monitor-compare] > :last-child {
+  padding: 12px 16px;
+  background: var(--customer-selection);
+}
+[data-customer-monitor] [data-monitor-compare="header"] {
+  margin-top: 16px;
+}

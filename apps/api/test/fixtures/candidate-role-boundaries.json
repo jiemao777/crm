@@ -1,0 +1,378 @@
+{
+	"teams": [
+		{
+			"id": "k-root",
+			"parentId": null,
+			"name": "k-root"
+		},
+		{
+			"id": "k-probiotics",
+			"parentId": "k-root",
+			"name": "k-probiotics"
+		},
+		{
+			"id": "k-yuejin",
+			"parentId": "k-probiotics",
+			"name": "k-yuejin"
+		}
+	],
+	"roles": [
+		{
+			"id": "k-ordinary",
+			"name": "k-ordinary",
+			"grants": [
+				{
+					"resource": "company",
+					"action": "read",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "create",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "update",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "assign",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "cancel_following",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "share",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "merge",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "bulk_followup",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "download",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "delete_document",
+					"scope": "own"
+				},
+				{
+					"resource": "company",
+					"action": "duplicate_search",
+					"scope": "all"
+				},
+				{
+					"resource": "company",
+					"action": "create_public_group_customer",
+					"scope": "all"
+				},
+				{
+					"resource": "contact",
+					"action": "read",
+					"scope": "own"
+				},
+				{
+					"resource": "contact",
+					"action": "create",
+					"scope": "own"
+				},
+				{
+					"resource": "contact",
+					"action": "update",
+					"scope": "own"
+				},
+				{
+					"resource": "contact",
+					"action": "delete",
+					"scope": "own"
+				},
+				{
+					"resource": "contact",
+					"action": "assign",
+					"scope": "own"
+				},
+				{
+					"resource": "followup",
+					"action": "read",
+					"scope": "own"
+				},
+				{
+					"resource": "followup",
+					"action": "create",
+					"scope": "own"
+				},
+				{
+					"resource": "followup",
+					"action": "update",
+					"scope": "own"
+				},
+				{
+					"resource": "followup",
+					"action": "delete",
+					"scope": "own"
+				},
+				{
+					"resource": "followup",
+					"action": "complete",
+					"scope": "own"
+				},
+				{
+					"resource": "mail",
+					"action": "read",
+					"scope": "own"
+				},
+				{
+					"resource": "mail",
+					"action": "create",
+					"scope": "own"
+				},
+				{
+					"resource": "mail",
+					"action": "update",
+					"scope": "own"
+				},
+				{
+					"resource": "mail",
+					"action": "delete",
+					"scope": "own"
+				},
+				{
+					"resource": "mail",
+					"action": "send",
+					"scope": "own"
+				},
+				{
+					"resource": "mail",
+					"action": "download",
+					"scope": "own"
+				},
+				{
+					"resource": "mail",
+					"action": "intake",
+					"scope": "own"
+				},
+				{
+					"resource": "mail",
+					"action": "purge",
+					"scope": "own"
+				},
+				{
+					"resource": "mail",
+					"action": "export",
+					"scope": "own"
+				},
+				{
+					"resource": "user",
+					"action": "read",
+					"scope": "all"
+				},
+				{
+					"resource": "product",
+					"action": "read",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "read",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "create",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "update",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "claim",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "download",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "delete_document",
+					"scope": "all"
+				}
+			]
+		},
+		{
+			"id": "k-manager",
+			"name": "k-manager",
+			"grants": [
+				{
+					"resource": "company",
+					"action": "read",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "create",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "update",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "assign",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "reassign",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "remove_follower",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "release",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "cancel_following",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "share",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "merge",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "bulk_followup",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "download",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "company",
+					"action": "delete_document",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "contact",
+					"action": "read",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "contact",
+					"action": "create",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "contact",
+					"action": "update",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "contact",
+					"action": "assign",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "followup",
+					"action": "read",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "followup",
+					"action": "create",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "followup",
+					"action": "update",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "mail",
+					"action": "read",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "mail",
+					"action": "download",
+					"scope": "managed_department_tree"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "read",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "create",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "update",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "delete",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "assign",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "claim",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "download",
+					"scope": "all"
+				},
+				{
+					"resource": "customer_pool",
+					"action": "delete_document",
+					"scope": "all"
+				}
+			]
+		}
+	]
+}

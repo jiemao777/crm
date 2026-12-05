@@ -1,0 +1,120 @@
+[data-slot="mail-state-badge"] {
+	border-color: transparent;
+}
+
+[data-slot="mail-state-badge"][data-tone="reply"] {
+	background: #edf4ff;
+	color: #1756bc;
+}
+
+[data-slot="mail-state-badge"][data-tone="waiting"] {
+	background: var(--muted);
+	color: var(--muted-foreground);
+}
+
+[data-slot="mail-state-badge"][data-tone="done"] {
+	background: #edf8f1;
+	color: #227044;
+}
+
+[data-slot="mail-state-badge"][data-tone="due"] {
+	background: #fff4e5;
+	color: #955000;
+}
+
+[data-slot="mail-state-badge"][data-tone="error"] {
+	background: #fff0ef;
+	color: var(--destructive);
+}
+
+[data-slot="mail-sync-dot"] {
+	background: var(--muted-foreground);
+}
+
+[data-slot="mail-sync-indicator"][data-tone="healthy"] [data-slot="mail-sync-dot"] {
+	background: #2b8a57;
+}
+
+[data-slot="mail-sync-indicator"][data-tone="pending"] [data-slot="mail-sync-dot"] {
+	background: var(--primary);
+}
+
+[data-slot="mail-sync-indicator"][data-tone="error"] {
+	color: var(--destructive);
+}
+
+[data-slot="mail-sync-indicator"][data-tone="error"] [data-slot="mail-sync-dot"] {
+	background: var(--destructive);
+}
+
+[data-slot="mail-attachment-surface"] {
+	background: var(--muted);
+	color: var(--muted-foreground);
+	transition: background-color 150ms, border-color 150ms, color 150ms;
+}
+
+[data-slot="mail-attachment-surface"]:is(:hover, :focus-within) {
+	background: var(--accent);
+	border-color: var(--ring);
+	color: var(--primary);
+}
+
+[data-slot="mail-attachment-surface"] a:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.mail-workspace [data-mail-work-focus][data-attention="true"] svg,
+.mail-workspace [data-mail-work-focus][data-attention="true"] > span:last-child {
+	color: var(--mail-interaction-text);
+}
+
+.mail-workspace [data-mail-work-focus="due"][data-attention="true"] svg,
+.mail-workspace [data-mail-work-focus="due"][data-attention="true"] > span:last-child {
+	color: #955000;
+}
+
+.dark [data-slot="mail-state-badge"][data-tone="reply"] {
+	background: #172941;
+	color: #a9cbff;
+}
+
+.dark [data-slot="mail-unread-mark"] {
+	background: var(--ring);
+}
+
+.dark [data-slot="mail-sync-indicator"][data-tone="healthy"] [data-slot="mail-sync-dot"] {
+	background: #91d9ad;
+}
+
+.dark [data-slot="mail-state-badge"][data-tone="done"] {
+	background: #183426;
+	color: #91d9ad;
+}
+
+.dark [data-slot="mail-state-badge"][data-tone="due"] {
+	background: #382b19;
+	color: #edbf7b;
+}
+
+.dark [data-slot="mail-state-badge"][data-tone="error"] {
+	background: #3a201f;
+	color: #ffaaa3;
+}
+
+.dark [data-slot="mail-sync-indicator"][data-tone="error"] {
+	color: #ffaaa3;
+}
+
+.dark [data-slot="mail-sync-indicator"][data-tone="error"] [data-slot="mail-sync-dot"] {
+	background: #ffaaa3;
+}
+
+.dark [data-slot="mail-attachment-surface"]:is(:hover, :focus-within) {
+	color: var(--ring);
+}
+
+.dark .mail-workspace [data-mail-work-focus="due"][data-attention="true"] svg,
+.dark .mail-workspace [data-mail-work-focus="due"][data-attention="true"] > span:last-child {
+	color: #edbf7b;
+}

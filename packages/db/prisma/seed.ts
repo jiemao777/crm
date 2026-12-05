@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
 import { mirror } from "../src/blob";
 import { db } from "../src/client";
+import { reserveCustomerNumber } from "../src/customer-number";
 import { resolveFavicon } from "../src/favicon";
+import { Prisma } from "../src/generated/prisma/client";
 import { ActivityType, DealStage } from "../src/generated/prisma/enums";
 
 function makeRandom(seed: number): () => number {
@@ -40,9 +43,9 @@ function daysFromNow(days: number, jitterHours = 0): Date {
 }
 
 const OWNERS = [
-	{ name: "Ada Okafor", email: "ada@trycomp.ai" },
-	{ name: "Marcus Lindqvist", email: "marcus@trycomp.ai" },
-	{ name: "Priya Raman", email: "priya@trycomp.ai" },
+	{ name: "Ada Okafor", email: "ada@example.test" },
+	{ name: "Marcus Lindqvist", email: "marcus@example.test" },
+	{ name: "Priya Raman", email: "priya@example.test" },
 ] as const;
 
 type SeedCompany = {
@@ -360,22 +363,43 @@ async function seedCompanies(
 	const companies = [];
 
 	for (const company of COMPANIES) {
-		const row = await db.company.upsert({
-			where: { domain: company.domain },
-			create: {
-				name: company.name,
-				domain: company.domain,
-				website: `https://${company.domain}`,
-				industry: company.industry,
-				city: company.city,
-				country: company.country,
-				countryCode: company.countryCode,
-				ownerId: pick(ownerIds),
-				createdAt: daysFromNow(-integer(30, 400), 12),
+		const row = await db.$transaction(
+			async (tx) => {
+				await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`customer-directory:${company.domain}`}))`;
+				const matches = await tx.company.findMany({
+					where: { domain: company.domain },
+					take: 2,
+					select: { id: true },
+				});
+				if (matches.length > 1)
+					throw new Error(`Seed domain is ambiguous: ${company.domain}`);
+				const existing = matches[0];
+				const id =
+					existing?.id ??
+					`seed-company-${createHash("sha256").update(company.domain).digest("hex").slice(0, 24)}`;
+				return tx.company.upsert({
+					where: { id },
+					create: {
+						id,
+						customerNumber: existing
+							? undefined
+							: await reserveCustomerNumber(tx),
+						name: company.name,
+						domain: company.domain,
+						website: `https://${company.domain}`,
+						industry: company.industry,
+						city: company.city,
+						country: company.country,
+						countryCode: company.countryCode,
+						ownerId: pick(ownerIds),
+						createdAt: daysFromNow(-integer(30, 400), 12),
+					},
+					update: {},
+					select: { id: true, name: true, domain: true, iconUrl: true },
+				});
 			},
-			update: {},
-			select: { id: true, name: true, domain: true, iconUrl: true },
-		});
+			{ isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+		);
 		companies.push({ ...row, domain: row.domain ?? company.domain });
 	}
 
@@ -427,21 +451,41 @@ async function seedContacts(
 			if (used.has(email)) continue;
 			used.add(email);
 
-			const contact = await db.contact.upsert({
-				where: { email },
-				create: {
-					firstName,
-					lastName,
-					email,
-					title: pick(TITLES),
-					phone: chance(0.4) ? `+1 415 555 ${integer(1000, 9999)}` : null,
-					companyId: company.id,
-					ownerId: pick(ownerIds),
-					createdAt: daysFromNow(-integer(10, 300), 12),
+			const contact = await db.$transaction(
+				async (tx) => {
+					await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`customer-contact-directory:${email}`}))`;
+					const matches = await tx.contact.findMany({
+						where: { email },
+						take: 2,
+						select: { id: true, companyId: true },
+					});
+					if (
+						matches.length > 1 ||
+						(matches[0] && matches[0].companyId !== company.id)
+					)
+						throw new Error(`Seed email is ambiguous: ${email}`);
+					const id =
+						matches[0]?.id ??
+						`seed-contact-${createHash("sha256").update(email).digest("hex").slice(0, 24)}`;
+					return tx.contact.upsert({
+						where: { id },
+						create: {
+							id,
+							firstName,
+							lastName,
+							email,
+							title: pick(TITLES),
+							phone: chance(0.4) ? `+1 415 555 ${integer(1000, 9999)}` : null,
+							companyId: company.id,
+							ownerId: pick(ownerIds),
+							createdAt: daysFromNow(-integer(10, 300), 12),
+						},
+						update: {},
+						select: { id: true },
+					});
 				},
-				update: {},
-				select: { id: true },
-			});
+				{ isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+			);
 
 			contacts.push({ id: contact.id, companyId: company.id });
 		}

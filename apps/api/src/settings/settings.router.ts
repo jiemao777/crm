@@ -14,7 +14,9 @@ import {
 	activateAgentProviderInput,
 	agentProviderInput,
 	deleteAgentProviderInput,
+	saveMailTranslationInput,
 	setResearchProviderInput,
+	setWorkspaceAiInput,
 } from "./settings.contracts";
 import { SettingsService } from "./settings.service";
 
@@ -26,8 +28,34 @@ export class SettingsRouter {
 	) {}
 
 	@Query()
+	async aiStatus(@Ctx() ctx: AuthedTrpcContext) {
+		return this.settings.aiStatus(ctx.user.id);
+	}
+
+	@Mutation({ input: setWorkspaceAiInput })
+	async setWorkspaceAi(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof setWorkspaceAiInput>,
+	) {
+		return this.settings.setWorkspaceAi(input.enabled, ctx.user.id);
+	}
+
+	@Query()
 	async agentProviders() {
 		return this.settings.agentProviders();
+	}
+
+	@Query()
+	async mailTranslation(@Ctx() ctx: AuthedTrpcContext) {
+		return this.settings.mailTranslation(ctx.user.id);
+	}
+
+	@Mutation({ input: saveMailTranslationInput })
+	async saveMailTranslation(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof saveMailTranslationInput>,
+	) {
+		return this.settings.saveMailTranslation(input, ctx.user.id);
 	}
 
 	@Mutation({ input: agentProviderInput })

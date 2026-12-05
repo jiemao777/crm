@@ -2,6 +2,8 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { readCompanyHistory } from "../lib/accounts";
 import { focusOn } from "../lib/focus";
+import { mailReader } from "../lib/mail-identity";
+import { withReadAccess } from "../lib/read-access";
 
 export default defineTool({
 	description:
@@ -23,10 +25,17 @@ export default defineTool({
 			.default(25)
 			.describe("How many contacts to list."),
 	}),
-	async execute({ companyId, threads, people }) {
+	async execute({ companyId, threads, people }, ctx) {
 		focusOn({ companyId });
 
-		const history = await readCompanyHistory(companyId, { threads, people });
+		const userId = await mailReader(ctx.session);
+		const history = await withReadAccess(ctx.session, () =>
+			readCompanyHistory(companyId, {
+				threads,
+				people,
+				userId,
+			}),
+		);
 		if (!history) return { found: false as const, reason: "No such company." };
 
 		return {

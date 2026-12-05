@@ -1,14 +1,10 @@
+import {
+	SettingsPage,
+	SettingsPageHeader,
+} from "@crm/ui/components/settings-page";
 import type { Metadata } from "next";
 import type { SearchParams } from "nuqs/server";
-import {
-	PageShell,
-	PageShellActions,
-	PageShellContent,
-	PageShellDescription,
-	PageShellHeader,
-	PageShellHeading,
-	PageShellTitle,
-} from "@/components/page-shell";
+import { PageShell } from "@/components/page-shell";
 import { TranslatedText } from "@/components/translated-text";
 import { getRequestTranslation } from "@/lib/i18n-server";
 import { requireSession } from "@/lib/session";
@@ -43,28 +39,20 @@ export default async function SsoSettingsPage({
 
 	return (
 		<PageShell className="min-h-0">
-			<PageShellHeader>
-				<PageShellHeading>
-					<PageShellTitle>
-						<TranslatedText k="settings.sso" />
-					</PageShellTitle>
-					<PageShellDescription>
-						<TranslatedText k="settings.ssoDescription" />
-					</PageShellDescription>
-				</PageShellHeading>
-
-				<PageShellActions>
-					<HydrateClient>
-						<AddSsoProviderSheet />
-					</HydrateClient>
-				</PageShellActions>
-			</PageShellHeader>
-
-			<PageShellContent className="min-h-0">
+			<SettingsPage variant="card">
+				<SettingsPageHeader
+					title={<TranslatedText k="settings.sso" />}
+					description={<TranslatedText k="settings.ssoDescription" />}
+					actions={
+						<HydrateClient>
+							<AddSsoProviderSheet />
+						</HydrateClient>
+					}
+				/>
 				<HydrateClient>
 					<SsoTable />
 				</HydrateClient>
-			</PageShellContent>
+			</SettingsPage>
 		</PageShell>
 	);
 }

@@ -1,7 +1,9 @@
 import { db } from "@crm/db";
 import { scoreInquiry } from "@crm/db/inquiry-score";
-import { type Approval, defineTool } from "eve/tools";
+import { defineTool } from "eve/tools";
+import type { Approval } from "eve/tools/approval";
 import { z } from "zod";
+import { assertAgentWrite } from "../lib/access";
 import { isAutomated } from "../lib/approval";
 
 const inputSchema = z.object({
@@ -63,58 +65,62 @@ export default defineTool({
 			};
 		}
 
-		const deal = await db.deal.findUnique({
-			where: { id: input.dealId },
-			select: {
-				id: true,
-				stage: true,
-				stageChangedAt: true,
-				lastActivityAt: true,
-				amount: true,
-				quantity: true,
-				incoterm: true,
-				paymentTerms: true,
-				contacts: { select: { role: true } },
-			},
-		});
-		if (!deal) {
+		return db.$transaction(async (tx) => {
+			await assertAgentWrite(ctx.session, { dealId: input.dealId }, tx);
+			const deal = await tx.deal.findUnique({
+				where: { id: input.dealId },
+				select: {
+					id: true,
+					stage: true,
+					stageChangedAt: true,
+					lastActivityAt: true,
+					amount: true,
+					quantity: true,
+					incoterm: true,
+					paymentTerms: true,
+					contacts: { select: { role: true } },
+				},
+			});
+			if (!deal) {
+				return {
+					written: false as const,
+					reason: "The inquiry no longer exists.",
+				};
+			}
+
+			const assessed = scoreInquiry({
+				stage: deal.stage,
+				stageChangedAt: deal.stageChangedAt,
+				lastActivityAt: deal.lastActivityAt,
+				contactCount: deal.contacts.length,
+				contactsWithRole: deal.contacts.filter((contact) => contact.role)
+					.length,
+				hasAmount: deal.amount !== null,
+				hasQuantity: deal.quantity !== null,
+				hasTradeTerms: deal.incoterm !== null || deal.paymentTerms !== null,
+				now: new Date(),
+			});
+
+			const now = new Date();
+			await tx.deal.update({
+				where: { id: deal.id },
+				data: {
+					score: assessed?.score ?? null,
+					scoreSummary: assessed ? input.scoreSummary : null,
+					scoredAt: assessed ? now : null,
+					forecastContext: input.forecastContext,
+					forecastUpdatedAt: now,
+				},
+			});
+
 			return {
-				written: false as const,
-				reason: "The inquiry no longer exists.",
-			};
-		}
-
-		const assessed = scoreInquiry({
-			stage: deal.stage,
-			stageChangedAt: deal.stageChangedAt,
-			lastActivityAt: deal.lastActivityAt,
-			contactCount: deal.contacts.length,
-			contactsWithRole: deal.contacts.filter((contact) => contact.role).length,
-			hasAmount: deal.amount !== null,
-			hasQuantity: deal.quantity !== null,
-			hasTradeTerms: deal.incoterm !== null || deal.paymentTerms !== null,
-			now: new Date(),
-		});
-
-		const now = new Date();
-		await db.deal.update({
-			where: { id: deal.id },
-			data: {
+				written: true as const,
 				score: assessed?.score ?? null,
-				scoreSummary: assessed ? input.scoreSummary : null,
-				scoredAt: assessed ? now : null,
-				forecastContext: input.forecastContext,
-				forecastUpdatedAt: now,
-			},
+				breakdown: assessed?.breakdown ?? null,
+				stalled: assessed?.stalled ?? null,
+				daysInStage: assessed?.daysInStage ?? null,
+				daysSinceActivity: assessed?.daysSinceActivity ?? null,
+			};
 		});
-
-		return {
-			written: true as const,
-			score: assessed?.score ?? null,
-			breakdown: assessed?.breakdown ?? null,
-			stalled: assessed?.stalled ?? null,
-			daysInStage: assessed?.daysInStage ?? null,
-			daysSinceActivity: assessed?.daysSinceActivity ?? null,
-		};
 	},
 });

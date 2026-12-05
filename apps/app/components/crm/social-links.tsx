@@ -1,3 +1,4 @@
+import LogoFacebook from "@carbon/icons-react/es/LogoFacebook";
 import LogoGithub from "@carbon/icons-react/es/LogoGithub";
 import LogoLinkedin from "@carbon/icons-react/es/LogoLinkedin";
 import LogoX from "@carbon/icons-react/es/LogoX";
@@ -18,6 +19,7 @@ export type CompanyLinks = {
 };
 
 export type ContactLinks = {
+	facebookUrl?: string | null;
 	linkedinUrl: string | null;
 	twitterUrl: string | null;
 	githubUrl: string | null;
@@ -32,6 +34,7 @@ const COMPANY_LINKS: Link<CompanyLinks>[] = [
 ];
 
 const CONTACT_LINKS: Link<ContactLinks>[] = [
+	{ key: "facebookUrl", label: "Facebook", icon: LogoFacebook },
 	{ key: "linkedinUrl", label: "LinkedIn", icon: LogoLinkedin },
 	{ key: "twitterUrl", label: "X", icon: LogoX },
 	{ key: "githubUrl", label: "GitHub", icon: LogoGithub },

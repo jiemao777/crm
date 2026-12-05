@@ -2,24 +2,9 @@
 
 import { AttendeeList } from "@crm/ui/components/attendee-list";
 import { useQuery } from "@tanstack/react-query";
+import { useLanguage } from "@/lib/i18n";
+import { formatMeetingRange } from "@/lib/meeting-range";
 import { useTRPC } from "@/lib/trpc/client";
-
-const rangeFormat = new Intl.DateTimeFormat(undefined, {
-	month: "short",
-	day: "numeric",
-	hour: "numeric",
-	minute: "2-digit",
-});
-
-const timeOnly = new Intl.DateTimeFormat(undefined, {
-	hour: "numeric",
-	minute: "2-digit",
-});
-
-const dayOnly = new Intl.DateTimeFormat(undefined, {
-	month: "short",
-	day: "numeric",
-});
 
 export function MeetingEntry({
 	eventId,
@@ -37,6 +22,7 @@ export function MeetingEntry({
 	conferenceUrl: string | null;
 }) {
 	const trpc = useTRPC();
+	const { locale, t } = useLanguage();
 
 	const event = useQuery({
 		...trpc.google.event.queryOptions({ eventId }),
@@ -46,7 +32,13 @@ export function MeetingEntry({
 	return (
 		<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
 			<span className="text-muted-foreground text-xs">
-				{formatRange(startsAt, endsAt, isAllDay)}
+				{formatMeetingRange(
+					startsAt,
+					endsAt,
+					isAllDay,
+					locale,
+					t("timeline.allDay"),
+				)}
 			</span>
 
 			{event.data?.attendees && event.data.attendees.length > 0 ? (
@@ -60,26 +52,9 @@ export function MeetingEntry({
 					rel="noreferrer"
 					className="text-muted-foreground text-xs underline underline-offset-3 hover:text-foreground"
 				>
-					Join call
+					{t("timeline.joinCall")}
 				</a>
 			) : null}
 		</div>
 	);
-}
-
-function formatRange(
-	startsAt: string,
-	endsAt: string,
-	isAllDay: boolean,
-): string {
-	const start = new Date(startsAt);
-	const end = new Date(endsAt);
-
-	if (isAllDay) return `${dayOnly.format(start)} · All day`;
-
-	const sameDay = start.toDateString() === end.toDateString();
-
-	return sameDay
-		? `${rangeFormat.format(start)} – ${timeOnly.format(end)}`
-		: `${rangeFormat.format(start)} – ${rangeFormat.format(end)}`;
 }

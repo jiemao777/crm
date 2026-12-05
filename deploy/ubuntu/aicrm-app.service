@@ -1,0 +1,22 @@
+[Unit]
+Description=AIcrm Next.js application
+After=network-online.target aicrm-api.service aicrm-proxy.service
+Wants=network-online.target aicrm-api.service
+
+[Service]
+Type=simple
+User=cs
+Group=cs
+WorkingDirectory=/opt/aicrm/current/apps/app
+EnvironmentFile=/opt/aicrm/current/.env
+Environment=PATH=/opt/aicrm/runtime/node-v24.21.0-linux-x64/bin:/opt/aicrm/runtime/bun-linux-x64:/usr/local/bin:/usr/bin:/bin
+Environment=NODE_EXTRA_CA_CERTS=/opt/aicrm/data/caddy/pki/authorities/local/root.crt
+ExecStart=/opt/aicrm/runtime/node-v24.21.0-linux-x64/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3210
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

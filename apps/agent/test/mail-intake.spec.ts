@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Db } from "@crm/db";
+import type { Db, Prisma } from "@crm/db";
 import { APP_AUTH } from "../agent/lib/app-auth";
 import { fileMailThread } from "../agent/lib/mail-intake";
 import { approveMailFiling } from "../agent/tools/file_mail_thread";
@@ -62,10 +62,12 @@ describe("agent mail intake", () => {
 		let threadUpdate: Record<string, unknown> | undefined;
 		let activityCreate: Record<string, unknown> | undefined;
 		const client = {
+			$executeRaw: async () => 0,
+			$queryRaw: async () => [],
 			user: { findUnique: async () => ({ id: "member-1" }) },
 			member: { findUnique: async () => ({ id: "membership-1" }) },
 			emailThread: {
-				findUnique: async () => ({
+				findFirst: async () => ({
 					id: "thread-1",
 					subject: "Newsletter",
 					lastMessageAt: new Date("2026-08-24T10:00:00.000Z"),
@@ -73,9 +75,9 @@ describe("agent mail intake", () => {
 					contactId: null,
 					messages: [{ body: "August product newsletter" }],
 				}),
-				update: async (args: { data: Record<string, unknown> }) => {
+				updateMany: async (args: { data: Record<string, unknown> }) => {
 					threadUpdate = args.data;
-					return { id: "thread-1" };
+					return { count: 1 };
 				},
 			},
 			activity: {
@@ -84,8 +86,8 @@ describe("agent mail intake", () => {
 					return { id: "activity-1" };
 				},
 			},
-			$transaction: async (operations: Promise<unknown>[]) =>
-				Promise.all(operations),
+			$transaction: async (operation: (tx: Db) => Promise<unknown>) =>
+				operation(client),
 		} as unknown as Db;
 
 		const result = await fileMailThread(
@@ -123,14 +125,40 @@ describe("agent mail intake", () => {
 	});
 
 	it("creates and links a customer only when the mailbox policy allows it", async () => {
+		let blocked = false;
+		let ambiguity: "contact" | "company" | null = null;
 		let companyCreate: Record<string, unknown> | undefined;
 		let contactCreate: Record<string, unknown> | undefined;
 		let threadUpdate: Record<string, unknown> | undefined;
 		const client = {
+			customerCapacityLimit: { findUnique: async () => null },
+			$executeRaw: async () => 0,
+			$queryRaw: async (parts: TemplateStringsArray | Prisma.Sql) => {
+				const sql = ("strings" in parts ? parts.strings : parts).join("");
+				if (sql.includes("FROM company c WHERE c.id="))
+					return [
+						{
+							customerType: "LEAD",
+							name: "Owned unit fixture",
+							contactEmails: [],
+							contactPhones: [],
+							contactSocial: [],
+						},
+					];
+				if (sql.includes('FROM "company"'))
+					return [{ maximum: "0", overflow: false }];
+				if (sql.includes('INSERT INTO "customerNumberSequence"'))
+					return [{ value: "1" }];
+				return [];
+			},
+			accessAudit: { create: async () => ({ id: "receipt" }) },
+			customerIntakeBlacklist: {
+				findFirst: async () => (blocked ? { id: "rule" } : null),
+			},
 			user: { findUnique: async () => ({ id: "member-1" }) },
 			member: { findUnique: async () => ({ id: "membership-1" }) },
 			emailThread: {
-				findUnique: async () => ({
+				findFirst: async () => ({
 					id: "thread-1",
 					subject: "Quotation request",
 					lastMessageAt: new Date("2026-08-24T10:00:00.000Z"),
@@ -138,13 +166,16 @@ describe("agent mail intake", () => {
 					contactId: null,
 					messages: [{ body: "Please quote 500 tumblers." }],
 				}),
-				update: async (args: { data: Record<string, unknown> }) => {
+				updateMany: async (args: { data: Record<string, unknown> }) => {
 					threadUpdate = args.data;
-					return { id: "thread-1" };
+					return { count: 1 };
 				},
 			},
 			company: {
-				findUnique: async () => null,
+				findMany: async () =>
+					ambiguity === "company"
+						? [{ id: "company-a" }, { id: "company-b" }]
+						: [],
 				create: async (args: { data: Record<string, unknown> }) => {
 					companyCreate = args.data;
 					return { id: "company-1" };
@@ -152,7 +183,10 @@ describe("agent mail intake", () => {
 				updateMany: async () => ({ count: 1 }),
 			},
 			contact: {
-				findUnique: async () => null,
+				findMany: async () =>
+					ambiguity === "contact"
+						? [{ id: "contact-a" }, { id: "contact-b" }]
+						: [],
 				create: async (args: { data: Record<string, unknown> }) => {
 					contactCreate = args.data;
 					return { id: "contact-1" };
@@ -206,5 +240,52 @@ describe("agent mail intake", () => {
 			companyId: "company-1",
 			contactId: "contact-1",
 		});
+		blocked = true;
+		companyCreate = undefined;
+		contactCreate = undefined;
+		threadUpdate = undefined;
+		await expect(
+			fileMailThread(
+				{
+					threadId: "thread-1",
+					category: "INQUIRY",
+					evidence: "Isolated blocked intake",
+					newCustomer: { name: "Buyer Imports", email: "ada@buyer.example" },
+				},
+				"member-1",
+				true,
+				client,
+			),
+		).rejects.toThrow("建档黑名单");
+		expect(companyCreate).toBeUndefined();
+		expect(contactCreate).toBeUndefined();
+		expect(threadUpdate).toBeUndefined();
+		blocked = false;
+		for (const kind of ["contact", "company"] as const) {
+			ambiguity = kind;
+			const ambiguous = await fileMailThread(
+				{
+					threadId: "thread-1",
+					category: "INQUIRY",
+					evidence: "Isolated ambiguous intake",
+					newCustomer: {
+						name: "Buyer Imports",
+						domain: "buyer.example",
+						email: "ada@buyer.example",
+					},
+				},
+				"member-1",
+				true,
+				client,
+			);
+			expect(ambiguous).toEqual({
+				filed: false,
+				reason:
+					"Multiple customers or contacts match this sender. Select the customer and contact explicitly.",
+			});
+			expect(companyCreate).toBeUndefined();
+			expect(contactCreate).toBeUndefined();
+			expect(threadUpdate).toBeUndefined();
+		}
 	});
 });

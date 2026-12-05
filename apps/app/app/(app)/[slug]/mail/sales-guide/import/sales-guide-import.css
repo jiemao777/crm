@@ -1,0 +1,52 @@
+.guide-import-page {
+	background: var(--muted);
+	font-size: 13px;
+}
+.guide-import-page > div {
+	background: var(--card);
+}
+.guide-import-header h1 {
+	font-size: 16px;
+}
+.guide-import-template {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+}
+.guide-import-template > p:last-child {
+	flex-basis: 100%;
+}
+.guide-import-template a,
+.guide-upload-button {
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	height: 32px;
+	padding: 0 20px;
+	border-radius: 999px;
+	border: 1px solid var(--primary);
+	color: var(--primary);
+	background: var(--card);
+	cursor: pointer;
+	font-size: 13px;
+}
+.guide-upload-button[aria-disabled="true"] {
+	opacity: 0.5;
+	cursor: wait;
+}
+.guide-import-steps > li {
+	align-items: flex-start;
+}
+.guide-import-steps > li > span {
+	margin-top: 4px;
+}
+.guide-import-steps + section {
+	margin-top: 52px;
+}
+.guide-import-page table th {
+	height: 54px;
+}
+.guide-import-page table td {
+	border-bottom: 1px solid var(--border);
+}

@@ -1,8 +1,22 @@
 import { workspaceDomains } from "@crm/auth/workspace";
-import { type Db, RecordSource } from "@crm/db";
+import { type Db, Prisma, RecordSource } from "@crm/db";
+import {
+	assertStoredContactDuplicateAllowed,
+	assertStoredCustomerDuplicateAllowed,
+	CustomerDuplicateRejectedError,
+	CustomerDuplicateScopeError,
+	customerAutomaticMatchingScope,
+	readCustomerDuplicateScope,
+	resolveAutomaticCustomerPoolAssignment,
+} from "@crm/db/customer-duplicate-check";
+import {
+	assertCustomerContactIntakeAllowed,
+	CustomerContactIntakeBlockedError,
+} from "@crm/db/customer-intake-blacklist";
 import { Injectable, Logger } from "@nestjs/common";
 import { AgentTriggerService } from "../agent/agent-trigger.service";
 import { CompanyDirectoryService } from "../companies/company-directory.service";
+import { CustomerIdentityAmbiguousException } from "../companies/customer-identity-ambiguous.exception";
 import { EnrichmentLogService } from "../crm/enrichment-log.service";
 import { InjectDatabase } from "../database/database.constants";
 import {
@@ -14,6 +28,7 @@ import {
 	splitName,
 	workDomain,
 } from "./participants";
+import { uniqueIdentityIndex } from "./unique-identity-index";
 
 export type SyncRecordSource =
 	| typeof RecordSource.EMAIL
@@ -104,18 +119,22 @@ export class GoogleMatchService {
 					.filter((email) => this.canMatchKnownContact(email, context)),
 			),
 		];
+		const candidates = await this.matchingCandidates(
+			request,
+			contactEmails,
+			external,
+		);
+		if (!candidates) return { companyId: null, contactId: null, external };
 		if (contactEmails.length > 0) {
-			const contacts = await this.db.contact.findMany({
-				where: { email: { in: contactEmails, mode: "insensitive" } },
-				select: { id: true, email: true, companyId: true },
-			});
-			const byEmail = new Map(
-				contacts.flatMap((contact) =>
-					contact.email
-						? [[contact.email.toLowerCase(), contact] as const]
-						: [],
-				),
+			const contacts = candidates.contacts.filter((contact) =>
+				contactEmails.includes(contact.email?.toLowerCase() ?? ""),
 			);
+			const { unique: byEmail, ambiguous } = uniqueIdentityIndex(
+				contacts,
+				(contact) => contact.email,
+			);
+			if (ambiguous.size > 0)
+				return { companyId: null, contactId: null, external };
 			const contact = contactEmails
 				.map((email) => byEmail.get(email))
 				.find((entry) => entry !== undefined);
@@ -132,10 +151,20 @@ export class GoogleMatchService {
 			return { companyId: null, contactId: null, external };
 		}
 
-		const contact = await this.db.contact.findFirst({
-			where: { email: { in: external.map((person) => person.email) } },
-			select: { id: true, companyId: true },
-		});
+		const matchingContacts = candidates.contacts.filter((contact) =>
+			external.some(
+				(person) => person.email.toLowerCase() === contact.email?.toLowerCase(),
+			),
+		);
+		const fallback = uniqueIdentityIndex(
+			matchingContacts,
+			(contact) => contact.email,
+		);
+		if (fallback.ambiguous.size > 0)
+			return { companyId: null, contactId: null, external };
+		const contact = external
+			.map((person) => fallback.unique.get(person.email.toLowerCase()))
+			.find(Boolean);
 
 		if (contact) {
 			return {
@@ -153,10 +182,9 @@ export class GoogleMatchService {
 			),
 		];
 
-		const known = await this.db.company.findMany({
-			where: { domain: { in: domains } },
-			select: { id: true, domain: true },
-		});
+		const known = candidates.companies.filter(
+			(company) => company.domain !== null && domains.includes(company.domain),
+		);
 
 		const knownDomains = new Set(
 			known
@@ -167,13 +195,34 @@ export class GoogleMatchService {
 		const domain = dominantDomain(external, knownDomains);
 		if (!domain) return { companyId: null, contactId: null, external };
 
-		const existing = known.find((company) => company.domain === domain);
+		const matches = known.filter((company) => company.domain === domain);
+		if (matches.length > 1)
+			return { companyId: null, contactId: null, external };
+		const existing = matches[0];
 		if (existing) {
+			const contactId = request.allowCreate
+				? await this.createContact(external, domain, existing.id, request)
+				: null;
+			try {
+				const current = await this.db.$transaction(async (tx) => {
+					const scope = await customerAutomaticMatchingScope(
+						tx,
+						request.ownerId,
+					);
+					return tx.company.findFirst({
+						where: { id: existing.id, ...scope, recycleEntry: { is: null } },
+						select: { id: true },
+					});
+				});
+				if (!current) return { companyId: null, contactId: null, external };
+			} catch (error) {
+				if (error instanceof CustomerDuplicateScopeError)
+					return { companyId: null, contactId: null, external };
+				throw error;
+			}
 			return {
 				companyId: existing.id,
-				contactId: request.allowCreate
-					? await this.createContact(external, domain, existing.id, request)
-					: null,
+				contactId,
 				external,
 			};
 		}
@@ -182,7 +231,51 @@ export class GoogleMatchService {
 			return { companyId: null, contactId: null, external };
 		}
 
-		return this.create(external, domain, request);
+		return this.create(external, domain, request, context);
+	}
+
+	private async matchingCandidates(
+		request: MatchRequest,
+		contactEmails: string[],
+		external: Participant[],
+	) {
+		try {
+			return await this.db.$transaction(async (tx) => {
+				const scope = await readCustomerDuplicateScope(tx);
+				const companyScope = await customerAutomaticMatchingScope(
+					tx,
+					request.ownerId,
+				);
+				const contacts = await tx.contact.findMany({
+					where: {
+						email: {
+							in: [
+								...new Set([
+									...contactEmails,
+									...external.map((person) => person.email),
+								]),
+							],
+							mode: "insensitive",
+						},
+						...(scope.activeDuplicateScope === "POOL_GROUP"
+							? { company: { is: companyScope } }
+							: {}),
+					},
+					select: { id: true, email: true, companyId: true },
+				});
+				const domains = external
+					.map((person) => workDomain(person.email))
+					.filter((domain): domain is string => domain !== null);
+				const companies = await tx.company.findMany({
+					where: { AND: [{ domain: { in: domains } }, companyScope] },
+					select: { id: true, domain: true },
+				});
+				return { contacts, companies };
+			});
+		} catch (error) {
+			if (error instanceof CustomerDuplicateScopeError) return null;
+			throw error;
+		}
 	}
 
 	private canMatchKnownContact(email: string, context: MatchContext): boolean {
@@ -203,6 +296,7 @@ export class GoogleMatchService {
 		external: Participant[],
 		domain: string,
 		request: MatchRequest,
+		context: MatchContext,
 	): Promise<MatchResult> {
 		const lead =
 			external.find((person) => workDomain(person.email) === domain) ??
@@ -210,21 +304,72 @@ export class GoogleMatchService {
 
 		if (!lead) return { companyId: null, contactId: null, external };
 
-		const companyId = await this.companies.companyForEmail(lead.email, {
-			ownerId: request.ownerId,
-		});
-		if (!companyId) {
-			return { companyId: null, contactId: null, external };
+		let persisted: {
+			company: Awaited<
+				ReturnType<CompanyDirectoryService["companyForEmailInTransaction"]>
+			>;
+			contact: Awaited<ReturnType<GoogleMatchService["persistContact"]>>;
+		} | null;
+		try {
+			persisted = await this.db.$transaction(
+				async (tx) => {
+					await readCustomerDuplicateScope(tx);
+					await assertCustomerContactIntakeAllowed(tx, lead.email);
+					const company = await this.companies.companyForEmailInTransaction(
+						tx,
+						lead.email,
+						{ ownerId: request.ownerId, automated: true },
+					);
+					if (!company.companyId) return null;
+					await tx.company.update({
+						where: { id: company.companyId },
+						data: { source: request.source },
+					});
+					const contact = await this.persistContact(
+						tx,
+						lead,
+						company.companyId,
+						request,
+						company.createdDomain ? company.ownerId : request.ownerId,
+						!company.createdDomain,
+					);
+					if (company.createdDomain)
+						await assertStoredCustomerDuplicateAllowed(
+							tx,
+							company.companyId,
+							undefined,
+							undefined,
+							true,
+						);
+					return { company, contact };
+				},
+				{ isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+			);
+		} catch (error) {
+			if (
+				error instanceof Prisma.PrismaClientKnownRequestError &&
+				error.code === "P2002"
+			)
+				return this.resolve({ ...request, allowCreate: false }, context);
+			if (
+				error instanceof CustomerContactIntakeBlockedError ||
+				error instanceof CustomerDuplicateRejectedError ||
+				error instanceof CustomerDuplicateScopeError ||
+				error instanceof CustomerIdentityAmbiguousException
+			)
+				return { companyId: null, contactId: null, external };
+			throw error;
 		}
-
-		await this.db.company.update({
-			where: { id: companyId },
-			data: { source: request.source },
-		});
-
-		const contactId = await this.createContact(
-			external,
-			domain,
+		if (!persisted?.company.companyId)
+			return { companyId: null, contactId: null, external };
+		const companyId = persisted.company.companyId;
+		if (persisted.company.createdDomain)
+			await this.companies.notifyInferredCompany(
+				companyId,
+				persisted.company.createdDomain,
+			);
+		const contactId = await this.finishContact(
+			persisted.contact,
 			companyId,
 			request,
 		);
@@ -258,27 +403,121 @@ export class GoogleMatchService {
 			(candidate) => workDomain(candidate.email) === domain,
 		);
 		if (!person) return null;
+		try {
+			const persisted = await this.db.$transaction(async (tx) => {
+				await readCustomerDuplicateScope(tx);
+				return this.persistContact(tx, person, companyId, request);
+			});
+			return this.finishContact(persisted, companyId, request);
+		} catch (error) {
+			if (
+				error instanceof Prisma.PrismaClientKnownRequestError &&
+				error.code === "P2002"
+			) {
+				try {
+					return await this.db.$transaction(async (tx) => {
+						const scope = await customerAutomaticMatchingScope(
+							tx,
+							request.ownerId,
+						);
+						if (
+							!(await tx.company.findFirst({
+								where: { id: companyId, ...scope, recycleEntry: { is: null } },
+								select: { id: true },
+							}))
+						)
+							return null;
+						const matches = await tx.contact.findMany({
+							where: {
+								email: { equals: person.email, mode: "insensitive" },
+								companyId,
+								company: { is: scope },
+							},
+							take: 2,
+							select: { id: true },
+						});
+						return matches.length === 1 ? (matches[0]?.id ?? null) : null;
+					});
+				} catch (recoveryError) {
+					if (recoveryError instanceof CustomerDuplicateScopeError) return null;
+					throw recoveryError;
+				}
+			}
+			if (
+				error instanceof CustomerContactIntakeBlockedError ||
+				error instanceof CustomerDuplicateRejectedError ||
+				error instanceof CustomerDuplicateScopeError ||
+				error instanceof CustomerIdentityAmbiguousException
+			)
+				return null;
+			throw error;
+		}
+	}
 
+	private async persistContact(
+		tx: Prisma.TransactionClient,
+		person: Participant,
+		companyId: string,
+		request: MatchRequest,
+		ownerId: string | null = request.ownerId,
+		checkDuplicates = true,
+	) {
 		const { firstName, lastName } = splitName(person.name, person.email);
-
-		const existing = await this.db.contact.findUnique({
-			where: { email: person.email },
-			select: { id: true },
+		const scope = await readCustomerDuplicateScope(tx);
+		const assignment = await resolveAutomaticCustomerPoolAssignment(tx, {
+			ownerId,
 		});
+		const companyScope = await customerAutomaticMatchingScope(tx, ownerId);
+		if (
+			scope.activeDuplicateScope === "POOL_GROUP" &&
+			!(await tx.company.findFirst({
+				where: { id: companyId, ...companyScope },
+				select: { id: true },
+			}))
+		)
+			throw new CustomerDuplicateScopeError("客户归属已变化，请重新匹配");
 
-		const contact = await this.db.contact.upsert({
-			where: { email: person.email },
-			create: {
-				firstName,
-				lastName,
-				email: person.email,
-				companyId,
-				source: request.source,
-				ownerId: request.ownerId,
+		await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`customer-contact-directory:${person.email.toLowerCase()}`}))`;
+		const matches = await tx.contact.findMany({
+			where: {
+				email: { equals: person.email, mode: "insensitive" },
+				...(scope.activeDuplicateScope === "POOL_GROUP"
+					? { company: { is: companyScope } }
+					: {}),
 			},
-			update: {},
-			select: { id: true, firstName: true, lastName: true },
+			take: 2,
+			select: { id: true, companyId: true, firstName: true, lastName: true },
 		});
+		if (matches.length > 1) throw new CustomerIdentityAmbiguousException();
+		const existing = matches[0] ?? null;
+		if (existing?.companyId && existing.companyId !== companyId)
+			throw new CustomerIdentityAmbiguousException();
+		if (!existing) await assertCustomerContactIntakeAllowed(tx, person.email);
+
+		const contact =
+			existing ??
+			(await tx.contact.create({
+				data: {
+					firstName,
+					lastName,
+					email: person.email,
+					companyId,
+					source: request.source,
+					ownerId: assignment.ownerId,
+				},
+				select: { id: true, firstName: true, lastName: true },
+			}));
+		if (!existing && checkDuplicates)
+			await assertStoredContactDuplicateAllowed(tx, contact.id);
+		return { person, firstName, lastName, contact, existing };
+	}
+
+	private async finishContact(
+		persisted: Awaited<ReturnType<GoogleMatchService["persistContact"]>>,
+		companyId: string,
+		request: MatchRequest,
+	) {
+		const { person, firstName, lastName, contact, existing } = persisted;
 
 		if (!existing) {
 			await this.log.record({

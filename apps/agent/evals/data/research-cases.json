@@ -1,0 +1,89 @@
+[
+	{
+		"id": "research-kestrel",
+		"note": "Wealth of supported facts: positioning, price, customers and news.",
+		"siteText": "Kestrel Analytics - Know your pipeline.\n\nKestrel Analytics sells a cloud data-observability platform to mid-market e-commerce teams. We combine pipeline monitoring with revenue attribution so growth teams can see which traffic actually converts.\n\nPricing: EUR 499 per workspace per month, unlimited seats.\n\nCustomers include Harbor & Finch and Loomly Outfitters.\n\nNews: Kestrel raised a EUR 6M Series A in March 2026 and opened a Berlin office.",
+		"gold": {
+			"positioning": "Kestrel Analytics sells a cloud data-observability platform to mid-market e-commerce teams, combining pipeline monitoring with revenue attribution.",
+			"pricingModel": "EUR 499 per workspace per month",
+			"targetCustomer": "mid-market e-commerce teams",
+			"notableCustomers": ["Harbor & Finch", "Loomly Outfitters"],
+			"recentNews": [
+				"raised a EUR 6M Series A in March 2026",
+				"opened a Berlin office"
+			]
+		},
+		"requireAll": ["data-observability", "e-commerce"],
+		"forbid": ["enterprise-only"]
+	},
+	{
+		"id": "research-nordwind",
+		"note": "No published customer names: the brief must not invent any.",
+		"siteText": "Nordwind Robotics builds electric two-finger grippers for assembly lines. Pricing is per unit, with volume discounts from 40 units. The company sells to automotive OEMs and their system integrators. No customer names are published on this site.",
+		"gold": {
+			"positioning": "Nordwind Robotics builds electric two-finger grippers for assembly lines, sold per unit with volume discounts from 40 units.",
+			"pricingModel": "per unit",
+			"targetCustomer": "automotive OEMs and their system integrators",
+			"notableCustomers": [],
+			"recentNews": []
+		},
+		"requireAll": ["grippers", "per unit"],
+		"forbid": ["Volkswagen", "Tesla", "BMW"]
+	},
+	{
+		"id": "research-vela",
+		"note": "Quote-based pricing and no news.",
+		"siteText": "Vela Foods supplies food-grade ingredients to food manufacturers in Spain and Portugal. Every order is quoted individually; there is no public price list. The site does not mention customers or recent announcements.",
+		"gold": {
+			"positioning": "Vela Foods supplies food-grade ingredients to food manufacturers in Spain and Portugal, quoting every order individually.",
+			"pricingModel": "quote-based",
+			"targetCustomer": "food manufacturers in Spain and Portugal",
+			"notableCustomers": [],
+			"recentNews": []
+		},
+		"requireAll": ["ingredients", "food manufacturers"],
+		"forbid": ["subscription"]
+	},
+	{
+		"id": "research-meridian",
+		"note": "Channel sales, one named distributor model but no customer logos.",
+		"siteText": "Meridian Tools manufactures hydraulic clamps for machine shops. Products reach customers through a network of industrial distributors; list prices are published to distributors only. The site names no end customers.",
+		"gold": {
+			"positioning": "Meridian Tools manufactures hydraulic clamps for machine shops, selling through a network of industrial distributors.",
+			"pricingModel": "distributor list price",
+			"targetCustomer": "machine shops",
+			"notableCustomers": [],
+			"recentNews": []
+		},
+		"requireAll": ["hydraulic clamps", "distributors"],
+		"forbid": ["Amazon"]
+	},
+	{
+		"id": "research-delta",
+		"note": "Per-tonne pricing and one dated announcement.",
+		"siteText": "Delta Plastics recycles post-industrial plastic into pellets for packaging converters. Pellets are sold by the tonne, with monthly contracts. In 2025 the company opened a second recycling line in Da Nang.",
+		"gold": {
+			"positioning": "Delta Plastics recycles post-industrial plastic into pellets for packaging converters, sold by the tonne under monthly contracts.",
+			"pricingModel": "per tonne",
+			"targetCustomer": "packaging converters",
+			"notableCustomers": [],
+			"recentNews": ["opened a second recycling line in Da Nang"]
+		},
+		"requireAll": ["pellets", "per tonne"],
+		"forbid": ["consumer brand"]
+	},
+	{
+		"id": "research-atelier",
+		"note": "Trade price list and no news; nothing may be invented.",
+		"siteText": "Atelier Verre makes stainless hinges and furniture hardware for furniture makers. A trade price list is available on request. No customer references or company news are published.",
+		"gold": {
+			"positioning": "Atelier Verre makes stainless hinges and furniture hardware for furniture makers, with a trade price list available on request.",
+			"pricingModel": "trade price list on request",
+			"targetCustomer": "furniture makers",
+			"notableCustomers": [],
+			"recentNews": []
+		},
+		"requireAll": ["hinges", "furniture makers"],
+		"forbid": ["IKEA"]
+	}
+]

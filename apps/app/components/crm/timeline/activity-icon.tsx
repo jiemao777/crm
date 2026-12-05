@@ -8,6 +8,18 @@ import Task from "@carbon/icons-react/es/Task";
 import type { ActivityType } from "@crm/db/enums";
 import type { CarbonIcon } from "@crm/ui/components/icon";
 import { Icon } from "@crm/ui/components/icon";
+import type { TimelineMarkerTone } from "@crm/ui/components/timeline-marker";
+
+export const activityMarkerTone: Record<ActivityType, TimelineMarkerTone> = {
+	NOTE: "note",
+	CALL: "call",
+	EMAIL: "mail",
+	MEETING: "meeting",
+	TASK: "default",
+	STAGE_CHANGE: "change",
+	ENRICHMENT: "automation",
+};
+
 import { type Language, type TranslationKey, translate } from "@/lib/i18n-core";
 
 const PRESENTATION: Record<

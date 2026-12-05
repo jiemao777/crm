@@ -6,11 +6,12 @@ import {
 	type OnApplicationShutdown,
 	type OnModuleInit,
 } from "@nestjs/common";
+import { accessDatabase } from "../access/access-database";
 import { DATABASE, InjectDatabase } from "./database.constants";
 
 @Global()
 @Module({
-	providers: [{ provide: DATABASE, useValue: db }],
+	providers: [{ provide: DATABASE, useValue: accessDatabase(db) }],
 	exports: [DATABASE],
 })
 export class DatabaseModule implements OnModuleInit, OnApplicationShutdown {

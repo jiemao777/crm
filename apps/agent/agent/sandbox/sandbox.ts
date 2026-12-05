@@ -1,9 +1,5 @@
-import { defaultBackend, defineSandbox } from "eve/sandbox";
+import { DefaultSandbox, defineSandbox } from "eve/sandbox";
 
-export default defineSandbox({
-	backend: defaultBackend({
-		vercel: { networkPolicy: "deny-all" },
-		docker: { networkPolicy: "deny-all" },
-		microsandbox: { networkPolicy: "deny-all" },
-	}),
-});
+export const environment = DefaultSandbox.environment();
+
+export default defineSandbox(() => environment.open({ networkPolicy: "deny-all" }));

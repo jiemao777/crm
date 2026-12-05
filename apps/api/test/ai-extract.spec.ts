@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { AiExtractService } from "../src/agent/ai-extract.service";
 
 const realFetch = globalThis.fetch;
@@ -55,6 +55,8 @@ describe("AiExtractService", () => {
 					phone: null,
 					leadSource: "email",
 					productInterest: "Glassware",
+					productRange: "Drinking glasses",
+					country: "Germany",
 					targetMarket: "US",
 					uncertain: [],
 				},
@@ -69,6 +71,8 @@ describe("AiExtractService", () => {
 			phone: null,
 			leadSource: "email",
 			productInterest: "Glassware",
+			productRange: "Drinking glasses",
+			country: "Germany",
 			targetMarket: "US",
 			uncertain: [],
 		});
@@ -83,5 +87,40 @@ describe("AiExtractService", () => {
 			Response.json({ result: { name: 42 } })) as unknown as typeof fetch;
 
 		expect(await service.extract("hello")).toBeNull();
+	});
+
+	it("keeps a valid extraction after the former bridge deadline", async () => {
+		process.env.AGENT_BRIDGE_SECRET = "bridge-test-secret";
+		process.env.AGENT_URL = "http://agent.test";
+		const deadline = spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+			ms <= 50_000
+				? AbortSignal.abort(
+						new DOMException("50 seconds elapsed", "TimeoutError"),
+					)
+				: new AbortController().signal,
+		);
+		globalThis.fetch = (async (_url, init) => {
+			init?.signal?.throwIfAborted();
+			return Response.json({
+				result: {
+					name: "Example Buyer",
+					domain: "",
+					email: null,
+					personName: null,
+					phone: null,
+					leadSource: null,
+					productInterest: null,
+					targetMarket: null,
+					uncertain: [],
+				},
+			});
+		}) as typeof fetch;
+		try {
+			expect((await service.extract("Company: Example Buyer"))?.name).toBe(
+				"Example Buyer",
+			);
+		} finally {
+			deadline.mockRestore();
+		}
 	});
 });

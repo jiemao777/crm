@@ -1,4 +1,18 @@
+> 已验收版本现已发布 Ubuntu 两套，运行与回滚见 [最新发布交接](plan/ubuntu-dual-verified-release-2026-10-15.md)。ingcho 四项 true，pangoo / Windows 四项 false，ingcho 仅补齐后台客户导出目录，其余配置与四项开关保持，原站数据未导入。下方各历史发布记录按当时阶段读取。
+
 # Agent — Rules for working on `apps/agent`
+
+2026-12-02 起 `apps/agent` 与 `apps/app` 使用 eve 1.6.1（会话事件格式 v27）。会话前言在动态指令中用 `ctx.memo` 生成，聚焦记录和调研预算由 `hooks/session-preamble.ts` 在每次模型调用前补齐，进程重启后仍保留客户上下文。后台任务只在 `turn.settled` 为 `completed` 时完成，轮次或会话失败记为 FAILED。审计存档以 `${sessionId}:${line}:${index}` 为行 ID、`{ v: 27, data, scope }` 为内容；会话 API 按位置排序并补回 `meta.endOfLine`，0.29.4 旧存档由前端用 `convertLegacyEvents` 转换后只读显示。沙箱需要 Docker 才能使用 `deny-all`，Docker 不可用时附件和文件工具不可用。`scripts/patch-eve-local-recovery.mjs` 只作用于 0.29.4。
+
+M4 的邮件附件沿用 Excel 和 Word 解析器。用户从邮件侧栏查价、改价并创建回复草稿时，API 根据已保存的报价版本生成正文表和附件；这些操作在工作区 AI 关闭时也可使用。邮件正文提取与人工请求的列映射建议继续使用下方频道。
+
+报价提取频道 `POST /internal/crm/extract-quotation` 复用 `aiPost` 的桥接密钥鉴权和工作区 AI 开关。`email_body` 从邮件原文提取逐行引文及报价字段，`table_mapping` 从表格前 20 行提出列映射建议。每次提取调用一次结构化模型，无 CRM 写工具。API 校验结果并向用户区分密钥缺失、401、412 和上游不可用。
+
+> 2026-10-15 新范围：保留 ingcho，并已在 Ubuntu 建立独立 Pangoo 环境，两边由现有管理员分别管理。原站数据只导入 pangoo；当前尚未收到导出文件，未执行原站数据导入。ingcho 四项开启；pangoo 在导入阶段四项关闭；Windows 开发环境四项继续关闭。不使用 Git、不访问原站。 当前入口、隔离/验收及待导入范围见 [Pangoo 交接](plan/pangoo-isolated-environment-2026-10-15.md)。先前“Ubuntu 四项开启”指 ingcho，不含新建 Pangoo；先前收尾 0 项不含本次新增待提供文件的数据迁移。
+
+> 2026-10-15 正式环境复查通过：立即发送和定时队列邮件各一封，SMTP 接受、真实 INBOX 收件、默认定时自动同步回 CRM 均已核实，每封只提交一次；后台 73 条实际任务 outcome=ran，过期租约 0；连续 270 秒健康 402/0，进程未重启。本机四项继续关闭，无根配置或产品代码变更。 详见[真实收发复查记录](plan/ubuntu-daily-live-check-2026-10-15.md)；下方首次启用时“未实投测试邮件”等记录保留为历史。
+
+> 最新日常状态：2026-10-15 用户明确授权 Ubuntu 正式日常运行：发信、发送队列、邮件自动同步、后台 Agent 四项已开启。此前关于 Ubuntu 四项关闭的限制已被本次授权替代；Windows 开发环境仍全部关闭。不使用 Git、不访问原站；Google、阿里、公网追踪及此前暂缓的外部补验继续暂缓。 Ubuntu 四服务 active/enabled，API/App/Agent 实际进程四个环境开关均为 true；修复后 65 秒健康 369 次、0 失败，三个应用 NRestarts=0，局域网 HTTPS 登录、会话和 SSO 选项检查均 200 且证书校验通过。Windows 根配置哈希不变，健康 232/0，四项有效开关仍为 false。 具体启动修复、备份及回退见 [正式启用记录](plan/ubuntu-daily-activation-2026-10-15.md)。自动收信的下一轮定时重试已完成，Zoho 返回 IDLE，最后同步 2026-10-15T08:09:04.108 UTC，错误与重试标记清空；API 修复后持续 NRestarts=0。以下旧关闭状态均为历史记录。
 
 The research agent works out who the people in the CRM are. It is an
 [eve](https://eve.dev/docs) app, it is **its own deployment**, and it owns every
@@ -385,6 +399,9 @@ a model asked to grade its own certainty will, and it will be wrong in the
 direction that makes it look useful.
 
 - `lib/evidence.ts` — the weights, the combination rule, the bands.
+- `recordFact` runs Serializable and retries a write conflict twice. The retry
+  re-runs the task-access check, so a fact written while its task is being
+  cancelled is refused with the permission message rather than a raw 40001.
 - `lib/facts.ts` — the only write path to a contact's fields. Applies at
   `VERIFIED`, stores a proposal below it, and enforces three things a prompt
   cannot: never overwrite a human, never re-offer a dismissal, never write
@@ -426,6 +443,11 @@ to the next vendor call, not the next deployment.
 - `lib/tasks.ts` is the work queue. `claimDue` leases rows with
   `FOR UPDATE SKIP LOCKED`, so two dispatchers take disjoint work and a run that
   dies frees its row when the lease expires.
+- Pending-task writes use `withTaskKindLock` in `@crm/db/agent-tasks`. It takes
+  a transaction-scoped Postgres advisory lock per kind before checking for
+  existing work. Agent scheduling, API enqueue and API backfill share this lock.
+  Subject ids match exactly, including nulls; a global task is not a wildcard
+  for contact or company tasks. Different kinds can enqueue concurrently.
 - `schedules/dispatch.ts` is the **only** schedule. It decides nothing: it
   leases what is due and starts a session per row. Anything that looks like
   "every N minutes, the oldest ten contacts" belongs in a task's `dueAt`, not in
@@ -552,9 +574,15 @@ one row rides in front of every question a rep asks.
 
 ## What the agent may read, and what may leave
 
-It may read **everything**, including full email bodies — single-tenant internal
-tool, and a signature block is the best source of a job title there is. The
-boundary is egress, and it is three rules:
+Mailbox reading follows the authenticated representative: owned messages and
+explicit read-only shares only, without an administrator bypass. An absent
+identity gives no mailbox access. General unattended research cannot read mail;
+a mail-intake task receives only its owner's messages in the assigned thread.
+Shared CRM research must not publish private correspondence as shared notes,
+briefs or facts. Existing shared artifacts and previously downloaded content
+are not retroactively recalled by revoking a mailbox share.
+
+Egress has three additional rules:
 
 1. No customer text in a third-party query. Derived questions only.
 2. Nothing from a mailbox into `/workspace`. The sandbox has a different
@@ -666,10 +694,15 @@ is stored twice.
   because the events had been dropped. `keepMounted` on the tab descriptor
   (`detail-sheet.tsx`) keeps it alive; it renders nothing until the tab is
   opened once, so flicking through records costs nothing.
-- **A thread is loaded with `session.snapshot()`, not by hand.** One call
-  returns the complete event prefix, the cursor that continues from it, and a
-  continuation token *if and only if* eve will accept another turn — about 30ms
-  against a hundred-event thread. `lib/agent-session.ts` is the whole of it.
+- **A thread uses the SDK's bounded stream, not a hand-written protocol.**
+  `lib/agent-session.ts` checks authenticated App-side Agent availability before
+  reading. Known-offline reads use the permission-filtered archive without a
+  stream request. Online reads use `session.stream({ follow: false,
+  streamReconnectPolicy: { reconnect: false } })` and the SDK's resulting cursor.
+  The installed `snapshot()` API does not expose a reconnect policy; its default
+  retry behavior caused repeated 502s against a stopped Agent. The bounded
+  stream keeps SDK event parsing and continuation handling while limiting this
+  read to one connection. Complete-prefix and continuation behavior are tested.
 
   What it replaced is worth remembering, because every panel bug of the last
   day came out of it: a raw `fetch` of `…/stream?startIndex=-1`, parsing the
@@ -691,8 +724,16 @@ is stored twice.
   and the other a claim about the session; stated as the latter it is both
   untrue and unrecoverable, since the read fails identically next time. The
   transcript then comes from our own `AgentEvent` archive — which is also what
-  makes a thread older than eve's 30-day retention still readable — and the
-  composer stays usable.
+  makes a thread older than eve's 30-day retention still readable. Draft input
+  remains editable, but sending, suggestions and input responses are disabled
+  while offline. A localized notice offers an explicit reconnect; a failed
+  reconnect preserves the unsent draft. Offline queries do not poll or retry
+  automatically. Each send also opts out of automatic stream reconnection.
+  App-side `GET /api/agent/health` checks the signed-in rep, uses a short-lived
+  bridge token server-side and returns only availability, with no-store and a
+  bounded upstream timeout. Existing eve proxy error statuses are unchanged.
+  Acceptance and online-runtime limits are recorded in
+  [the UI-B offline closeout](plan/ui-b-agent-offline-2026-10-17.md).
 - **An ended thread gets a button, not a locked box.** Ended and working both
   disable the composer and mean completely different things: one is a wait of
   seconds, the other is permanent. `composerState()` keeps them apart, and an
@@ -919,3 +960,8 @@ byte-identical to the one it sent.** Parse for your own marker.
 `bun run --filter=agent test`. The integration specs need `DATABASE_URL` and run
 against a real Postgres, which is the point — "never overwrite a human" is only
 true if the transaction says so.
+
+Name database and end-to-end specs `*.integration.spec.ts` or `*.e2e.spec.ts`.
+Other `*.spec.ts` files are unit tests. The runner uses filenames, not imports:
+Prisma types, enums and mocked database clients do not make a test integration.
+`test:unit` does not probe Postgres; `test:integration` requires it.

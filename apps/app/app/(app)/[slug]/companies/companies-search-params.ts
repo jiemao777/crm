@@ -1,7 +1,47 @@
+import { CUSTOMER_CONTINENTS } from "@crm/db/customer-continents";
 import { createListSearchParams } from "@/components/data-table/list-search-params";
 
 export const companiesSearchParams = createListSearchParams({
 	defaultSort: "createdAt",
+	pageSize: 50,
+	pageSizes: [10, 20, 30, 40, 50, 100],
 	defaultDir: "desc",
-	facetIds: ["owner", "customerType", "industry", "enrichment"] as const,
+	facetDefaults: { scope: "mine" },
+	facetValues: {
+		dimension: ["all", "group", "contactWindow", "customerStage", "continent"],
+		continent: ["all", ...CUSTOMER_CONTINENTS],
+		rating: ["all", "1", "2", "3", "4", "5", "unassigned"],
+		contactWindow: [
+			"all",
+			"last7days",
+			"last14days",
+			"last30days",
+			"last90days",
+		],
+		following: ["all", "true", "false"],
+	},
+	facetIds: [
+		"dimension",
+		"view",
+		"scope",
+		"segment",
+		"owner",
+		"customerType",
+		"businessType",
+		"customerStage",
+		"rating",
+		"industry",
+		"country",
+		"continent",
+		"contactWindow",
+		"enrichment",
+		"source",
+		"leadSource",
+		"group",
+		"tag",
+		"name",
+		"email",
+		"following",
+		"criteria",
+	] as const,
 });

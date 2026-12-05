@@ -36,6 +36,8 @@ export async function createDevSession(
 		update: {},
 	});
 
+	if (user.disabledAt) throw new Error("This local account is disabled.");
+
 	const workspaceId = await ensureWorkspaceMembership(user.id);
 	if (!workspaceId) {
 		throw new Error("The local development user could not join the workspace.");

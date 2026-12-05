@@ -1,0 +1,590 @@
+{
+	"source": "https://crm.xiaoman.cn/crm/customer/list",
+	"observedAt": "2026-10-11T00:04:56.303Z",
+	"sourceWrites": 0,
+	"submitted": false,
+	"queries": [
+		{
+			"query": "过剩库存",
+			"results": [
+				{
+					"label": "过剩库存",
+					"sourcePathKey": "32"
+				}
+			]
+		},
+		{
+			"query": "库存",
+			"results": [
+				{
+					"label": "服装 / 库存服饰",
+					"sourcePathKey": "3__RC_CASCADER_SPLIT__333"
+				},
+				{
+					"label": "服装 / T恤 / 库存产品",
+					"sourcePathKey": "3__RC_CASCADER_SPLIT__100008574__RC_CASCADER_SPLIT__100008572"
+				},
+				{
+					"label": "服装 / 其他服装 / 服装库存",
+					"sourcePathKey": "3__RC_CASCADER_SPLIT__190000408__RC_CASCADER_SPLIT__190000411"
+				},
+				{
+					"label": "纺织及皮革制品 / 纺织品库存",
+					"sourcePathKey": "4__RC_CASCADER_SPLIT__417"
+				},
+				{
+					"label": "家用电器 / 家电库存",
+					"sourcePathKey": "6__RC_CASCADER_SPLIT__631"
+				},
+				{
+					"label": "环保 / 其他库存",
+					"sourcePathKey": "11__RC_CASCADER_SPLIT__3299"
+				},
+				{
+					"label": "礼品工艺品 / 库存礼品，工艺品",
+					"sourcePathKey": "17__RC_CASCADER_SPLIT__1730"
+				},
+				{
+					"label": "包装与印刷 / 包装材料库存",
+					"sourcePathKey": "23__RC_CASCADER_SPLIT__2316"
+				},
+				{
+					"label": "过剩库存",
+					"sourcePathKey": "32"
+				},
+				{
+					"label": "机械部件及定制加工 / 通用机械部件库存",
+					"sourcePathKey": "41__RC_CASCADER_SPLIT__4108"
+				},
+				{
+					"label": "五金 / 五金件库存",
+					"sourcePathKey": "42__RC_CASCADER_SPLIT__4206"
+				},
+				{
+					"label": "橡塑原料及制品 / 塑料库存",
+					"sourcePathKey": "80__RC_CASCADER_SPLIT__8007"
+				},
+				{
+					"label": "橡塑原料及制品 / 橡胶库存",
+					"sourcePathKey": "80__RC_CASCADER_SPLIT__8014"
+				},
+				{
+					"label": "鞋类 / 鞋库存",
+					"sourcePathKey": "322__RC_CASCADER_SPLIT__32216"
+				},
+				{
+					"label": "服饰 / 服饰配件库存",
+					"sourcePathKey": "339__RC_CASCADER_SPLIT__33903"
+				},
+				{
+					"label": "电子元器件 / 电子库存",
+					"sourcePathKey": "502__RC_CASCADER_SPLIT__515"
+				},
+				{
+					"label": "工具 / 工具库存",
+					"sourcePathKey": "1420__RC_CASCADER_SPLIT__142011"
+				},
+				{
+					"label": "仪器仪表 / 仪器仪表库存",
+					"sourcePathKey": "1537__RC_CASCADER_SPLIT__153714"
+				},
+				{
+					"label": "电子元器件、模组、附件及通信 / 电子库存",
+					"sourcePathKey": "190001164__RC_CASCADER_SPLIT__190001225"
+				},
+				{
+					"label": "五金工具 / 测试仪器 / 其他测试仪器 / 仪器仪表库存",
+					"sourcePathKey": "190003835__RC_CASCADER_SPLIT__190004289__RC_CASCADER_SPLIT__190004322__RC_CASCADER_SPLIT__190004323"
+				},
+				{
+					"label": "仪器仪表 / 测试仪器 / 其他测试仪器 / 仪器仪表库存",
+					"sourcePathKey": "190006339__RC_CASCADER_SPLIT__190006367__RC_CASCADER_SPLIT__190006400__RC_CASCADER_SPLIT__190006401"
+				}
+			]
+		},
+		{
+			"query": "豆制品",
+			"results": [
+				{
+					"label": "食品及饮料 / 豆制品 / 豆奶",
+					"sourcePathKey": "2__RC_CASCADER_SPLIT__207__RC_CASCADER_SPLIT__20703"
+				},
+				{
+					"label": "食品及饮料 / 豆制品 / 豆腐",
+					"sourcePathKey": "2__RC_CASCADER_SPLIT__207__RC_CASCADER_SPLIT__20704"
+				},
+				{
+					"label": "食品及饮料 / 豆制品 / 豆芽",
+					"sourcePathKey": "2__RC_CASCADER_SPLIT__207__RC_CASCADER_SPLIT__100005318"
+				},
+				{
+					"label": "食品及饮料 / 豆制品 / 纳豆",
+					"sourcePathKey": "2__RC_CASCADER_SPLIT__207__RC_CASCADER_SPLIT__100009002"
+				},
+				{
+					"label": "食品及饮料 / 豆制品",
+					"sourcePathKey": "2__RC_CASCADER_SPLIT__190001524"
+				},
+				{
+					"label": "食品及饮料 / 豆制品",
+					"sourcePathKey": "2__RC_CASCADER_SPLIT__190001525"
+				},
+				{
+					"label": "机械 / 食品饮料机械 / 豆制品加工机械",
+					"sourcePathKey": "43__RC_CASCADER_SPLIT__100007236__RC_CASCADER_SPLIT__100007241"
+				}
+			]
+		},
+		{
+			"query": "农业",
+			"results": [
+				{
+					"label": "农业 / 谷物 / 大麦",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10101"
+				},
+				{
+					"label": "农业 / 谷物 / 荞麦",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10102"
+				},
+				{
+					"label": "农业 / 谷物 / 玉米",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10103"
+				},
+				{
+					"label": "农业 / 谷物 / 黍（小米）",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10104"
+				},
+				{
+					"label": "农业 / 谷物 / 燕麦",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10105"
+				},
+				{
+					"label": "农业 / 谷物 / 稻米",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10106"
+				},
+				{
+					"label": "农业 / 谷物 / 黑麦",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10107"
+				},
+				{
+					"label": "农业 / 谷物 / 高粱",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10108"
+				},
+				{
+					"label": "农业 / 谷物 / 小麦",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10109"
+				},
+				{
+					"label": "农业 / 谷物 / 其它谷物",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10199"
+				},
+				{
+					"label": "农业 / 谷物 / 藜麦",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__100007198"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜苹果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10301"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜鳄梨",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10302"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜香蕉",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10303"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜浆果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10304"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜樱桃",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10305"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜柑橘类水果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10306"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜椰子",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10307"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜葡萄",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10308"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜猕猴桃",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10309"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜芒果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10310"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜瓜类水果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10311"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜橄榄",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10312"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜桃子",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10313"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜梨",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10314"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜菠萝",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10315"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜李子",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10316"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜石榴",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10317"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 其它新鲜水果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__10399"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜杏子",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__100000665"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜榴莲",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__100000666"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜番石榴",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__100003331"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜番木瓜",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__100003332"
+				},
+				{
+					"label": "农业 / 新鲜水果 / 新鲜火龙果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__103__RC_CASCADER_SPLIT__100007195"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 杏仁",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10401"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 苦杏仁",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10402"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 槟榔",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10403"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 巴西坚果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10404"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 腰果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10405"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 栗子",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10406"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 银杏果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10407"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 榛子",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10408"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 澳大利亚坚果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10409"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 花生",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10410"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 山核桃",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10411"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 松子",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10412"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 开心果",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10413"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 核桃",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10414"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 葵花子仁",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10415"
+				},
+				{
+					"label": "农业 / 坚果和果仁 / 南瓜子仁",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__104__RC_CASCADER_SPLIT__10416"
+				}
+			]
+		},
+		{
+			"query": "nongye",
+			"results": []
+		},
+		{
+			"query": "grain",
+			"results": []
+		},
+		{
+			"query": "大麦",
+			"results": [
+				{
+					"label": "农业 / 谷物 / 大麦",
+					"sourcePathKey": "1__RC_CASCADER_SPLIT__101__RC_CASCADER_SPLIT__10101"
+				}
+			]
+		},
+		{
+			"query": "zzzz_nomatch",
+			"results": []
+		},
+		{
+			"query": "",
+			"results": [
+				{
+					"label": "农业",
+					"sourcePathKey": "1"
+				},
+				{
+					"label": "食品及饮料",
+					"sourcePathKey": "2"
+				},
+				{
+					"label": "服装",
+					"sourcePathKey": "3"
+				},
+				{
+					"label": "纺织及皮革制品",
+					"sourcePathKey": "4"
+				},
+				{
+					"label": "电气设备和产品",
+					"sourcePathKey": "5"
+				},
+				{
+					"label": "家用电器",
+					"sourcePathKey": "6"
+				},
+				{
+					"label": "化工",
+					"sourcePathKey": "8"
+				},
+				{
+					"label": "矿物和冶金",
+					"sourcePathKey": "9"
+				},
+				{
+					"label": "能源",
+					"sourcePathKey": "10"
+				},
+				{
+					"label": "环保",
+					"sourcePathKey": "11"
+				},
+				{
+					"label": "运输",
+					"sourcePathKey": "12"
+				},
+				{
+					"label": "建筑",
+					"sourcePathKey": "13"
+				},
+				{
+					"label": "家居用品",
+					"sourcePathKey": "15"
+				},
+				{
+					"label": "医药保健",
+					"sourcePathKey": "16"
+				},
+				{
+					"label": "礼品工艺品",
+					"sourcePathKey": "17"
+				},
+				{
+					"label": "运动及娱乐",
+					"sourcePathKey": "18"
+				},
+				{
+					"label": "办公文教用品",
+					"sourcePathKey": "21"
+				},
+				{
+					"label": "包装与印刷",
+					"sourcePathKey": "23"
+				},
+				{
+					"label": "玩具",
+					"sourcePathKey": "26"
+				},
+				{
+					"label": "商务服务",
+					"sourcePathKey": "28"
+				},
+				{
+					"label": "安全防护",
+					"sourcePathKey": "30"
+				},
+				{
+					"label": "过剩库存",
+					"sourcePathKey": "32"
+				},
+				{
+					"label": "汽车、摩托车",
+					"sourcePathKey": "34"
+				},
+				{
+					"label": "钟表,珠宝首饰,眼镜",
+					"sourcePathKey": "36"
+				},
+				{
+					"label": "照明",
+					"sourcePathKey": "39"
+				},
+				{
+					"label": "机械部件及定制加工",
+					"sourcePathKey": "41"
+				},
+				{
+					"label": "五金",
+					"sourcePathKey": "42"
+				},
+				{
+					"label": "机械",
+					"sourcePathKey": "43"
+				},
+				{
+					"label": "消费电子",
+					"sourcePathKey": "44"
+				},
+				{
+					"label": "美容及个人护理",
+					"sourcePathKey": "66"
+				},
+				{
+					"label": "橡塑原料及制品",
+					"sourcePathKey": "80"
+				},
+				{
+					"label": "鞋类",
+					"sourcePathKey": "322"
+				},
+				{
+					"label": "服饰",
+					"sourcePathKey": "339"
+				},
+				{
+					"label": "电子元器件",
+					"sourcePathKey": "502"
+				},
+				{
+					"label": "通讯",
+					"sourcePathKey": "509"
+				},
+				{
+					"label": "工具",
+					"sourcePathKey": "1420"
+				},
+				{
+					"label": "家具和室内装饰品",
+					"sourcePathKey": "1503"
+				},
+				{
+					"label": "箱包",
+					"sourcePathKey": "1524"
+				},
+				{
+					"label": "仪器仪表",
+					"sourcePathKey": "1537"
+				},
+				{
+					"label": "服务设备",
+					"sourcePathKey": "2829"
+				},
+				{
+					"label": "电子元器件、模组、附件及通信",
+					"sourcePathKey": "190001164"
+				},
+				{
+					"label": "面料及纺织原材料",
+					"sourcePathKey": "190001329"
+				},
+				{
+					"label": "定制加工",
+					"sourcePathKey": "190001450"
+				},
+				{
+					"label": "家纺",
+					"sourcePathKey": "190002679"
+				},
+				{
+					"label": "五金工具",
+					"sourcePathKey": "190003835"
+				},
+				{
+					"label": "汽车、摩托车",
+					"sourcePathKey": "190004414"
+				},
+				{
+					"label": "商用服务设备",
+					"sourcePathKey": "190005285"
+				},
+				{
+					"label": "物料搬运",
+					"sourcePathKey": "190005804"
+				},
+				{
+					"label": "矿物和冶金",
+					"sourcePathKey": "190005838"
+				},
+				{
+					"label": "传动",
+					"sourcePathKey": "190006011"
+				},
+				{
+					"label": "可再生能源",
+					"sourcePathKey": "190006064"
+				},
+				{
+					"label": "安全用品",
+					"sourcePathKey": "190006127"
+				},
+				{
+					"label": "安防",
+					"sourcePathKey": "190006178"
+				},
+				{
+					"label": "仪器仪表",
+					"sourcePathKey": "190006339"
+				},
+				{
+					"label": "整车及交通",
+					"sourcePathKey": "190006597"
+				}
+			]
+		}
+	]
+}

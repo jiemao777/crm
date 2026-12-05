@@ -1,0 +1,27 @@
+[data-slot="customer-drawer-summary"] {
+	container-type: inline-size;
+}
+@container (max-width: 600px) {
+	[data-slot="customer-drawer-summary"][data-hide-empty] [data-empty] {
+		display: none;
+	}
+}
+
+[data-customer-design="approved"]
+	[data-slot="sheet-header"]:has(> [data-slot="customer-drawer-summary"]) {
+	padding-top: 32px;
+	padding-bottom: 12px;
+}
+[data-slot="customer-drawer-summary"] [data-slot="customer-record-facts"] {
+	row-gap: 12px;
+}
+@container (min-width: 480px) {
+	[data-slot="customer-drawer-summary"]
+		[data-slot="customer-record-facts"]
+		> div {
+		display: grid;
+		grid-template-columns: 5.5rem minmax(0, 1fr);
+		align-items: center;
+		gap: 8px;
+	}
+}

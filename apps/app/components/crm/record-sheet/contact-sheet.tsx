@@ -1,7 +1,5 @@
 "use client";
 
-import Email from "@carbon/icons-react/es/Email";
-import Partnership from "@carbon/icons-react/es/Partnership";
 import Star from "@carbon/icons-react/es/Star";
 import {
 	Accordion,
@@ -10,6 +8,7 @@ import {
 	AccordionTrigger,
 } from "@crm/ui/components/accordion";
 import { Button } from "@crm/ui/components/button";
+import { CustomerSummary } from "@crm/ui/components/customer-workspace";
 import { EmptyCellValue } from "@crm/ui/components/empty-cell";
 import {
 	EntityLogo,
@@ -17,13 +16,14 @@ import {
 } from "@crm/ui/components/entity-logo";
 import { Icon } from "@crm/ui/components/icon";
 import { PersonAvatar } from "@crm/ui/components/person-avatar";
-import { SimpleTable, SimpleTableRow } from "@crm/ui/components/simple-table";
 import { StatusIndicator } from "@crm/ui/components/status-indicator";
-import { TableCell } from "@crm/ui/components/table";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AgentPanel } from "@/components/crm/agent-panel";
 import { contactName } from "@/components/crm/contact-name";
+import { CustomFieldsPanel } from "@/components/crm/custom-fields-panel";
+import { CustomerComposeButton } from "@/components/crm/customer-compose-button";
+import { useCustomerDuplicateConfirmation } from "@/components/crm/customer-duplicate-confirmation";
 import { ContactEnrichmentAction } from "@/components/crm/enrichment-actions";
 import {
 	ENRICHMENT_POLL_MS,
@@ -41,12 +41,11 @@ import {
 	savingField,
 } from "@/components/crm/inline-field";
 import { OwnerCell } from "@/components/crm/owner-cell";
+import { RecordAgentInsight } from "@/components/crm/record-agent-insight";
 import { ContactSocials, hasContactLinks } from "@/components/crm/social-links";
-import { DealStageMenu } from "@/components/crm/stage-change";
 import { Timeline } from "@/components/crm/timeline/timeline";
 import {
 	DetailSheetBody,
-	DetailSheetEmpty,
 	DetailSheetProperties,
 	DetailSheetProperty,
 	DetailSheetProse,
@@ -59,9 +58,17 @@ import { useLanguage } from "@/lib/i18n";
 import { formatRelativeTime } from "@/lib/i18n-core";
 import { useCrmCache } from "@/lib/trpc/cache";
 import { useTRPC } from "@/lib/trpc/client";
-import type { RouterOutputs } from "@/lib/trpc/types";
+import type { RouterInputs, RouterOutputs } from "@/lib/trpc/types";
+import { localizeUiText } from "@/lib/ui-text";
+import { useRecordAccess } from "@/lib/use-access";
+import {
+	CustomerFieldGate,
+	useCustomerFields,
+} from "@/lib/use-customer-fields";
+import { BuiltinFieldNotice } from "../customer-builtin-field-inputs";
+import { ContactNotesField } from "./contact-notes-field";
 import { RecordActions } from "./record-actions";
-import { DealAmount, MetaLine, RecordSheetFrame } from "./record-parts";
+import { MetaLine, RecordSheetFrame } from "./record-parts";
 import { useOpenRecord, useRecordSheetView } from "./record-stack";
 
 type Contact = RouterOutputs["contacts"]["byId"];
@@ -69,10 +76,12 @@ type Contact = RouterOutputs["contacts"]["byId"];
 const NONE = "none";
 
 export function ContactSheet({ contactId }: { contactId: string }) {
-	const { t } = useLanguage();
+	const { t, language } = useLanguage();
 	const trpc = useTRPC();
 	const cache = useCrmCache();
-	const { tab, setTab } = useRecordSheetView("overview");
+	const queryClient = useQueryClient();
+	const permission = useRecordAccess("contact", contactId);
+	const { tab, setTab } = useRecordSheetView("activity");
 
 	const query = useQuery({
 		...trpc.contacts.byId.queryOptions({ id: contactId }),
@@ -83,7 +92,8 @@ export function ContactSheet({ contactId }: { contactId: string }) {
 				: false;
 		},
 	});
-	const contact = query.data;
+	const contact =
+		query.isError || !permission.can("read") ? undefined : query.data;
 
 	const setPrimary = useMutation(
 		trpc.companies.setPrimaryContact.mutationOptions({
@@ -103,15 +113,17 @@ export function ContactSheet({ contactId }: { contactId: string }) {
 					content: <ContactOverview contact={contact} />,
 				},
 				{
-					value: "deals",
-					label: t("detail.deals"),
-					count: contact.deals.length,
-					content: <ContactDeals contact={contact} />,
-				},
-				{
 					value: "activity",
 					label: t("detail.activity"),
 					content: <Timeline anchor={{ contactId: contact.id }} />,
+				},
+				{
+					value: "custom-fields",
+					label:
+						language !== "en"
+							? localizeUiText(language, "自定义字段")
+							: "Custom fields",
+					content: <CustomFieldsPanel target="CONTACT" id={contact.id} />,
 				},
 				{
 					value: "agent",
@@ -124,9 +136,67 @@ export function ContactSheet({ contactId }: { contactId: string }) {
 
 	return (
 		<RecordSheetFrame
+			sidebar={
+				contact ? (
+					<div className="flex flex-col gap-4">
+						<CustomerSummary
+							title={t("customerWorkspace.summary")}
+							fields={[
+								{
+									label: t("contact.company"),
+									value: contact.company ? (
+										<CompanyStat company={contact.company} />
+									) : null,
+								},
+								{ label: t("contact.titleField"), value: contact.title },
+								{
+									label: t("contact.email"),
+									value: contact.email ? (
+										<a href={`mailto:${contact.email}`}>{contact.email}</a>
+									) : null,
+								},
+								{
+									label: t("contact.phone"),
+									value: contact.phone ? (
+										<a href={`tel:${contact.phone}`}>{contact.phone}</a>
+									) : null,
+								},
+								{
+									label: t("contact.owner"),
+									value: <OwnerCell owner={contact.owner} />,
+								},
+							]}
+						/>
+						<RecordAgentInsight
+							record={{ kind: "contact", id: contact.id }}
+							brief={contact.brief}
+							onOpen={() => setTab("agent")}
+						/>
+					</div>
+				) : null
+			}
 			loading={query.isPending}
-			error={query.error?.message ?? null}
-			title={contact ? contactName(contact) : t("contact.title")}
+			error={
+				query.error?.message ??
+				(query.data && !permission.can("read") ? permission.reason : null)
+			}
+			onRetry={() =>
+				void Promise.all([
+					query.refetch(),
+					queryClient.refetchQueries({
+						queryKey: trpc.access.recordPermissions.queryKey({
+							resource: "contact",
+							recordId: contactId,
+						}),
+						exact: true,
+					}),
+				])
+			}
+			title={
+				contact
+					? contactName(contact) || t("contact.title")
+					: t("contact.title")
+			}
 			description={
 				contact ? (
 					<MetaLine parts={[contact.title, contact.company?.name]} />
@@ -165,14 +235,12 @@ export function ContactSheet({ contactId }: { contactId: string }) {
 				contact ? (
 					<>
 						<ContactEnrichmentAction contactId={contact.id} />
-						{contact.email ? (
-							<Button asChild variant="outline" size="sm">
-								<a href={`mailto:${contact.email}`}>
-									<Icon icon={Email} data-icon="inline-start" />
-									<span className="hidden sm:inline">{t("contact.email")}</span>
-								</a>
-							</Button>
-						) : null}
+						<CustomerComposeButton
+							key={`compose-${contact.id}`}
+							recipients={[
+								{ email: contact.email, name: contactName(contact) || null },
+							]}
+						/>
 						{contact.company && !contact.isPrimaryContact ? (
 							<Button
 								variant="outline"
@@ -279,7 +347,9 @@ function CompanyStat({
 }
 
 function ContactOverview({ contact }: { contact: Contact }) {
-	const { t } = useLanguage();
+	const fields = useCustomerFields();
+	const { t, language } = useLanguage();
+	const permission = useRecordAccess("contact", contact.id);
 	const trpc = useTRPC();
 	const cache = useCrmCache();
 
@@ -299,10 +369,17 @@ function ContactOverview({ contact }: { contact: Contact }) {
 		};
 	};
 
+	const duplicate = useCustomerDuplicateConfirmation<
+		RouterInputs["contacts"]["update"]
+	>((input, duplicateConfirmation) =>
+		update.mutate({ ...input, data: { ...input.data, duplicateConfirmation } }),
+	);
 	const update = useMutation(
 		trpc.contacts.update.mutationOptions({
 			onSuccess: () => cache.contact(contact.id, { settle: "record" }),
-			onError: (error) => toast.error(error.message),
+			onError: (error, input) => {
+				if (!duplicate.handle(error, input)) toast.error(error.message);
+			},
 		}),
 	);
 
@@ -313,67 +390,235 @@ function ContactOverview({ contact }: { contact: Contact }) {
 
 	return (
 		<DetailSheetBody>
+			{duplicate.dialog}
 			<DetailSheetSection title={t("detail.details")}>
 				<DetailSheetProperties>
-					<InlineField
-						label={t("contact.firstName")}
-						value={contact.firstName}
-						saving={isSaving("firstName")}
-						onSave={(firstName) => firstName && save({ firstName })}
-					/>
-					<InlineField
-						label={t("contact.lastName")}
-						value={contact.lastName}
-						saving={isSaving("lastName")}
-						onSave={(lastName) => save({ lastName })}
-					/>
-					<InlineField
-						label={t("contact.titleField")}
-						value={contact.title}
-						placeholder="Head of Security"
-						saving={isSaving("title")}
-						onSave={(title) => save({ title })}
-						{...agentProps("title")}
-					/>
-					<InlineField
-						label={t("contact.email")}
-						value={contact.email}
-						type="email"
-						saving={isSaving("email")}
-						onSave={(email) => save({ email })}
-					/>
-					<InlineField
-						label={t("contact.phone")}
-						value={contact.phone}
-						type="tel"
-						saving={isSaving("phone")}
-						onSave={(phone) => save({ phone })}
-					/>
-					<InlineField
-						label="LinkedIn"
-						value={contact.linkedinUrl}
-						type="url"
-						saving={isSaving("linkedinUrl")}
-						onSave={(linkedinUrl) => save({ linkedinUrl })}
-						{...agentProps("linkedinUrl")}
-					/>
-					<InlineField
-						label="X"
-						value={contact.twitterUrl}
-						type="url"
-						saving={isSaving("twitterUrl")}
-						onSave={(twitterUrl) => save({ twitterUrl })}
-						{...agentProps("twitterUrl")}
-					/>
-					<InlineField
-						label="GitHub"
-						value={contact.githubUrl}
-						type="url"
-						saving={isSaving("githubUrl")}
-						onSave={(githubUrl) => save({ githubUrl })}
-						{...agentProps("githubUrl")}
-					/>
+					{fields.can("contact.seniority") && contact.seniority ? (
+						<DetailSheetProperty label={t("contact.seniority")}>
+							{contact.seniority}
+						</DetailSheetProperty>
+					) : null}
+					{fields.can("contact.birthday") && contact.birthday ? (
+						<DetailSheetProperty
+							label={localizeUiText(language, "生日", "Birthday")}
+						>
+							{new Date(contact.birthday).toISOString().slice(0, 10)}
+						</DetailSheetProperty>
+					) : null}
+					<CustomerFieldGate
+						field="contact.nickname"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label={t("contact.nickname")}
+							value={contact.nickname}
+							saving={isSaving("nickname")}
+							onSave={(nickname) => save({ nickname })}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.facebookUrl"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label="Facebook"
+							value={contact.facebookUrl}
+							type="url"
+							saving={isSaving("facebookUrl")}
+							onSave={(facebookUrl) => save({ facebookUrl })}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.gender"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label={
+								language !== "en" ? localizeUiText(language, "性别") : "Gender"
+							}
+							value={contact.gender}
+							saving={isSaving("gender")}
+							onSave={(gender) => save({ gender })}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.firstName"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label={t("contact.firstName")}
+							value={contact.firstName}
+							saving={isSaving("firstName")}
+							onSave={(firstName) => firstName && save({ firstName })}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.lastName"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label={t("contact.lastName")}
+							value={contact.lastName}
+							saving={isSaving("lastName")}
+							onSave={(lastName) => save({ lastName })}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.title"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label={t("contact.titleField")}
+							value={contact.title}
+							placeholder="Head of Security"
+							saving={isSaving("title")}
+							onSave={(title) => save({ title })}
+							{...agentProps("title")}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.email"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label={t("contact.email")}
+							value={contact.email}
+							type="email"
+							saving={isSaving("email")}
+							onSave={(email) => save({ email })}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.phone"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label={t("contact.phone")}
+							value={contact.phone}
+							type="tel"
+							saving={isSaving("phone")}
+							onSave={(phone) => save({ phone })}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.linkedinUrl"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label="LinkedIn"
+							value={contact.linkedinUrl}
+							type="url"
+							saving={isSaving("linkedinUrl")}
+							onSave={(linkedinUrl) => save({ linkedinUrl })}
+							{...agentProps("linkedinUrl")}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.twitterUrl"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label="X"
+							value={contact.twitterUrl}
+							type="url"
+							saving={isSaving("twitterUrl")}
+							onSave={(twitterUrl) => save({ twitterUrl })}
+							{...agentProps("twitterUrl")}
+						/>
+					</CustomerFieldGate>
+					<CustomerFieldGate
+						field="contact.githubUrl"
+						object={
+							contact.company?.poolState === "PUBLIC"
+								? "customer_pool"
+								: "company"
+						}
+						action="update"
+					>
+						<InlineField
+							disabled={!permission.can("update")}
+							disabledReason={permission.reason}
+							label="GitHub"
+							value={contact.githubUrl}
+							type="url"
+							saving={isSaving("githubUrl")}
+							onSave={(githubUrl) => save({ githubUrl })}
+							{...agentProps("githubUrl")}
+						/>
+					</CustomerFieldGate>
 					<InlineSelectField
+						disabled={!permission.can("update")}
+						disabledReason={permission.reason}
 						label={t("contact.company")}
 						value={contact.company?.id ?? NONE}
 						options={[
@@ -388,6 +633,8 @@ function ContactOverview({ contact }: { contact: Contact }) {
 						}
 					/>
 					<InlineSelectField
+						disabled={!permission.can("update") || !permission.can("assign")}
+						disabledReason={permission.reason}
 						label={t("contact.owner")}
 						value={contact.owner?.id ?? NONE}
 						options={[
@@ -402,6 +649,25 @@ function ContactOverview({ contact }: { contact: Contact }) {
 						}
 					/>
 				</DetailSheetProperties>
+				<BuiltinFieldNotice
+					fields={fields.missingBuiltin("contact", contact)}
+					editing
+				/>
+				<CustomerFieldGate
+					field="contact.notes"
+					object={
+						contact.company?.poolState === "PUBLIC"
+							? "customer_pool"
+							: "company"
+					}
+					action="update"
+				>
+					<ContactNotesField
+						key={`${contact.id}:${contact.notes ?? ""}`}
+						contactId={contact.id}
+						notes={contact.notes}
+					/>
+				</CustomerFieldGate>
 			</DetailSheetSection>
 
 			{contact.brief ? <Background brief={contact.brief} /> : null}
@@ -583,64 +849,5 @@ function Colleagues({
 				</button>
 			))}
 		</span>
-	);
-}
-
-function ContactDeals({ contact }: { contact: Contact }) {
-	const { t } = useLanguage();
-	const dealColumns = [
-		{ header: t("deal.inquiry"), width: "w-[32%]", className: "pl-5" },
-		{ header: t("deal.role"), width: "w-[16%]" },
-		{ header: t("deal.stage"), width: "w-[22%]" },
-		{
-			header: t("deal.amount"),
-			width: "w-[16%]",
-			align: "right" as const,
-		},
-		{ header: t("deal.owner"), width: "w-[14%]" },
-	];
-	const openRecord = useOpenRecord();
-
-	if (contact.deals.length === 0) {
-		return (
-			<DetailSheetEmpty
-				icon={Partnership}
-				title={t("contact.noInquiries")}
-				description={t("contact.noInquiriesDescription", {
-					name: contactName(contact),
-				})}
-			/>
-		);
-	}
-
-	return (
-		<SimpleTable variant="panel" columns={dealColumns}>
-			{contact.deals.map((deal) => (
-				<SimpleTableRow
-					key={deal.id}
-					clickable
-					onClick={() => openRecord({ kind: "deal", id: deal.id })}
-				>
-					<TableCell className="truncate py-2.5 pr-3 pl-5 font-medium">
-						{deal.name}
-					</TableCell>
-					<TableCell className="truncate px-3 py-2.5 text-muted-foreground">
-						{deal.role ?? <EmptyCellValue />}
-					</TableCell>
-					<TableCell className="px-3 py-2.5">
-						<DealStageMenu dealId={deal.id} stage={deal.stage} />
-					</TableCell>
-					<TableCell className="px-3 py-2.5 text-right">
-						<DealAmount
-							amountCents={deal.amountCents}
-							currency={deal.currency}
-						/>
-					</TableCell>
-					<TableCell className="px-3 py-2.5">
-						<OwnerCell owner={deal.owner} />
-					</TableCell>
-				</SimpleTableRow>
-			))}
-		</SimpleTable>
 	);
 }

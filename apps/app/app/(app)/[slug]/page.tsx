@@ -1,4 +1,3 @@
-import type { SearchParams } from "nuqs/server";
 import {
 	PageShell,
 	PageShellActions,
@@ -6,34 +5,29 @@ import {
 	PageShellHeader,
 	PageShellHeading,
 } from "@/components/page-shell";
+import { OperationsSwitch } from "@/components/operations/workbench-switch";
 import { requireSession } from "@/lib/session";
 import { HydrateClient } from "@/lib/trpc/hydrate";
 import { getServerQueryClient, getServerTrpc } from "@/lib/trpc/server";
 import { DashboardSummary } from "./dashboard-summary";
 import { OverviewGreeting } from "./overview-greeting";
 import { OverviewScopeToggle } from "./overview-scope";
-import { loadOverviewSearchParams } from "./overview-search-params";
 
 export default async function OverviewPage({
-	searchParams,
+	params,
 }: {
-	searchParams: Promise<SearchParams>;
+	params: Promise<{ slug: string }>;
 }) {
-	await requireSession();
-
-	const { scope } = await loadOverviewSearchParams(searchParams);
+	const [{ user }, { slug }] = await Promise.all([requireSession(), params]);
 
 	const trpc = getServerTrpc();
 	const queryClient = getServerQueryClient();
 
-	await Promise.all([
-		queryClient.prefetchQuery(trpc.users.me.queryOptions()),
-		queryClient.prefetchQuery(trpc.dashboard.summary.queryOptions({ scope })),
-	]);
+	await queryClient.prefetchQuery(trpc.users.me.queryOptions());
 
-	return (
-		<PageShell>
-			<PageShellHeader>
+	const dashboard = (
+		<PageShell surface="workbench">
+			<PageShellHeader className="mx-auto w-full max-w-7xl">
 				<PageShellHeading>
 					<HydrateClient>
 						<OverviewGreeting />
@@ -50,5 +44,10 @@ export default async function OverviewPage({
 				</HydrateClient>
 			</PageShellContent>
 		</PageShell>
+	);
+	return slug === "pangoo" ? (
+		<OperationsSwitch userId={user.id}>{dashboard}</OperationsSwitch>
+	) : (
+		dashboard
 	);
 }

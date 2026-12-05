@@ -1,0 +1,25 @@
+[Unit]
+Description=Pangoo CRM API
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=cs
+Group=cs
+WorkingDirectory=/opt/aicrm-pangoo/current/apps/api
+EnvironmentFile=/opt/aicrm-pangoo/current/.env
+Environment=PATH=/opt/aicrm/runtime/node-v24.21.0-linux-x64/bin:/opt/aicrm/runtime/bun-linux-x64:/usr/local/bin:/usr/bin:/bin
+Environment=NODE_EXTRA_CA_CERTS=/opt/aicrm-pangoo/data/caddy/pki/authorities/local/root.crt
+ExecStartPre=/opt/aicrm/runtime/node-v24.21.0-linux-x64/bin/node /opt/aicrm-pangoo/current/tools/local-runtime/wait-for-database.mjs
+ExecStart=/opt/aicrm/runtime/bun-linux-x64/bun /opt/aicrm-pangoo/current/deploy/ubuntu/pangoo/start-api.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=660
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

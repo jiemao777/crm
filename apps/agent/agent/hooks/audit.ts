@@ -5,20 +5,20 @@ import { currentFocus } from "../lib/focus";
 export default defineHook({
 	events: {
 		async "*"(event, ctx) {
-			const id = event.meta?.id;
-
-			if (!id) return;
-
 			try {
 				await db.agentEvent.createMany({
 					data: [
 						{
-							id,
+							id: `${ctx.session.id}:${ctx.position.line}:${ctx.position.index}`,
 							sessionId: ctx.session.id,
 							contactId: currentFocus().contactId,
 							type: event.type,
-							data: ("data" in event ? (event.data ?? {}) : {}) as object,
-							emittedAt: event.meta?.at ? new Date(event.meta.at) : new Date(),
+							data: {
+								v: 27,
+								data: event.data ?? {},
+								...("scope" in event && event.scope ? { scope: event.scope } : {}),
+							} as object,
+							emittedAt: ctx.now,
 						},
 					],
 					skipDuplicates: true,

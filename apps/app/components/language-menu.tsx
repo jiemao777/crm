@@ -20,10 +20,10 @@ export function LanguageMenu() {
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button variant="ghost" size="sm" aria-label={t("header.language")}>
-					{language === "zh" ? "中文" : "EN"}
+					{language === "zh" ? "简体" : language === "zh-Hant" ? "繁體" : "EN"}
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="min-w-40">
+			<DropdownMenuContent align="end" className="min-w-48 whitespace-nowrap">
 				<DropdownMenuRadioGroup
 					value={language}
 					onValueChange={(value) => {
@@ -31,8 +31,9 @@ export function LanguageMenu() {
 						void setLanguage(value).then(() => router.refresh());
 					}}
 				>
-					<DropdownMenuRadioItem value="zh">
-						{t("header.chinese")}
+					<DropdownMenuRadioItem value="zh">简体中文</DropdownMenuRadioItem>
+					<DropdownMenuRadioItem value="zh-Hant">
+						繁體中文（客戶與郵件）
 					</DropdownMenuRadioItem>
 					<DropdownMenuRadioItem value="en">
 						{t("header.english")}

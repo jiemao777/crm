@@ -2,32 +2,74 @@ import {
 	type Db,
 	EmailDirection,
 	GoogleSyncStatus,
+	type MailboxAccountFolderModel,
+	type MailboxAccountModel,
 	type ZohoMailboxModel as ZohoMailbox,
 	type ZohoMailboxFolderModel as ZohoMailboxFolder,
 } from "@crm/db";
-import { Injectable, Logger } from "@nestjs/common";
-import { ImapFlow } from "imapflow";
+import { WORKSPACE_ID } from "@crm/db/workspace";
+import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+import { type FetchMessageObject, ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
+import { withAccess } from "../access/access-context";
 import { InjectDatabase } from "../database/database.constants";
 import { normaliseMessageId, stripQuotedHistory } from "../google/mime";
 import type { Participant } from "../google/participants";
+import { isAutomaticMail, mailReturnPath } from "../mail/mail-header-flags";
 import {
 	type MailboxIngestionSession,
 	MailIngestionService,
 	type NormalizedMailMessage,
 } from "../mail/mail-ingestion.service";
+import { mailReceivedAt } from "../mail/mail-received-at";
+import {
+	type ImapVerificationStage,
+	imapVerificationError,
+} from "./imap-verification-error";
 import { ZohoCredentialsService } from "./zoho-credentials.service";
 
 const MAX_MESSAGES_PER_TICK = 80;
+const MAX_MISSING_COPIES_PER_TICK = 200;
 const CONNECTION_TIMEOUT_MS = 20_000;
 const SOCKET_TIMEOUT_MS = 60_000;
-const MAX_LITERAL_SIZE = 10 * 1024 * 1024;
+const MAX_LITERAL_SIZE = 50 * 1024 * 1024;
+const SOURCE_CHUNK_BYTES = 64 * 1024;
+const PREFIX_BATCH_SIZE = 4;
 const MAX_BODY_LENGTH = 1_000_000;
 const MAX_HTML_LENGTH = 500_000;
 const RETRY_DELAY_MS = 60_000;
 const STALE_SYNC_MS = 15 * 60_000;
+const SLOW_SYNC_MS = 30_000;
 
-type ZohoMailboxWithFolders = ZohoMailbox & { folders: ZohoMailboxFolder[] };
+type SyncStep =
+	| "connect"
+	| "open"
+	| "listCopies"
+	| "listUids"
+	| "findDuplicate"
+	| "searchNew"
+	| "fetch"
+	| "saveCursor"
+	| "complete";
+
+type SyncTrace = {
+	folder: string | null;
+	step: SyncStep;
+	stepAt: number;
+	startedAt: number;
+	folders: { folder: string; ms: number; written: number }[];
+};
+
+function traceStep(trace: SyncTrace | undefined, step: SyncStep) {
+	if (!trace) return;
+	trace.step = step;
+	trace.stepAt = Date.now();
+}
+
+type SyncFolder = ZohoMailboxFolder & {
+	initialInboxThroughUid?: number | null;
+};
+type ZohoMailboxWithFolders = ZohoMailbox & { folders: SyncFolder[] };
 
 type FolderSnapshot = {
 	uidValidity: string;
@@ -43,6 +85,49 @@ type MessageFlags = {
 	seen: boolean;
 	flagged: boolean;
 };
+
+async function* fetchMailPrefixes(client: ImapFlow, ids: number[]) {
+	for (let offset = 0; offset < ids.length; offset += PREFIX_BATCH_SIZE) {
+		const prefixes: FetchMessageObject[] = [];
+		const group = ids.slice(offset, offset + PREFIX_BATCH_SIZE);
+		for await (const message of client.fetch(
+			group,
+			{
+				uid: true,
+				flags: true,
+				internalDate: true,
+				size: true,
+				source: { maxLength: SOURCE_CHUNK_BYTES },
+			},
+			{ uid: true },
+		)) {
+			prefixes.push(message);
+		}
+		yield* prefixes;
+	}
+}
+
+async function completeMailSource(
+	client: ImapFlow,
+	uid: number,
+	prefix: Buffer,
+	size: number,
+) {
+	if (size === prefix.length) return prefix;
+	const parts = [prefix];
+	for (let start = prefix.length; start < size; start += SOURCE_CHUNK_BYTES) {
+		const maxLength = Math.min(SOURCE_CHUNK_BYTES, size - start);
+		const part = await client.fetchOne(
+			uid,
+			{ source: { start, maxLength } },
+			{ uid: true },
+		);
+		if (!part || part.uid !== uid || part.source?.length !== maxLength)
+			throw new Error("Incomplete message source; cursor was not advanced.");
+		parts.push(part.source);
+	}
+	return Buffer.concat(parts, size);
+}
 
 export type ZohoSyncOutcome = {
 	userId: string;
@@ -65,6 +150,8 @@ export class ZohoMailService {
 		email: string;
 		host: string;
 		password: string;
+		port?: number;
+		secure?: boolean;
 	}): Promise<{
 		folders: {
 			kind: "INBOX" | "SENT" | "OTHER";
@@ -73,21 +160,39 @@ export class ZohoMailService {
 		}[];
 	}> {
 		const client = this.client(input);
+		let stage: ImapVerificationStage = "connect";
 		try {
 			await client.connect();
-			const folders = await client.list();
+			stage = "list";
+			const folders = (await client.list()).filter(
+				(folder) =>
+					!Array.from(folder.flags ?? []).some(
+						(flag) => flag.toLowerCase() === "\\noselect",
+					),
+			);
 			const inbox = folders.find(
 				(folder) =>
 					folder.specialUse?.toLowerCase() === "\\inbox" ||
 					folder.path.toLowerCase() === "inbox",
 			);
-			const sent = folders.find(
-				(folder) =>
-					folder.specialUse?.toLowerCase() === "\\sent" ||
-					/sent|outbox/i.test(folder.path),
-			);
-			if (!inbox) throw new Error("Zoho IMAP did not expose an INBOX folder.");
-			if (!sent) throw new Error("Zoho IMAP did not expose a Sent folder.");
+			const sent =
+				folders.find(
+					(folder) => folder.specialUse?.toLowerCase() === "\\sent",
+				) ??
+				folders.find((folder) =>
+					/^(sent(?: items| mail| messages)?|outbox|已发送(?:邮件)?)$/i.test(
+						folder.path,
+					),
+				);
+			if (!inbox)
+				throw new BadRequestException(
+					"IMAP 未返回收件箱，请检查邮箱文件夹设置及访问权限。",
+				);
+			if (!sent)
+				throw new BadRequestException(
+					"IMAP 未返回已发送文件夹，请检查邮箱文件夹设置及访问权限。",
+				);
+			stage = "open";
 
 			const synced: {
 				kind: "INBOX" | "SENT" | "OTHER";
@@ -98,7 +203,7 @@ export class ZohoMailService {
 			for (const folder of folders) {
 				const special = folder.specialUse?.toLowerCase() ?? "";
 				if (
-					isNoiseFolder(folder.path, special) ||
+					isVirtualOrDraftFolder(folder.path, special) ||
 					folder.path === inbox.path ||
 					folder.path === sent.path
 				) {
@@ -107,13 +212,11 @@ export class ZohoMailService {
 				const mailbox = await client.mailboxOpen(folder.path, {
 					readOnly: true,
 				});
-				if (mailbox.exists > 0 || mailbox.uidNext > 1) {
-					synced.push({
-						kind: "OTHER",
-						path: folder.path,
-						snapshot: snapshotOf(mailbox),
-					});
-				}
+				synced.push({
+					kind: "OTHER",
+					path: folder.path,
+					snapshot: snapshotOf(mailbox),
+				});
 			}
 
 			const inboxMailbox = await client.mailboxOpen(inbox.path, {
@@ -134,12 +237,87 @@ export class ZohoMailService {
 					...synced,
 				],
 			};
+		} catch (error) {
+			throw imapVerificationError(error, stage);
 		} finally {
 			await close(client);
 		}
 	}
 
-	async sync(row: ZohoMailboxWithFolders): Promise<ZohoSyncOutcome> {
+	async syncAccount(
+		account: MailboxAccountModel & { folders: MailboxAccountFolderModel[] },
+	): Promise<ZohoSyncOutcome> {
+		if (
+			!account.enabled ||
+			account.provider === "GMAIL" ||
+			!account.imapHost ||
+			!account.encryptedPassword
+		)
+			return {
+				userId: account.userId,
+				status: "skipped",
+				reason: "This mailbox account is not connected.",
+			};
+		const row: ZohoMailboxWithFolders = {
+			...account,
+			host: account.imapHost,
+			port: account.imapPort,
+			secure: account.imapSecure,
+			encryptedPassword: account.encryptedPassword,
+			folders: account.folders.map((folder) => ({
+				...folder,
+				mailboxId: account.id,
+			})),
+		};
+		const outcome = await this.sync(row, account.id);
+		if (
+			outcome.status === "synced" &&
+			account.folders.some((folder) => folder.initialInboxThroughUid != null)
+		)
+			this.startInitialInboxSync(account.id, account.userId);
+		return outcome;
+	}
+
+	startInitialInboxSync(accountId: string, userId: string) {
+		setImmediate(() => {
+			void withAccess(null, async () => {
+				const account = await this.db.mailboxAccount.findFirst({
+					where: {
+						id: accountId,
+						userId,
+						enabled: true,
+						user: {
+							disabledAt: null,
+							members: { some: { organizationId: WORKSPACE_ID } },
+						},
+						status: GoogleSyncStatus.IDLE,
+						folders: { some: { initialInboxThroughUid: { not: null } } },
+					},
+					include: { folders: true },
+				});
+				if (account) await this.syncAccount(account);
+			}).catch(() => this.logger.warn("Initial inbox sync could not start"));
+		});
+	}
+
+	async sync(
+		row: ZohoMailboxWithFolders,
+		mailboxAccountId?: string,
+	): Promise<ZohoSyncOutcome> {
+		let copyAccountId = mailboxAccountId;
+		if (!mailboxAccountId) {
+			const account = await this.db.mailboxAccount.findUnique({
+				where: { legacyZohoMailboxId: row.id },
+				select: { id: true, enabled: true },
+			});
+			if (account && !account.enabled)
+				return {
+					userId: row.userId,
+					status: "skipped",
+					reason: "This mailbox account is disabled.",
+				};
+			copyAccountId = account?.id;
+		}
 		if (!this.credentials.isConfigured()) {
 			return {
 				userId: row.userId,
@@ -148,7 +326,7 @@ export class ZohoMailService {
 			};
 		}
 
-		const claimed = await this.db.zohoMailbox.updateMany({
+		const claim = {
 			where: {
 				id: row.id,
 				OR: [
@@ -160,7 +338,13 @@ export class ZohoMailService {
 				],
 			},
 			data: { status: GoogleSyncStatus.RUNNING, lastError: null },
-		});
+		};
+		const claimed = mailboxAccountId
+			? await this.db.mailboxAccount.updateMany({
+					...claim,
+					where: { ...claim.where, userId: row.userId, enabled: true },
+				})
+			: await this.db.zohoMailbox.updateMany(claim);
 		if (claimed.count === 0) {
 			return {
 				userId: row.userId,
@@ -170,12 +354,22 @@ export class ZohoMailService {
 		}
 
 		let client: ImapFlow | null = null;
+		const now = Date.now();
+		const trace: SyncTrace = {
+			folder: null,
+			step: "connect",
+			stepAt: now,
+			startedAt: now,
+			folders: [],
+		};
 
 		try {
 			const password = this.credentials.decrypt(row.encryptedPassword);
 			client = this.client({
 				email: row.email,
 				host: row.host,
+				port: row.port,
+				secure: row.secure,
 				password,
 			});
 			await client.connect();
@@ -184,6 +378,8 @@ export class ZohoMailService {
 				userId: row.userId,
 				mailboxAddress: row.email.toLowerCase(),
 				autoCreate: row.autoCreate,
+				mailboxAccountId: copyAccountId,
+				legacyFolderIds: !mailboxAccountId,
 			});
 			let messagesWritten = 0;
 
@@ -192,10 +388,38 @@ export class ZohoMailService {
 					Number(right.kind === "SENT") - Number(left.kind === "SENT"),
 			);
 			for (const folder of folders) {
-				messagesWritten += await this.syncFolder(client, row, folder, session);
+				const folderStartedAt = Date.now();
+				trace.folder = folder.path;
+				const written = await this.syncFolder(
+					client,
+					row,
+					folder,
+					session,
+					mailboxAccountId,
+					copyAccountId,
+					trace,
+				);
+				messagesWritten += written;
+				if (mailboxAccountId && folder.initialInboxThroughUid != null) {
+					messagesWritten += await this.syncFolderHistory(
+						client,
+						row,
+						folder,
+						mailboxAccountId,
+						folder.initialInboxThroughUid,
+						trace,
+					);
+				}
+				trace.folders.push({
+					folder: folder.path,
+					ms: Date.now() - folderStartedAt,
+					written,
+				});
 			}
+			trace.folder = null;
+			traceStep(trace, "complete");
 
-			await this.db.zohoMailbox.update({
+			const completed = {
 				where: { id: row.id },
 				data: {
 					status: GoogleSyncStatus.IDLE,
@@ -203,7 +427,14 @@ export class ZohoMailService {
 					lastError: null,
 					retryAfter: null,
 				},
-			});
+			};
+			if (mailboxAccountId) await this.db.mailboxAccount.update(completed);
+			else await this.db.zohoMailbox.update(completed);
+			if (!mailboxAccountId && copyAccountId)
+				await this.db.mailboxAccount.updateMany({
+					where: { id: copyAccountId },
+					data: completed.data,
+				});
 
 			if (messagesWritten > 0) {
 				this.logger.log({
@@ -212,10 +443,36 @@ export class ZohoMailService {
 					messagesWritten,
 				});
 			}
+			const totalMs = Date.now() - trace.startedAt;
+			if (totalMs >= SLOW_SYNC_MS) {
+				this.logger.warn({
+					message: "Zoho IMAP sync slow",
+					userId: row.userId,
+					totalMs,
+					folders: trace.folders,
+				});
+			}
 
 			return { userId: row.userId, status: "synced", messagesWritten };
 		} catch (error) {
-			return this.handleFailure(row, error);
+			const result = await this.handleFailure(
+				row,
+				error,
+				mailboxAccountId,
+				trace,
+			);
+			if (!mailboxAccountId && copyAccountId) {
+				const failed = await this.db.zohoMailbox.findUnique({
+					where: { id: row.id },
+					select: { status: true, lastError: true, retryAfter: true },
+				});
+				if (failed)
+					await this.db.mailboxAccount.updateMany({
+						where: { id: copyAccountId },
+						data: failed,
+					});
+			}
+			return result;
 		} finally {
 			if (client) await close(client);
 		}
@@ -226,37 +483,161 @@ export class ZohoMailService {
 		row: ZohoMailbox,
 		folder: ZohoMailboxFolder,
 		session: MailboxIngestionSession,
+		mailboxAccountId?: string,
+		legacyCopyAccountId?: string,
+		trace?: SyncTrace,
 	): Promise<number> {
+		traceStep(trace, "open");
 		const mailbox = await client.mailboxOpen(folder.path, { readOnly: true });
 		const uidValidity = mailbox.uidValidity.toString();
+		if (
+			folder.uidValidity &&
+			folder.uidValidity !== uidValidity &&
+			folder.lastUid !== null
+		)
+			throw new Error("UIDVALIDITY changed; continuity requires review.");
 		if (folder.uidValidity !== uidValidity || folder.lastUid === null) {
-			await this.db.zohoMailboxFolder.update({
+			const initial = {
 				where: { id: folder.id },
 				data: { uidValidity, lastUid: mailbox.uidNext - 1 },
-			});
+			};
+			if (mailboxAccountId) await this.db.mailboxAccountFolder.update(initial);
+			else await this.db.zohoMailboxFolder.update(initial);
 			return 0;
 		}
 
+		const copyAccountId = mailboxAccountId ?? legacyCopyAccountId;
+		if (copyAccountId)
+			await this.reconcileFolder(
+				client,
+				row,
+				folder,
+				copyAccountId,
+				!mailboxAccountId,
+				trace,
+			);
+		traceStep(trace, "searchNew");
 		const ids = await this.messageIds(client, folder.lastUid);
 		const batch = ids.slice(0, MAX_MESSAGES_PER_TICK);
-		let lastUid = Math.max(folder.lastUid, batch.at(-1) ?? folder.lastUid);
+		if (!batch.length) return 0;
+		const written = await this.ingestBatch(
+			client,
+			row,
+			folder,
+			session,
+			batch,
+			trace,
+		);
+		traceStep(trace, "saveCursor");
+		const progress = {
+			where: {
+				id: folder.id,
+				uidValidity: folder.uidValidity,
+				lastUid: folder.lastUid,
+			},
+			data: { uidValidity, lastUid: Math.max(...batch) },
+		};
+		if (mailboxAccountId)
+			await this.db.mailboxAccountFolder.updateMany(progress);
+		else await this.db.zohoMailboxFolder.updateMany(progress);
+		return written;
+	}
+
+	private async syncFolderHistory(
+		client: ImapFlow,
+		row: ZohoMailbox,
+		folder: SyncFolder,
+		accountId: string,
+		throughUid: number,
+		trace: SyncTrace,
+	) {
+		traceStep(trace, "searchNew");
+		const listed = await client.search(
+			{ uid: `1:${throughUid}` },
+			{ uid: true },
+		);
+		if (!Array.isArray(listed)) throw new Error("IMAP history search failed.");
+		const ids = listed.filter((id) => id <= throughUid).sort((a, b) => b - a);
+		const batch = ids.slice(0, MAX_MESSAGES_PER_TICK);
+		const session = await this.ingestion.forMailbox({
+			source: "zoho",
+			userId: row.userId,
+			mailboxAccountId: accountId,
+			mailboxAddress: row.email.toLowerCase(),
+			autoCreate: false,
+			skipAutomation: true,
+			skipRules: true,
+			createActivity: false,
+		});
+		const written = await this.ingestBatch(
+			client,
+			row,
+			folder,
+			session,
+			batch,
+			trace,
+		);
+		await this.db.mailboxAccountFolder.updateMany({
+			where: {
+				id: folder.id,
+				mailboxAccountId: accountId,
+				uidValidity: folder.uidValidity,
+				initialInboxThroughUid: throughUid,
+			},
+			data: {
+				initialInboxThroughUid:
+					ids.length > batch.length ? Math.min(...batch) - 1 : null,
+			},
+		});
+		return written;
+	}
+
+	private async ingestBatch(
+		client: ImapFlow,
+		row: ZohoMailbox,
+		folder: ZohoMailboxFolder,
+		session: MailboxIngestionSession,
+		batch: number[],
+		trace?: SyncTrace,
+	) {
+		const received = new Set<number>();
 		let written = 0;
 
-		for await (const message of client.fetch(
-			batch,
-			{
-				uid: true,
-				flags: true,
-				source: { maxLength: MAX_LITERAL_SIZE },
-			},
-			{ uid: true },
-		)) {
-			lastUid = Math.max(lastUid, message.uid);
-			if (!message.source) continue;
+		traceStep(trace, "fetch");
+		for await (const message of fetchMailPrefixes(client, batch)) {
+			if (!batch.includes(message.uid) || received.has(message.uid))
+				throw new Error(
+					"Incomplete or inconsistent message batch; cursor was not advanced.",
+				);
+			received.add(message.uid);
+			if (!message.source)
+				throw new Error("Missing source; cursor was not advanced.");
+			if (
+				typeof message.size !== "number" ||
+				message.size > MAX_LITERAL_SIZE ||
+				message.source.length !== Math.min(SOURCE_CHUNK_BYTES, message.size)
+			) {
+				this.logger.warn({
+					message:
+						"Zoho IMAP incomplete message source blocked cursor advancement",
+					userId: row.userId,
+					folder: folder.kind,
+					uid: message.uid,
+					expectedBytes: message.size,
+					receivedBytes: message.source.length,
+				});
+				throw new Error("Incomplete message source; cursor was not advanced.");
+			}
 
 			let parsed: ParsedMessage | null;
+			const source = await completeMailSource(
+				client,
+				message.uid,
+				message.source,
+				message.size,
+			);
 			try {
-				parsed = await this.parse(message.source, message.uid, {
+				parsed = await this.parse(source, message.uid, {
 					seen: message.flags?.has("\\Seen") ?? false,
 					flagged: message.flags?.has("\\Flagged") ?? false,
 				});
@@ -267,11 +648,16 @@ export class ZohoMailService {
 					folder: folder.kind,
 					uid: message.uid,
 				});
-				continue;
+				throw new Error("Unparsed message; cursor was not advanced.");
 			}
-			if (!parsed) continue;
+			if (!parsed)
+				throw new Error("Unparsed message; cursor was not advanced.");
 			const stored = await session.ingest({
 				...parsed,
+				zohoSent: folder.kind === "SENT",
+				receivedAt: mailReceivedAt(
+					message.internalDate instanceof Date ? message.internalDate : null,
+				),
 				direction:
 					folder.kind === "SENT" ||
 					parsed.from.email === row.email.toLowerCase()
@@ -283,23 +669,147 @@ export class ZohoMailService {
 			if (stored.status === "written") written += 1;
 		}
 
-		await this.db.zohoMailboxFolder.update({
-			where: { id: folder.id },
-			data: { uidValidity, lastUid },
-		});
-
+		if (batch.some((id) => !received.has(id)))
+			throw new Error("Incomplete message batch; cursor was not advanced.");
 		return written;
+	}
+
+	private async reconcileFolder(
+		client: ImapFlow,
+		row: ZohoMailbox,
+		folder: ZohoMailboxFolder,
+		mailboxAccountId: string,
+		legacyFolder = false,
+		trace?: SyncTrace,
+	): Promise<void> {
+		const lastUid = folder.lastUid;
+		if (lastUid === null || lastUid < 1) return;
+		traceStep(trace, "listCopies");
+		const source = `zoho:${mailboxAccountId}:${folder.id}`;
+		const copies = await this.db.emailMessageSync.findMany({
+			where: {
+				userId: row.userId,
+				mailboxAccountId,
+				folderId: legacyFolder ? null : folder.id,
+				source,
+				providerDeletedAt: null,
+				providerMessageId: { not: null },
+			},
+			select: {
+				id: true,
+				providerMessageId: true,
+				providerMissingAt: true,
+				message: {
+					select: {
+						rfcMessageId: true,
+						originalRfcMessageId: true,
+						sentAt: true,
+					},
+				},
+			},
+		});
+		const tracked = copies.flatMap((copy) => {
+			const uid = Number(copy.providerMessageId);
+			return Number.isSafeInteger(uid) && uid > 0 && uid <= lastUid
+				? [{ ...copy, uid }]
+				: [];
+		});
+		if (!tracked.length) return;
+		traceStep(trace, "listUids");
+		const listed = await client.search({ uid: `1:${lastUid}` }, { uid: true });
+		if (listed === false || !Array.isArray(listed)) {
+			this.logger.warn({
+				message:
+					"Zoho IMAP folder listing unavailable; deletions not reconciled",
+				userId: row.userId,
+				folder: folder.kind,
+			});
+			return;
+		}
+		const present = new Set(listed);
+		const occupied = new Set(tracked.map((copy) => copy.uid));
+		const reusedHeaderIds = new Set(
+			tracked.map((copy) => copy.message.originalRfcMessageId),
+		);
+		const now = new Date();
+		const returned = tracked.filter(
+			(copy) => copy.providerMissingAt && present.has(copy.uid),
+		);
+		if (returned.length)
+			await this.db.emailMessageSync.updateMany({
+				where: {
+					id: { in: returned.map((copy) => copy.id) },
+					providerDeletedAt: null,
+				},
+				data: { providerMissingAt: null },
+			});
+		const missing = tracked
+			.filter((copy) => !present.has(copy.uid))
+			.slice(0, MAX_MISSING_COPIES_PER_TICK);
+		const pending = missing.filter((copy) => !copy.providerMissingAt);
+		if (pending.length)
+			await this.db.emailMessageSync.updateMany({
+				where: {
+					id: { in: pending.map((copy) => copy.id) },
+					providerDeletedAt: null,
+					providerMissingAt: null,
+				},
+				data: { providerMissingAt: now },
+			});
+		for (const copy of missing.filter((entry) => entry.providerMissingAt)) {
+			traceStep(trace, "findDuplicate");
+			const headerId =
+				copy.message.originalRfcMessageId ?? copy.message.rfcMessageId;
+			const duplicates = await client.search(
+				{ header: { "message-id": headerId } },
+				{ uid: true },
+			);
+			if (duplicates === false || !Array.isArray(duplicates)) continue;
+			const candidates = duplicates
+				.filter(
+					(uid) => !occupied.has(uid) && uid <= lastUid && present.has(uid),
+				)
+				.sort((left, right) => right - left);
+			let replacement = candidates[0];
+			if (replacement && reusedHeaderIds.has(headerId)) {
+				const envelopes = await client.fetchAll(
+					candidates,
+					{ envelope: true },
+					{ uid: true },
+				);
+				replacement = envelopes.find(
+					(entry) =>
+						normaliseMessageId(entry.envelope?.messageId ?? "") ===
+							normaliseMessageId(headerId) &&
+						entry.envelope?.date?.getTime() === copy.message.sentAt.getTime(),
+				)?.uid;
+			}
+			if (replacement) occupied.add(replacement);
+			await this.db.emailMessageSync.updateMany({
+				where: {
+					id: copy.id,
+					providerDeletedAt: null,
+					providerMessageId: copy.providerMessageId,
+				},
+				data: replacement
+					? { providerMessageId: String(replacement), providerMissingAt: null }
+					: { providerDeletedAt: now, providerMissingAt: null, inbox: false },
+			});
+		}
 	}
 
 	private client(input: {
 		email: string;
 		host: string;
 		password: string;
+		port?: number;
+		secure?: boolean;
 	}): ImapFlow {
-		return new ImapFlow({
+		const client = new ImapFlow({
 			host: input.host,
-			port: 993,
-			secure: true,
+			port: input.port ?? 993,
+			secure: input.secure ?? true,
+			doSTARTTLS: !(input.secure ?? true),
 			auth: { user: input.email, pass: input.password },
 			disableAutoIdle: true,
 			connectionTimeout: CONNECTION_TIMEOUT_MS,
@@ -307,6 +817,16 @@ export class ZohoMailService {
 			maxLiteralSize: MAX_LITERAL_SIZE,
 			logger: false,
 		});
+		client.on("error", (error: unknown) => {
+			this.logger.warn({
+				operation: "mail.imap",
+				result: "connection_error",
+				errorName:
+					error instanceof Error ? error.constructor.name : typeof error,
+				errorCode: errorCode(error),
+			});
+		});
+		return client;
 	}
 
 	private async messageIds(
@@ -317,7 +837,13 @@ export class ZohoMailService {
 			lastUid === null ? { all: true } : { uid: `${lastUid + 1}:*` },
 			{ uid: true },
 		);
-		return result === false ? [] : result.sort((a, b) => a - b);
+		if (result === false)
+			throw Object.assign(new Error("IMAP UID SEARCH for new mail failed."), {
+				code: "ImapSearchFailed",
+			});
+		return result
+			.filter((id) => lastUid === null || id > lastUid)
+			.sort((a, b) => a - b);
 	}
 
 	private async parse(
@@ -344,21 +870,34 @@ export class ZohoMailService {
 		const root = references[0] ?? message.inReplyTo ?? rawMessageId;
 
 		const rootId = normaliseMessageId(root ?? rfcMessageId) || rfcMessageId;
-		const body = stripQuotedHistory(message.text ?? "");
+		const body = stripQuotedHistory((message.text ?? "").replaceAll("\0", ""));
 
 		return {
 			rfcMessageId,
 			rootMessageId: rootId,
-			subject: message.subject?.trim() || null,
+			inReplyTo: message.inReplyTo
+				? normaliseMessageId(message.inReplyTo)
+				: null,
+			subject: message.subject?.replaceAll("\0", "").trim() || null,
 			from,
 			recipients: [
 				...recipientsOf(message.to, "to"),
 				...recipientsOf(message.cc, "cc"),
 			],
+			replyTo: recipientsOf(message.replyTo, "to"),
+			returnPath: mailReturnPath(
+				message.headerLines
+					.find((entry) => entry.key.toLowerCase() === "return-path")
+					?.line.replace(/^return-path\s*:/i, ""),
+			),
+			autoResponse: isAutomaticMail(
+				message.headers.get("auto-submitted"),
+				message.headers.get("precedence"),
+			),
 			body: body.slice(0, MAX_BODY_LENGTH),
 			bodyHtml:
 				typeof message.html === "string"
-					? message.html.slice(0, MAX_HTML_LENGTH)
+					? message.html.replaceAll("\0", "").slice(0, MAX_HTML_LENGTH)
 					: null,
 			sentAt,
 			zohoMessageId: String(uid),
@@ -379,6 +918,8 @@ export class ZohoMailService {
 	private async handleFailure(
 		row: ZohoMailbox,
 		error: unknown,
+		mailboxAccountId?: string,
+		trace?: SyncTrace,
 	): Promise<ZohoSyncOutcome> {
 		const reason = error instanceof Error ? error.message : String(error);
 		const reconnect =
@@ -392,7 +933,7 @@ export class ZohoMailService {
 				reason,
 			);
 		const safe = safeReason(reason);
-		await this.db.zohoMailbox.update({
+		const failed = {
 			where: { id: row.id },
 			data: {
 				status: reconnect
@@ -401,11 +942,25 @@ export class ZohoMailService {
 				lastError: safe,
 				retryAfter: reconnect ? null : new Date(Date.now() + RETRY_DELAY_MS),
 			},
-		});
+		};
+		if (mailboxAccountId) await this.db.mailboxAccount.update(failed);
+		else await this.db.zohoMailbox.update(failed);
+		const failedAt = Date.now();
 		this.logger.warn({
 			message: "Zoho IMAP sync failed",
 			userId: row.userId,
 			reconnect,
+			...(trace
+				? {
+						folder: trace.folder,
+						step: trace.step,
+						stepMs: failedAt - trace.stepAt,
+						totalMs: failedAt - trace.startedAt,
+						completedFolders: trace.folders,
+					}
+				: {}),
+			errorName: error instanceof Error ? error.constructor.name : typeof error,
+			errorCode: errorCode(error),
 		});
 		return {
 			userId: row.userId,
@@ -454,19 +1009,11 @@ function snapshotOf(mailbox: {
 	};
 }
 
-function isNoiseFolder(path: string, specialUse: string): boolean {
-	const normalized = path.toLowerCase();
-	if (
-		/nest|archive|all mail|starred|flagged|important|draft|template|\bprojects\b/i.test(
-			normalized,
-		)
-	) {
-		return true;
-	}
-	if (specialUse && /\\drafts|\\archive/i.test(specialUse)) {
-		return true;
-	}
-	return false;
+function isVirtualOrDraftFolder(path: string, specialUse: string): boolean {
+	return (
+		["\\drafts", "\\all", "\\flagged", "\\important"].includes(specialUse) ||
+		/^(drafts?|草稿(?:箱|夾|夹)?)$/i.test(path)
+	);
 }
 
 async function close(client: ImapFlow): Promise<void> {
@@ -478,7 +1025,18 @@ async function close(client: ImapFlow): Promise<void> {
 	}
 }
 
+function errorCode(error: unknown): string | null {
+	if (typeof error !== "object" || error === null || !("code" in error))
+		return null;
+	const code = (error as { code: unknown }).code;
+	return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code)
+		? code
+		: null;
+}
+
 function safeReason(value: string): string {
+	if (/incomplete|missing source|unparsed|UIDVALIDITY|continuity/i.test(value))
+		return "A message is incomplete or mailbox identity changed. Sync is paused without advancing the cursor; inspect the original mailbox before retrying.";
 	if (
 		/auth(?:entication)? failed|invalid credentials|login failed/i.test(value)
 	) {

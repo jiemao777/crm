@@ -28,6 +28,7 @@ import {
 } from "../trpc/list-input";
 import type {
 	MemberListInput,
+	SetExternalAccessInput,
 	SetMemberRoleInput,
 	UpdateWorkspaceInput,
 } from "./workspace.contracts";
@@ -41,6 +42,7 @@ export interface Workspace {
 	viewerRole: WorkspaceRole | null;
 	canRename: boolean;
 	canChangeRoles: boolean;
+	canManageExternalAccess: boolean;
 }
 
 export interface WorkspaceMember {
@@ -52,9 +54,11 @@ export interface WorkspaceMember {
 	role: WorkspaceRole;
 	joinedAt: string;
 	isViewer: boolean;
+	externalAccessAllowed: boolean;
 }
 
 const MEMBER_SELECT = {
+	externalAccessAllowed: true,
 	id: true,
 	role: true,
 	createdAt: true,
@@ -111,7 +115,10 @@ export class WorkspaceService {
 			onboarded: isOnboarded(row.metadata),
 			viewerRole: role,
 			canRename: canRenameWorkspace(role),
-			canChangeRoles: canChangeRole(role),
+			canChangeRoles: role === "owner",
+			canManageExternalAccess:
+				process.env.WORKSPACE_EXTERNAL_ACCESS_ENABLED === "true" &&
+				(role === "owner" || role === "admin"),
 		};
 	}
 
@@ -194,6 +201,53 @@ export class WorkspaceService {
 		};
 	}
 
+	async setExternalAccess(userId: string, input: SetExternalAccessInput) {
+		if (process.env.WORKSPACE_EXTERNAL_ACCESS_ENABLED !== "true")
+			throw new ForbiddenException("当前工作区未启用外网访问管理");
+		return this.db.$transaction(async (tx) => {
+			const [actor] = await tx.$queryRaw<{ role: string }[]>`
+				SELECT m.role FROM "member" m JOIN "user" u ON u.id = m."userId"
+				WHERE m."userId" = ${userId} AND m."organizationId" = ${WORKSPACE_ID}
+				  AND u."disabledAt" IS NULL FOR SHARE OF m, u
+			`;
+			if (actor?.role !== "owner" && actor?.role !== "admin")
+				throw new ForbiddenException("只有管理员可以修改外网访问权限");
+			const target = await tx.member.findFirst({
+				where: { id: input.memberId, organizationId: WORKSPACE_ID },
+				select: {
+					externalAccessAllowed: true,
+					userId: true,
+					user: { select: { disabledAt: true, emailVerified: true } },
+				},
+			});
+			if (!target) throw new NotFoundException("成员不存在");
+			if (
+				input.enabled &&
+				(target.user.disabledAt || !target.user.emailVerified)
+			)
+				throw new BadRequestException("请先启用该账号并验证工作邮箱");
+			const changed = await tx.member.updateMany({
+				where: {
+					id: input.memberId,
+					organizationId: WORKSPACE_ID,
+					externalAccessAllowed: !input.enabled,
+				},
+				data: { externalAccessAllowed: input.enabled },
+			});
+			if (changed.count)
+				await tx.accessAudit.create({
+					data: {
+						actorId: userId,
+						action: "member.externalAccess",
+						targetId: target.userId,
+						before: { enabled: !input.enabled },
+						after: { enabled: input.enabled },
+					},
+				});
+			return { enabled: input.enabled };
+		});
+	}
+
 	async setMemberRole(
 		userId: string,
 		input: SetMemberRoleInput,
@@ -209,12 +263,26 @@ export class WorkspaceService {
 		const updated = await this.db.$transaction(async (tx) => {
 			const target = await tx.member.findFirst({
 				where: { id: input.memberId, organizationId: WORKSPACE_ID },
-				select: { id: true, role: true },
+				select: {
+					id: true,
+					role: true,
+					userId: true,
+					user: { select: { disabledAt: true } },
+				},
 			});
 
 			if (!target) {
 				throw new NotFoundException("That person is not in this workspace.");
 			}
+
+			if (
+				role !== "owner" &&
+				(target.role !== "member" || input.role !== "member")
+			) {
+				throw new ForbiddenException("只有所有者可以修改管理员或所有者角色");
+			}
+			if (input.role === "owner" && target.user.disabledAt)
+				throw new ForbiddenException("不能把所有权交给停用账号");
 
 			if (target.role === "owner" && input.role !== "owner") {
 				const owners = await tx.$queryRaw<{ id: string }[]>`
@@ -223,18 +291,35 @@ export class WorkspaceService {
 					FOR UPDATE
 				`;
 
-				if (owners.length <= 1) {
+				const activeOwners = await tx.member.count({
+					where: {
+						organizationId: WORKSPACE_ID,
+						role: "owner",
+						user: { disabledAt: null },
+					},
+				});
+				if (!target.user.disabledAt && activeOwners <= 1) {
 					throw new ForbiddenException(
 						"The workspace needs an owner. Make someone else an owner first.",
 					);
 				}
 			}
 
-			return tx.member.update({
+			const updatedMember = await tx.member.update({
 				where: { id: target.id },
 				data: { role: input.role },
 				select: MEMBER_SELECT,
 			});
+			await tx.accessAudit.create({
+				data: {
+					actorId: userId,
+					action: "system.role",
+					targetId: target.userId,
+					before: { role: target.role },
+					after: { role: input.role },
+				},
+			});
+			return updatedMember;
 		});
 
 		this.logger.log({
@@ -257,6 +342,7 @@ export class WorkspaceService {
 			role: toRole(row.role),
 			joinedAt: row.createdAt.toISOString(),
 			isViewer: row.userId === userId,
+			externalAccessAllowed: row.externalAccessAllowed,
 		};
 	}
 

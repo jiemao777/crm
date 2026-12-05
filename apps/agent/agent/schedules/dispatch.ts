@@ -4,15 +4,14 @@ import { brief, drainAll, taskAuth } from "../lib/dispatch";
 
 export default defineSchedule({
 	cron: "* * * * *",
-	async run({ receive, waitUntil, appAuth }) {
+	async run({ to, waitUntil, appAuth }) {
 		waitUntil(
-			drainAll((task) =>
-				receive(crm, {
-					message: brief(task),
-					target: { taskId: task.id },
+			drainAll(async (task) => {
+				const delivery = await to(crm, { taskId: task.id }).send(brief(task), {
 					auth: taskAuth(task, appAuth),
-				}),
-			),
+				});
+				return { id: delivery.sessionId };
+			}),
 		);
 	},
 });

@@ -1,7 +1,11 @@
+import type { Interaction } from "eve/events";
 import type { EveMessage, EveMessagePart } from "eve/react";
+
+type ToolPart = Extract<EveMessagePart, { type: "tool" }>;
 
 export type TranscriptItem =
 	| { kind: "said"; id: string; mine: boolean; text: string }
+	| { kind: "file"; id: string; filename: string; mediaType: string }
 	| {
 			kind: "did";
 			id: string;
@@ -41,7 +45,9 @@ const VERBS: Record<string, string> = {
 	record_job_change: "Raised a job change",
 	list_outstanding_work: "Looked for outstanding work",
 	create_company: "Created a customer",
+	create_customer_segment: "Saved a customer segment",
 	file_mail_thread: "Filed an email thread",
+	propose_customer_filing: "Suggested a customer to file this email under",
 	write_inquiry_intelligence: "Scored the inquiry and refreshed its forecast",
 
 	load_skill: "Read its instructions for this",
@@ -78,6 +84,16 @@ export function toTranscript(
 			mine: message.role === "user",
 			items: message.parts.flatMap((part, index): TranscriptItem[] => {
 				const id = partId(message.id, part, index);
+				if (part.type === "file") {
+					return [
+						{
+							kind: "file",
+							id,
+							filename: part.filename ?? "Attachment",
+							mediaType: part.mediaType,
+						},
+					];
+				}
 
 				if (part.type === "text") {
 					const text = part.text.trim();
@@ -85,9 +101,8 @@ export function toTranscript(
 					return [{ kind: "said", id, mine: message.role === "user", text }];
 				}
 
-				if (part.type.startsWith("tool-") || part.type === "dynamic-tool") {
-					const state = "state" in part ? part.state : undefined;
-
+				if (part.type === "tool") {
+					if (part.hidden || part.kind === "control") return [];
 					return [
 						{
 							kind: "did",
@@ -95,7 +110,9 @@ export function toTranscript(
 							label: describe(part),
 							tone: outcomeTone(part),
 							pending:
-								state === "input-streaming" || state === "input-available",
+								part.state === "streaming" ||
+								part.state === "requested" ||
+								part.state === "running",
 							sources: sourcesOf(part),
 						},
 					];
@@ -112,24 +129,19 @@ function partId(
 	part: EveMessagePart,
 	index: number,
 ): string {
-	const callId =
-		"toolCallId" in part && typeof part.toolCallId === "string"
-			? part.toolCallId
-			: null;
-
-	return callId ? `${messageId}:${callId}` : `${messageId}:${index}`;
+	if (part.type === "tool") return `${messageId}:${part.callId}`;
+	if ((part.type === "text" || part.type === "reasoning") && part.id)
+		return `${messageId}:${part.id}`;
+	return `${messageId}:${index}`;
 }
 
-export function toolName(part: EveMessagePart): string {
-	if (part.type === "dynamic-tool" && "toolName" in part) {
-		return String(part.toolName);
-	}
-	return part.type.replace(/^tool-/, "");
+export function toolName(part: ToolPart): string {
+	return part.name;
 }
 
 export const TOOL_VERBS = VERBS;
 
-export function describe(part: EveMessagePart): string {
+export function describe(part: ToolPart): string {
 	const tool = toolName(part);
 	const verb = VERBS[tool] ?? humanise(tool);
 	const reason = output(part)?.reason;
@@ -137,8 +149,8 @@ export function describe(part: EveMessagePart): string {
 	return typeof reason === "string" ? `${verb} — ${reason}` : verb;
 }
 
-export function outcomeTone(part: EveMessagePart): Tone {
-	if ("state" in part && part.state === "output-error") return "warning";
+export function outcomeTone(part: ToolPart): Tone {
+	if (part.state === "failed" || part.state === "rejected") return "warning";
 
 	const result = output(part);
 	if (!result) return "neutral";
@@ -149,7 +161,7 @@ export function outcomeTone(part: EveMessagePart): Tone {
 	return "neutral";
 }
 
-export function sourcesOf(part: EveMessagePart): Source[] {
+export function sourcesOf(part: ToolPart): Source[] {
 	const result = output(part);
 	if (!result) return [];
 
@@ -175,19 +187,41 @@ export function sourcesOf(part: EveMessagePart): Source[] {
 	});
 }
 
-export function pendingQuestion(messages: readonly EveMessage[]) {
-	for (const part of messages.at(-1)?.parts ?? []) {
-		if (part.type !== "dynamic-tool") continue;
+export type PendingInput = { request: Interaction; toolName: string };
 
-		const request = part.toolMetadata?.eve?.inputRequest;
-		if (request) return request;
+export function pendingInputs(messages: readonly EveMessage[]): PendingInput[] {
+	const inputs: PendingInput[] = [];
+	for (let index = messages.length - 1; index >= 0; index--) {
+		for (const part of messages[index]?.parts ?? []) {
+			const request =
+				part.type === "tool"
+					? part.interaction
+					: part.type === "interaction"
+						? part
+						: undefined;
+			if (
+				!request ||
+				request.status !== "open" ||
+				request.answer !== undefined ||
+				request.request.kind === "sign-in"
+			)
+				continue;
+			inputs.push({
+				request,
+				toolName: part.type === "tool" ? part.name : (request.call?.name ?? ""),
+			});
+		}
 	}
 
-	return null;
+	return inputs;
 }
 
-function output(part: EveMessagePart): Record<string, unknown> | null {
-	return "output" in part && part.output && typeof part.output === "object"
+export function pendingQuestion(messages: readonly EveMessage[]) {
+	return pendingInputs(messages)[0]?.request ?? null;
+}
+
+function output(part: ToolPart): Record<string, unknown> | null {
+	return part.output && typeof part.output === "object"
 		? (part.output as Record<string, unknown>)
 		: null;
 }

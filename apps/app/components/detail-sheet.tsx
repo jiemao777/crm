@@ -3,6 +3,7 @@
 import ArrowLeft from "@carbon/icons-react/es/ArrowLeft";
 import Close from "@carbon/icons-react/es/Close";
 import { Button } from "@crm/ui/components/button";
+import { CustomerSheetResizer } from "@crm/ui/components/customer-sheet-resizer";
 import {
 	Empty,
 	EmptyContent,
@@ -13,8 +14,10 @@ import {
 } from "@crm/ui/components/empty";
 import type { CarbonIcon } from "@crm/ui/components/icon";
 import { Icon } from "@crm/ui/components/icon";
+import { ScrollableTabsList } from "@crm/ui/components/scrollable-tabs-list";
 import { Separator } from "@crm/ui/components/separator";
 import type { SheetSize } from "@crm/ui/components/sheet";
+import "@crm/ui/components/customer-approved";
 import {
 	Tabs,
 	TabsContent,
@@ -27,7 +30,7 @@ import {
 	TooltipTrigger,
 } from "@crm/ui/components/tooltip";
 import { cn } from "@crm/ui/lib/utils";
-import { type ReactNode, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 import {
 	Sheet,
 	SheetContent,
@@ -36,17 +39,26 @@ import {
 	SheetTitle,
 } from "@/components/responsive-sheet";
 import { useLanguage } from "@/lib/i18n";
+import { localizeUiText } from "@/lib/ui-text";
+import { useCustomerDrawerSummary } from "@/lib/use-customer-drawer-summary";
 
 const GUTTER = "px-5";
 
-export const SECTION_TITLE =
-	"font-medium text-muted-foreground text-xs uppercase tracking-wider";
+export const SECTION_TITLE = "font-semibold text-base text-foreground";
 
-export const PROPERTY_ROW = "grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2";
+export const PROPERTY_ROW = "flex flex-col gap-1";
 
-export const PROPERTY_LABEL = "truncate text-muted-foreground text-xs";
+export const PROPERTY_LABEL = "truncate text-muted-foreground text-sm/5";
 
-const PROPERTY_CELL = "border border-transparent py-1";
+const PROPERTY_CELL = "border border-transparent";
+
+function PlainTabsList({
+	previousLabel: _previousLabel,
+	nextLabel: _nextLabel,
+	...props
+}: ComponentProps<typeof ScrollableTabsList>) {
+	return <TabsList {...props} />;
+}
 
 export function DetailSheet({
 	open,
@@ -62,20 +74,64 @@ export function DetailSheet({
 	children: ReactNode;
 }) {
 	const content = useRef<HTMLDivElement>(null);
+	const returnFocus = useRef<HTMLElement | null>(null);
+	const { language } = useLanguage();
 
 	return (
-		<Sheet open={open} onOpenChange={onOpenChange}>
+		<Sheet open={open} onOpenChange={onOpenChange} modal={size !== "customer"}>
 			<SheetContent
 				ref={content}
+				data-customer-design={size === "customer" ? "approved" : undefined}
 				side="right"
 				size={size}
 				showCloseButton={false}
+				onKeyDown={(event) => {
+					if (size !== "customer" || event.key !== "Escape") return;
+					const target = event.target;
+					if (!(target instanceof Element)) return;
+					if (
+						target.closest(
+							'input, textarea, select, [contenteditable="true"], [data-inline-edit="true"]',
+						)
+					)
+						return;
+					if (
+						target.closest(
+							'[role="dialog"], [role="menu"], [role="listbox"], [data-slot="popover-content"]',
+						) !== event.currentTarget
+					)
+						return;
+					event.preventDefault();
+					event.stopPropagation();
+					onOpenChange(false);
+				}}
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
-					content.current?.focus();
+					const active = document.activeElement;
+					returnFocus.current =
+						active instanceof HTMLElement && active !== document.body
+							? active
+							: null;
+					const title = content.current?.querySelector<HTMLElement>(
+						'[data-slot="sheet-title"]',
+					);
+					if (title) title.focus();
+					else content.current?.focus();
 				}}
-				className={cn("flex flex-col gap-0 p-0", className)}
+				onCloseAutoFocus={(event) => {
+					const target = returnFocus.current;
+					returnFocus.current = null;
+					if (!target || !document.contains(target)) return;
+					event.preventDefault();
+					target.focus({ preventScroll: true });
+				}}
+				className={cn("flex flex-col gap-0 p-0 outline-none", className)}
 			>
+				{size === "customer" ? (
+					<CustomerSheetResizer
+						label={localizeUiText(language, "拖动调整宽度", "Drag to resize")}
+					/>
+				) : null}
 				{children}
 			</SheetContent>
 		</Sheet>
@@ -90,7 +146,11 @@ export function DetailSheetHeader({
 	actions,
 	onBack,
 	onClose,
+	compact = false,
+	summary,
 }: {
+	compact?: boolean;
+	summary?: ReactNode;
 	media?: ReactNode;
 	title: ReactNode;
 	description?: ReactNode;
@@ -100,9 +160,13 @@ export function DetailSheetHeader({
 	onClose: () => void;
 }) {
 	const { t } = useLanguage();
+	const summaryState = useCustomerDrawerSummary();
 	return (
-		<SheetHeader className={cn("gap-0 border-b py-3", GUTTER)}>
-			<div className="flex items-start gap-3">
+		<SheetHeader
+			expanded={compact}
+			className={cn("gap-0 border-b py-3", GUTTER)}
+		>
+			<div className={cn("flex items-start gap-3", compact && "flex-wrap")}>
 				{onBack ? (
 					<Tooltip>
 						<TooltipTrigger asChild>
@@ -118,7 +182,11 @@ export function DetailSheetHeader({
 				{media}
 
 				<div className="min-w-0 flex-1 space-y-0.5 pt-0.5">
-					<SheetTitle size="lg" className="wrap-anywhere">
+					<SheetTitle
+						size="lg"
+						tabIndex={-1}
+						className="wrap-anywhere outline-none"
+					>
 						{title}
 					</SheetTitle>
 					{description ? (
@@ -133,7 +201,13 @@ export function DetailSheetHeader({
 					) : null}
 				</div>
 
-				<div className="flex shrink-0 items-center gap-1">
+				<div
+					data-slot={compact ? "customer-drawer-actions" : undefined}
+					className={cn(
+						"flex shrink-0 items-center gap-1",
+						compact && "w-full flex-wrap justify-end",
+					)}
+				>
 					{actions}
 					{actions ? (
 						<Separator orientation="vertical" className="mx-1 h-5" />
@@ -144,6 +218,32 @@ export function DetailSheetHeader({
 					</Button>
 				</div>
 			</div>
+			{summary ? (
+				<div
+					data-slot="customer-drawer-summary"
+					data-hide-empty={summaryState.compact || undefined}
+					hidden={!summaryState.expanded}
+					className="flex min-w-0 flex-col gap-3 pt-3 text-left"
+				>
+					{summary}
+				</div>
+			) : null}
+			{summary ? (
+				<div className="flex justify-end">
+					<Button
+						variant="link"
+						size="sm"
+						aria-expanded={summaryState.expanded && !summaryState.compact}
+						onClick={summaryState.toggle}
+					>
+						{summaryState.compact
+							? "显示更多资料"
+							: summaryState.expanded
+								? "收起资料"
+								: "展开资料"}
+					</Button>
+				</div>
+			) : null}
 		</SheetHeader>
 	);
 }
@@ -183,13 +283,17 @@ export function DetailSheetTabs({
 	tabs,
 	value,
 	onValueChange,
+	scrollControls = false,
 }: {
 	tabs: DetailSheetTab[];
 	value: string;
 	onValueChange: (value: string) => void;
+	scrollControls?: boolean;
 }) {
+	const { language } = useLanguage();
 	const [opened] = useState(() => new Set<string>());
 	opened.add(value);
+	const Navigation = scrollControls ? ScrollableTabsList : PlainTabsList;
 
 	return (
 		<Tabs
@@ -197,8 +301,19 @@ export function DetailSheetTabs({
 			onValueChange={onValueChange}
 			className="flex min-h-0 flex-1 flex-col gap-0"
 		>
-			<TabsList
+			<Navigation
+				previousLabel={localizeUiText(
+					language,
+					"向左滚动标签",
+					"Scroll tabs left",
+				)}
+				nextLabel={localizeUiText(
+					language,
+					"向右滚动标签",
+					"Scroll tabs right",
+				)}
 				variant="line"
+				scrollable
 				className={cn("w-full shrink-0 justify-start gap-6 border-b", GUTTER)}
 			>
 				{tabs.map((tab) => (
@@ -211,7 +326,7 @@ export function DetailSheetTabs({
 						) : null}
 					</TabsTrigger>
 				))}
-			</TabsList>
+			</Navigation>
 
 			{tabs.map((tab) => (
 				<TabsContent
@@ -237,19 +352,52 @@ export function DetailSheetBody({ children }: { children: ReactNode }) {
 	);
 }
 
+export function DetailSheetPanel({
+	className,
+	children,
+}: {
+	className?: string;
+	children: ReactNode;
+}) {
+	return (
+		<div className={cn(GUTTER, "flex flex-col gap-4", className)}>
+			{children}
+		</div>
+	);
+}
+
 export function DetailSheetSection({
 	title,
 	action,
 	className,
 	children,
+	collapsible = false,
+	defaultOpen = true,
 }: {
 	title?: ReactNode;
 	action?: ReactNode;
 	className?: string;
 	children: ReactNode;
+	collapsible?: boolean;
+	defaultOpen?: boolean;
 }) {
+	const [open, setOpen] = useState(defaultOpen);
+	if (collapsible)
+		return (
+			<details
+				data-slot="record-section"
+				open={open}
+				onToggle={(event) => setOpen(event.currentTarget.open)}
+				className={cn("border-b py-3 last:border-b-0", GUTTER, className)}
+			>
+				<summary data-slot="record-section-summary">{title}</summary>
+				{action}
+				{children}
+			</details>
+		);
 	return (
 		<section
+			data-slot="record-section"
 			className={cn(
 				"space-y-2 border-b py-3 last:border-b-0",
 				GUTTER,
@@ -269,7 +417,10 @@ export function DetailSheetSection({
 
 export function DetailSheetSplit({ children }: { children: ReactNode }) {
 	return (
-		<div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+		<div
+			data-slot="record-split"
+			className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8"
+		>
 			{children}
 		</div>
 	);
@@ -281,7 +432,10 @@ export function DetailSheetMain({ children }: { children: ReactNode }) {
 
 export function DetailSheetRail({ children }: { children: ReactNode }) {
 	return (
-		<div className="flex w-full min-w-0 shrink-0 flex-col lg:w-80">
+		<div
+			data-slot="record-rail"
+			className="flex w-full min-w-0 shrink-0 flex-col lg:w-80"
+		>
 			{children}
 		</div>
 	);
@@ -295,7 +449,10 @@ export function DetailSheetProperties({
 	columns?: 1 | 2;
 }) {
 	return (
-		<div className={cn("grid gap-x-8", columns === 2 && "sm:grid-cols-2")}>
+		<div
+			data-slot="record-properties"
+			className={cn("grid gap-x-8", columns === 2 && "sm:grid-cols-2")}
+		>
 			{children}
 		</div>
 	);
@@ -342,13 +499,9 @@ export function DetailSheetProperty({
 	children: ReactNode;
 }) {
 	return (
-		<div className={cn(PROPERTY_ROW, "items-start", wide && "sm:col-span-2")}>
-			<span className={cn(PROPERTY_LABEL, PROPERTY_CELL, "text-xs/5")}>
-				{label}
-			</span>
-			<div className={cn(PROPERTY_CELL, "min-w-0 px-2 text-xs/5")}>
-				{children}
-			</div>
+		<div className={cn(PROPERTY_ROW, wide && "sm:col-span-2")}>
+			<span className={cn(PROPERTY_LABEL, PROPERTY_CELL)}>{label}</span>
+			<div className={cn(PROPERTY_CELL, "min-w-0 text-sm/5")}>{children}</div>
 		</div>
 	);
 }

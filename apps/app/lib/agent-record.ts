@@ -1,4 +1,5 @@
 import type { CarbonIcon } from "@crm/ui/components/icon";
+import type { Language } from "@/lib/i18n-core";
 
 export type AgentRecordKind = "contact" | "company" | "deal";
 
@@ -55,8 +56,45 @@ const COPY: Record<AgentRecordKind, RecordCopy> = {
 	},
 };
 
-export function recordCopy(kind: AgentRecordKind): RecordCopy {
-	return COPY[kind];
+const CHINESE_COPY: Record<
+	AgentRecordKind,
+	Pick<RecordCopy, "title" | "blurb" | "placeholder" | "suggestions">
+> = {
+	contact: {
+		title: "询问这位联系人",
+		blurb: "每一步都会实时展示，包括被排除的线索。",
+		placeholder: "他还在这家公司吗？",
+		suggestions: [
+			"这个人是谁？",
+			"他还在这家公司吗？",
+			"打电话前我需要了解什么？",
+		],
+	},
+	company: {
+		title: "询问这家公司",
+		blurb: "会读取对方网站和我们与其往来的记录，并展示推理过程。",
+		placeholder: "他们卖什么？",
+		suggestions: [
+			"他们做什么业务？",
+			"我们在这家公司认识谁？",
+			"最近有什么变化？",
+		],
+	},
+	deal: {
+		title: "询问这个商机",
+		blurb: "可以读取邮件往来、会议以及双方相关人员。",
+		placeholder: "卡在哪里了？",
+		suggestions: ["目前进展如何？", "还应该让谁参与？", "有什么风险？"],
+	},
+};
+
+export function recordCopy(
+	kind: AgentRecordKind,
+	language: Language = "en",
+): RecordCopy {
+	return language === "en"
+		? COPY[kind]
+		: { ...COPY[kind], ...CHINESE_COPY[kind] };
 }
 
 export function recordHeader(record: AgentRecord): Record<string, string> {

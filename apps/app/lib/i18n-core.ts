@@ -1,28 +1,524 @@
 export const LANGUAGE_COOKIE = "crm-language";
-export const DEFAULT_LANGUAGE = "en";
+export const DEFAULT_LANGUAGE = "zh";
 export const LANGUAGE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-export type Language = "zh" | "en";
-export type Locale = "zh-CN" | "en-US";
+import { localizeUiText } from "./ui-text";
+
+export type Language = "zh" | "zh-Hant" | "en";
+export type Locale = "zh-CN" | "zh-TW" | "en-US";
 export type TranslationValues = Record<string, string | number>;
 
-type Dictionary = Record<string, Record<Language, string>>;
+type Dictionary = Record<string, Record<"zh" | "en", string>>;
 
 export const DICT = {
+	"quotationTemplates.title": { zh: "报价单模板", en: "Quotation templates" },
+	"quotationTemplates.description": {
+		zh: "选择模板，用已保存的报价明细生成文件。",
+		en: "Choose a template to export the saved quotation details.",
+	},
+	"quotationTemplates.template": { zh: "模板", en: "Template" },
+	"quotationTemplates.quote": { zh: "报价单", en: "Quotation" },
+	"quotationTemplates.pick": { zh: "选择报价单", en: "Choose a quotation" },
+	"quotationTemplates.search": {
+		zh: "搜索报价单号、客户或品名",
+		en: "Search by quotation number, customer, or item",
+	},
+	"quotationTemplates.noMatches": {
+		zh: "没有符合条件的报价单",
+		en: "No matching quotations",
+	},
+	"quotationTemplates.unsaved": {
+		zh: "当前改动尚未保存。要导出这些改动，请先另存为新版本。",
+		en: "Save your changes as a new version to include them in the export.",
+	},
+	"quotationTemplates.stale": {
+		zh: "报价已更新，请重新打开报价后导出。",
+		en: "This quotation has changed. Reopen it to export the latest version.",
+	},
+	"quotationTemplates.generating": { zh: "正在生成…", en: "Generating…" },
+	"quotationTemplates.export": { zh: "导出 {format}", en: "Export {format}" },
+	"exchangeRates.quoteComparison": {
+		zh: "报价汇率 {quoted}（{source}），当前汇率 {current}",
+		en: "Quotation rate {quoted} ({source}) · Current rate {current}",
+	},
+	"exchangeRates.quoteEffective": { zh: "（{date}）", en: " ({date})" },
+	"exchangeRates.quoteRateTable": { zh: "汇率表", en: "Rate table" },
+	"exchangeRates.quoteRateLocked": { zh: "已锁定", en: "Locked" },
+	"exchangeRates.quoteRateFixed": { zh: "固定", en: "Fixed" },
+	"exchangeRates.quoteRateMissing": { zh: "无记录", en: "Unavailable" },
+	"exchangeRates.quoteRateInput": {
+		zh: "锁定汇率（留空按报价日取值）",
+		en: "Locked rate (leave blank to use the quotation date's rate)",
+	},
+	"exchangeRates.automation": { zh: "同步与预警", en: "Sync and alerts" },
+	"exchangeRates.autoSync": {
+		zh: "自动同步中行现汇买入价",
+		en: "Sync Bank of China spot buying rates automatically",
+	},
+	"exchangeRates.autoSyncDescription": {
+		zh: "按上海日期同步当天牌价。手工维护的同日汇率继续有效。",
+		en: "Use the Shanghai business date. Manually entered rates for the same day stay in effect.",
+	},
+	"exchangeRates.manualRuntime": {
+		zh: "当前环境可通过「汇率列表」确认当日牌价。",
+		en: "Confirm today's rates from the exchange rate list in this environment.",
+	},
+	"exchangeRates.threshold": {
+		zh: "人民币升值预警阈值（%）",
+		en: "CNY appreciation alert threshold (%)",
+	},
+	"exchangeRates.thresholdDescription": {
+		zh: "最新汇率较报价基准汇率下跌超过此比例时，将提醒对应业务员复核仍有效的未成单报价。",
+		en: "Notify the salesperson to review valid, unconverted quotations when the latest rate falls by more than this percentage against the quotation rate.",
+	},
+	"exchangeRates.saveAutomation": { zh: "保存设置", en: "Save settings" },
+	"exchangeRates.automationSaved": {
+		zh: "汇率同步与预警设置已保存",
+		en: "Exchange rate sync and alert settings saved",
+	},
+	"exchangeRates.automationUpdated": {
+		zh: "修改同步与预警",
+		en: "Updated sync and alerts",
+	},
+	"exchangeRates.automatic": { zh: "自动同步", en: "Automatic sync" },
+	"exchangeRates.manualConfirmation": {
+		zh: "手工确认",
+		en: "Manual confirmation",
+	},
+	"exchangeRates.confirmToday": {
+		zh: "确认今日中行汇率",
+		en: "Confirm today's Bank of China rates",
+	},
+	"exchangeRates.fetching": {
+		zh: "正在读取中行牌价…",
+		en: "Fetching Bank of China rates…",
+	},
+	"exchangeRates.todayCount": {
+		zh: "{date}（上海）· {count} 个币种已有当日汇率",
+		en: "{date} (Shanghai) · rates on file for {count} currencies",
+	},
+	"exchangeRates.source": { zh: "来源", en: "Source" },
+	"exchangeRates.boc": {
+		zh: "中行现汇买入价",
+		en: "Bank of China spot buying rate",
+	},
+	"exchangeRates.manual": { zh: "手工维护", en: "Manual entry" },
+	"exchangeRates.publishedAt": {
+		zh: "{time} 发布（上海）",
+		en: "Published {time} (Shanghai)",
+	},
+	"exchangeRates.unpublished": {
+		zh: "中行尚未发布 {date} 的现汇买入价",
+		en: "Bank of China has yet to publish spot buying rates for {date}",
+	},
+	"exchangeRates.synced": {
+		zh: "已同步 {date} 中行汇率，新增 {count} 个币种",
+		en: "Bank of China rates synced for {date} · {count} currencies added",
+	},
+	"exchangeRates.alreadySaved": {
+		zh: "{date} 已有 {count} 个币种的汇率",
+		en: "Rates already on file for {count} currencies on {date}",
+	},
+	"websiteInquiry.denied": {
+		zh: "当前角色没有此操作权限",
+		en: "Your role cannot open inquiry management",
+	},
+	"websiteInquiry.permissionError": {
+		zh: "权限读取失败，请重试",
+		en: "Could not load permissions. Try again.",
+	},
+	"websiteInquiry.title": { zh: "询盘管理", en: "Inquiry management" },
+	"websiteInquiry.UNASSIGNED": { zh: "待分配", en: "Unassigned" },
+	"websiteInquiry.ASSIGNED": { zh: "待首响", en: "Awaiting first reply" },
+	"websiteInquiry.REPLIED": { zh: "已回复", en: "Replied" },
+	"websiteInquiry.INVALID": { zh: "无效／垃圾", en: "Invalid / spam" },
+	"websiteInquiry.customer": { zh: "客户信息", en: "Customer" },
+	"websiteInquiry.match": { zh: "客户查重", en: "Customer match" },
+	"websiteInquiry.request": { zh: "产品需求", en: "Product request" },
+	"websiteInquiry.owner": { zh: "负责人", en: "Owner" },
+	"websiteInquiry.received": { zh: "收到时间", en: "Received" },
+	"websiteInquiry.waiting": { zh: "客户已等待", en: "Customer wait" },
+	"websiteInquiry.firstReply": { zh: "首次回复", en: "First reply" },
+	"websiteInquiry.assigned": { zh: "分配时间", en: "Assigned" },
+	"websiteInquiry.responseTime": { zh: "首响耗时", en: "First response time" },
+	"websiteInquiry.overdue": { zh: "已超时", en: "Overdue" },
+	"websiteInquiry.details": { zh: "查看询盘", en: "View inquiry" },
+	"websiteInquiry.empty": {
+		zh: "此状态下暂无询盘",
+		en: "No inquiries in this status",
+	},
+	"websiteInquiry.loading": { zh: "正在读取询盘…", en: "Loading inquiries…" },
+	"websiteInquiry.settings": { zh: "表单规则", en: "Form rules" },
+	"websiteInquiry.prev": { zh: "上一页", en: "Previous" },
+	"websiteInquiry.next": { zh: "下一页", en: "Next" },
+	"websiteInquiry.page": {
+		zh: "第 {page} 页，共 {total} 条",
+		en: "Page {page} · {total} inquiries",
+	},
+	"websiteInquiry.mailbox": {
+		zh: "接收通知的邮箱",
+		en: "Notification mailbox",
+	},
+	"websiteInquiry.contactSender": {
+		zh: "联系表单发件地址",
+		en: "Contact form sender",
+	},
+	"websiteInquiry.contactPrefix": {
+		zh: "联系表单主题前缀",
+		en: "Contact form subject prefix",
+	},
+	"websiteInquiry.inquirySender": {
+		zh: "产品表单发件地址",
+		en: "Product form sender",
+	},
+	"websiteInquiry.inquiryPrefix": {
+		zh: "产品表单主题前缀",
+		en: "Product form subject prefix",
+	},
+	"websiteInquiry.overdueHours": {
+		zh: "超时提醒（自然小时）",
+		en: "Overdue threshold (elapsed hours)",
+	},
+	"websiteInquiry.save": { zh: "保存规则", en: "Save rules" },
+	"websiteInquiry.choose": { zh: "选择业务员", en: "Choose a salesperson" },
+	"websiteInquiry.workload": {
+		zh: "{name} · 近 7 天已分 {recent} · 待首响 {pending}",
+		en: "{name} · {recent} assigned in 7 days · {pending} awaiting reply",
+	},
+	"websiteInquiry.note": { zh: "分配备注", en: "Assignment note" },
+	"websiteInquiry.assign": { zh: "分配", en: "Assign" },
+	"websiteInquiry.reassign": { zh: "改派", en: "Reassign" },
+	"websiteInquiry.restore": { zh: "恢复到待分配", en: "Restore to unassigned" },
+	"websiteInquiry.markInvalid": {
+		zh: "标记为无效／垃圾",
+		en: "Mark invalid / spam",
+	},
+	"websiteInquiry.original": { zh: "原邮件正文", en: "Original message" },
+	"websiteInquiry.noBody": {
+		zh: "原邮件无可显示的正文",
+		en: "No message body available",
+	},
+	"websiteInquiry.company": { zh: "关联客户", en: "Linked customer" },
+	"websiteInquiry.source": { zh: "表单来源", en: "Form source" },
+	"websiteInquiry.CONTACT": { zh: "官网联系表单", en: "Website contact form" },
+	"websiteInquiry.INQUIRY": {
+		zh: "官网产品询盘",
+		en: "Website product inquiry",
+	},
+	"websiteInquiry.assignedBy": {
+		zh: "官网询盘 · 由 {name} 分配",
+		en: "Website inquiry · Assigned by {name}",
+	},
+	"websiteInquiry.reply": { zh: "回复客户", en: "Reply to customer" },
+	"websiteInquiry.create": { zh: "新建客户", en: "Create customer" },
+	"websiteInquiry.return": { zh: "退回重分", en: "Return for reassignment" },
+	"websiteInquiry.reason": { zh: "退回原因", en: "Reason for return" },
+	"websiteInquiry.cancel": { zh: "取消", en: "Cancel" },
+	"websiteInquiry.check": { zh: "待核对", en: "Needs review" },
+	"websiteInquiry.newLead": { zh: "新线索", en: "New lead" },
+	"websiteInquiry.possible": {
+		zh: "可能为同一公司",
+		en: "Possible company match",
+	},
+	"websiteInquiry.multiple": {
+		zh: "多个客户邮箱匹配",
+		en: "Multiple matching customers",
+	},
+	"websiteInquiry.public": { zh: "公海客户", en: "Public pool" },
+	"websiteInquiry.existing": {
+		zh: "老客户（归属 {name}）",
+		en: "Existing customer ({name})",
+	},
+	"websiteInquiry.existingUnowned": {
+		zh: "老客户（未分配）",
+		en: "Existing customer (unassigned)",
+	},
+	"websiteInquiry.inactive": {
+		zh: "此工作区未启用官网询盘",
+		en: "Website inquiries are unavailable in this workspace",
+	},
+	"websiteInquiry.review": {
+		zh: "请在回复时核对客户邮箱",
+		en: "Verify the customer address before sending",
+	},
+	"websiteInquiry.retry": { zh: "重试", en: "Retry" },
+	"websiteInquiry.daysHours": {
+		zh: "{days} 天 {hours} 小时",
+		en: "{days}d {hours}h",
+	},
+	"websiteInquiry.hoursMins": {
+		zh: "{hours} 小时 {minutes} 分钟",
+		en: "{hours}h {minutes}m",
+	},
+	"websiteInquiry.unknown": { zh: "未知", en: "Unknown" },
+	"websiteInquiry.linkedStage": {
+		zh: "关联商机阶段",
+		en: "Linked inquiry stage",
+	},
+	"company.publicPool": { zh: "公海客户", en: "Public pool" },
+	"table.settings": { zh: "表格设置", en: "Table settings" },
+	"table.clearFilters": { zh: "清空筛选", en: "Clear filters" },
+	"mail.openFullAssistant": { zh: "打开完整助手", en: "Open full assistant" },
+	"mail.addCustomerForAddress": {
+		zh: "添加客户 {email}",
+		en: "Add customer for {email}",
+	},
+	"mail.viewCustomer": { zh: "查看客户", en: "View customer" },
+	"mail.viewCustomerForAddress": {
+		zh: "查看客户 {email}",
+		en: "View customer for {email}",
+	},
+	"mail.recipientReport": { zh: "收件方报告", en: "Recipient report" },
+	"mail.receipt.displayed": { zh: "已显示", en: "Displayed" },
+	"mail.receipt.deleted": { zh: "已删除", en: "Deleted" },
+	"mail.receipt.processed": { zh: "已处理", en: "Processed" },
+	"mail.receipt.dispatched": { zh: "已分发", en: "Dispatched" },
+	"customerWorkspace.groups": { zh: "客户分组", en: "Customer groups" },
+	"customerWorkspace.collapse": { zh: "收起分组", en: "Collapse groups" },
+	"customerWorkspace.expand": { zh: "展开分组", en: "Expand groups" },
+	"customerWorkspace.summary": { zh: "客户摘要", en: "Customer summary" },
+	"mailSharing.mine": { zh: "我的邮箱", en: "My mailbox" },
+	"mailSharing.shared": { zh: "共享给我的", en: "Shared with me" },
+	"mailSharing.mailScope": { zh: "邮箱范围", en: "Mailbox scope" },
+	"mail.viewFilter": { zh: "阅读状态", en: "Reading status" },
+	"mail.linkFilter": { zh: "客户关联", en: "Customer link" },
+	"mail.typeFilter": { zh: "邮件类型", en: "Mail type" },
+	"mailSharing.title": { zh: "邮箱共享", en: "Mailbox sharing" },
+	"mailSharing.description": {
+		zh: "邮件默认私有。此处授予同事阅读和附件下载权限；代发权限可在权限管理中单独授予。管理员没有默认阅读权。",
+		en: "Mail is private by default. Sharing here grants reading and attachment downloads; sending as you requires a separate grant in permission settings. Administrators have no automatic reading access.",
+	},
+	"mailSharing.recipient": { zh: "共享给", en: "Share with" },
+	"mailSharing.choose": { zh: "选择同事", en: "Choose a colleague" },
+	"mailSharing.grant": { zh: "授予只读访问", en: "Grant read access" },
+	"mailSharing.revoke": { zh: "撤销共享", en: "Revoke access" },
+	"mailSharing.confirmTitle": {
+		zh: "共享你的邮箱内容？",
+		en: "Share your mailbox contents?",
+	},
+	"mailSharing.confirmDescription": {
+		zh: "该同事将能查看你在 CRM 中已同步及以后同步的 Gmail 和 Zoho 邮件与附件，不包括草稿。此次共享不会新增代发权限；已有的独立代发授权以权限管理为准。不能转授权限或修改原邮箱。撤销共享会撤回对此邮箱的阅读、附件下载和代发权限，但无法收回已阅读或下载的内容。",
+		en: "This colleague can read your existing and future Gmail and Zoho messages and attachments synced to CRM, excluding drafts. Sharing does not add sending permission; any separate sending grant remains governed by permission settings. They cannot delegate access or change your provider mailbox. Revoking sharing removes reading, attachment downloads and sending access to this mailbox, but cannot recall content already read or downloaded.",
+	},
+	"mailSharing.revokeConfirmTitle": {
+		zh: "撤销该同事的邮箱权限？",
+		en: "Revoke this colleague's mailbox permissions?",
+	},
+	"mailSharing.revokeConfirmDescription": {
+		zh: "将撤回该同事对此邮箱的阅读、附件下载和代发权限，新的请求立即失去授权。已阅读或下载的内容无法收回。",
+		en: "This removes the colleague's reading, attachment download and sending permissions for this mailbox. New requests lose access immediately. Content already read or downloaded cannot be recalled.",
+	},
+	"mailSharing.private": {
+		zh: "你尚未向任何同事共享邮箱。",
+		en: "You have not shared your mailbox with anyone.",
+	},
+	"mailSharing.received": {
+		zh: "以下同事向你共享了邮箱：{names}",
+		en: "Mailboxes shared with you: {names}",
+	},
+	"mailSharing.loadError": {
+		zh: "无法加载邮箱共享设置，请刷新重试。",
+		en: "Could not load mailbox sharing. Refresh to try again.",
+	},
+	"mailSharing.loading": {
+		zh: "正在加载共享设置…",
+		en: "Loading sharing settings…",
+	},
+	"mailSharing.readOnly": {
+		zh: "当前邮件未获回复或转发授权",
+		en: "You do not have permission to reply to or forward this mail",
+	},
+	"mail.sendingUnavailable": {
+		zh: "当前邮箱无法发信，请检查邮箱连接和发件权限",
+		en: "Sending is unavailable; check the mailbox connection and sending permissions",
+	},
 	"app.description": {
 		zh: "面向外贸销售的客户关系管理系统",
 		en: "Customer relationship management for export sales",
 	},
-	"nav.overview": { zh: "总览", en: "Overview" },
+	"nav.overview": { zh: "工作台", en: "Workbench" },
 	"nav.customers": { zh: "客户", en: "Customers" },
-	"nav.contacts": { zh: "联系人", en: "Contacts" },
-	"nav.inquiries": { zh: "询盘", en: "Inquiries" },
-	"nav.mailbox": { zh: "邮箱", en: "Mailbox" },
-	"nav.settings": { zh: "设置", en: "Settings" },
+	"nav.products": { zh: "产品", en: "Products" },
+	"nav.suppliers": { zh: "供应商", en: "供应商" },
+	"nav.supplierList": { zh: "供应商列表", en: "供应商列表" },
+	"nav.paymentRequests": { zh: "请款单／付款", en: "请款单／付款" },
+	"nav.payables": { zh: "应付", en: "应付" },
+	"nav.receipts": { zh: "收款核销", en: "收款核销" },
+	"nav.samples": { zh: "寄样 / 打样", en: "寄样 / 打样" },
+	"nav.receivables": { zh: "应收", en: "应收" },
+	"nav.purchaseOrders": { zh: "采购订单", en: "Purchase orders" },
+	"nav.shipments": { zh: "出运安排", en: "Shipments" },
+	"nav.logistics": { zh: "物流公司", en: "Logistics companies" },
+	"nav.mailbox": { zh: "邮件", en: "Mail" },
+	"nav.deals": { zh: "交易", en: "Deals" },
+	"nav.opportunities": { zh: "商机", en: "Opportunities" },
+	"nav.administration": { zh: "企业管理", en: "Admin" },
+	"nav.roles": { zh: "角色权限", en: "Roles and permissions" },
+	"nav.basicManagement": { zh: "基础管理", en: "Basic management" },
+	"nav.salesManagement": { zh: "销售管理", en: "Sales management" },
+	"nav.tradeManagement": { zh: "交易管理", en: "Trade management" },
+	"nav.orderSettings": { zh: "销售订单设置", en: "Sales order settings" },
+	"nav.exchangeRates": { zh: "汇率设置", en: "Exchange rate settings" },
+	"nav.fundAccounts": { zh: "资金账户", en: "Fund accounts" },
+	"nav.orderFeeItems": { zh: "费用设置", en: "Fee settings" },
+	"orderFee.detail": { zh: "费用明细", en: "Order fees" },
+	"orderFee.item": { zh: "费用项目", en: "Fee item" },
+	"orderFee.name": { zh: "费用名称", en: "Fee name" },
+	"orderFee.document": { zh: "启用单据", en: "Enabled document" },
+	"orderFee.salesOrder": { zh: "销售订单", en: "Sales order" },
+	"orderFee.description": { zh: "说明", en: "Description" },
+	"orderFee.status": { zh: "状态", en: "Status" },
+	"orderFee.actions": { zh: "操作", en: "Actions" },
+	"orderFee.active": { zh: "已启用", en: "Enabled" },
+	"orderFee.inactive": { zh: "已停用", en: "Disabled" },
+	"orderFee.enable": { zh: "启用费用项目", en: "Enable fee item" },
+	"orderFee.emptySettings": { zh: "暂无费用项目", en: "No fee items" },
+	"orderFee.createItem": { zh: "新建费用项目", en: "New fee item" },
+	"orderFee.editItem": { zh: "编辑费用项目", en: "Edit fee item" },
+	"orderFee.settingsHint": {
+		zh: "启用的费用项目可在销售订单中选用。改名或停用后，已保存明细沿用原名称。",
+		en: "Enabled fees are available on sales orders. Saved fees keep their original names.",
+	},
+	"orderFee.policy": {
+		zh: "附加费用单独汇总，订单总金额沿用现有口径。",
+		en: "Additional fees are totaled separately from the order total.",
+	},
+	"orderFee.select": { zh: "选择费用项目", en: "Select fee item" },
+	"orderFee.addRow": { zh: "添加费用", en: "Add fee" },
+	"orderFee.removeRow": {
+		zh: "删除第 {row} 行费用",
+		en: "Remove fee row {row}",
+	},
+	"orderFee.labelRow": {
+		zh: "第 {row} 行费用项目",
+		en: "Fee item for row {row}",
+	},
+	"orderFee.amountRow": {
+		zh: "第 {row} 行费用金额",
+		en: "Fee amount for row {row}",
+	},
+	"orderFee.legacy": { zh: "历史附加费用", en: "Historical additional fee" },
+	"orderFee.amount": { zh: "金额", en: "Amount" },
+	"orderFee.total": { zh: "附加费用合计", en: "Additional fees total" },
+	"orderFee.invalidAmount": {
+		zh: "费用金额须为非负数，最多两位小数。",
+		en: "Enter a nonnegative fee with up to two decimal places.",
+	},
+	"orderFee.invalidRows": {
+		zh: "请选择费用项目并填写有效金额。",
+		en: "Select a fee item and enter a valid amount.",
+	},
+	"orderFee.staleItem": {
+		zh: "费用项目已变更，请重新选择。",
+		en: "The fee item changed. Select it again.",
+	},
+	"orderFee.loadOptionsError": {
+		zh: "读取费用项目失败。",
+		en: "Could not load fee items.",
+	},
+	"orderFee.noneAvailable": {
+		zh: "暂无启用的费用项目",
+		en: "No enabled fee items",
+	},
+	"orderFee.noRows": { zh: "暂无费用明细", en: "No order fees" },
+	"orderFee.editRows": { zh: "编辑费用明细", en: "Edit order fees" },
+	"orderFee.saveRows": { zh: "保存费用明细", en: "Save order fees" },
+	"orderFee.reloadRows": { zh: "载入已保存明细", en: "Load saved fees" },
+	"orderFee.staleRows": {
+		zh: "订单费用或币种已变更。当前草稿已保留，载入已保存明细将替换草稿。",
+		en: "The order fees or currency changed. Your draft is kept until you load the saved fees.",
+	},
+	"nav.communicationManagement": {
+		zh: "沟通管理",
+		en: "Communication management",
+	},
+	"nav.processRules": { zh: "流程规则管理", en: "Process rules" },
+	"nav.recycleBin": { zh: "回收箱", en: "Recycle bin" },
+	"nav.salesGuide": { zh: "谈单指南", en: "Sales guide" },
+	"nav.mailAdmin": { zh: "邮箱管理", en: "Mail administration" },
+	"mailAdmin.bindings": { zh: "企业邮箱绑定", en: "Mailbox bindings" },
+	"mailAdmin.templates": { zh: "企业邮件模板", en: "Team mail templates" },
+	"mailAdmin.bindingSearch": {
+		zh: "搜索邮箱或归属人",
+		en: "Search email or owner",
+	},
+	"mailAdmin.address": { zh: "邮箱地址", en: "Email address" },
+	"mailAdmin.status": { zh: "绑定状态", en: "Binding status" },
+	"mailAdmin.owner": { zh: "归属人", en: "Owner" },
+	"mailAdmin.normal": { zh: "正常", en: "Normal" },
+	"mailAdmin.abnormal": { zh: "异常", en: "Needs attention" },
+	"mailAdmin.empty": { zh: "暂无邮箱绑定", en: "No mailbox bindings" },
+	"mailAdmin.noResults": {
+		zh: "没有匹配的邮箱绑定",
+		en: "No matching mailbox bindings",
+	},
+	"mailAdmin.loadBindingsError": {
+		zh: "邮箱绑定读取失败。",
+		en: "Could not load mailbox bindings.",
+	},
+	"mailAdmin.page": { zh: "页码", en: "Page" },
+	"mailAdmin.goTo": { zh: "跳到", en: "Go to" },
+	"mailAdmin.count": { zh: "共 {total} 条", en: "{total} total" },
+	"mailAdmin.newTeamTemplate": { zh: "新建企业模板", en: "New team template" },
+	"mailAdmin.editTeamTemplate": {
+		zh: "编辑企业模板",
+		en: "Edit team template",
+	},
+	"nav.automation": { zh: "自动化配置", en: "Automation settings" },
+	"nav.workflowRules": { zh: "审批与编号", en: "Approval and numbering" },
+	"nav.approverRestrictions": { zh: "审批人限制", en: "审批人限制" },
+	"nav.accessQuery": { zh: "数据权限查询", en: "Record permissions" },
+	"nav.fieldDisplay": { zh: "字段显示", en: "Field display" },
+	"automation.customerCreation": {
+		zh: "客户创建自动化",
+		en: "Customer creation automation",
+	},
+	"automation.mailAutoCreate": {
+		zh: "邮件自动建客户",
+		en: "Create customers from email",
+	},
+	"automation.ownerManaged": {
+		zh: "各邮箱的开关由归属人在个人设置的「邮箱账户」中维护。",
+		en: "Mailbox owners manage this setting under Mailbox accounts in their personal settings.",
+	},
+	"automation.on": { zh: "已开启", en: "On" },
+	"automation.off": { zh: "已关闭", en: "Off" },
+	"automation.loadError": {
+		zh: "邮箱自动建客户状态读取失败。",
+		en: "Could not load customer creation status.",
+	},
+	"salesGuide.flows": { zh: "销售流程管理", en: "Sales flows" },
+	"salesGuide.script": { zh: "话术", en: "Scripts" },
+	"salesGuide.document": { zh: "文档", en: "Documents" },
+	"salesGuide.advice": { zh: "建议", en: "Advice" },
+	"nav.searchMenu": { zh: "请搜索该页菜单", en: "Search this menu" },
+	"nav.noMenuMatch": { zh: "无匹配菜单", en: "No matching menu" },
+	"nav.collapseMenu": { zh: "收起菜单", en: "Collapse menu" },
+	"nav.expandMenu": { zh: "展开菜单", en: "Expand menu" },
+	"nav.membersDepartments": { zh: "成员与部门", en: "Members and departments" },
+	"nav.customerSettings": { zh: "客户设置", en: "Customer settings" },
+	"nav.productSettings": { zh: "产品设置", en: "Product settings" },
+	"nav.dataManagement": { zh: "数据管理", en: "Data management" },
+	"nav.customerExport": { zh: "客户导出", en: "Customer exports" },
+	"nav.customFields": { zh: "自定义字段", en: "Custom fields" },
+	"nav.sourceSettings": { zh: "来源设置", en: "Source settings" },
+	"nav.duplicateSettings": { zh: "判重设置", en: "Duplicate rules" },
+	"nav.taskSettings": { zh: "任务设置", en: "Task settings" },
 	"nav.navigation": { zh: "导航", en: "Navigation" },
 	"nav.primary": { zh: "主导航", en: "Primary" },
 
 	"header.darkMode": { zh: "深色模式", en: "Dark mode" },
+	"appearance.title": { zh: "外观与配色", en: "Appearance" },
+	"appearance.colorTheme": { zh: "配色主题", en: "Color theme" },
+	"appearance.mode": { zh: "显示模式", en: "Display mode" },
+	"appearance.system": { zh: "跟随系统", en: "System" },
+	"appearance.okki": { zh: "OKKI 蓝（默认）", en: "OKKI blue (default)" },
+	"appearance.green": { zh: "森林绿", en: "Forest green" },
+	"appearance.blue": { zh: "海洋蓝", en: "Ocean blue" },
+	"appearance.violet": { zh: "鸢尾紫", en: "Iris violet" },
+	"appearance.orange": { zh: "琥珀橙", en: "Amber orange" },
+	"appearance.rose": { zh: "玫瑰红", en: "Rose" },
+	"appearance.graphite": { zh: "石墨灰", en: "Graphite" },
 	"header.lightMode": { zh: "浅色模式", en: "Light mode" },
 	"header.signOut": { zh: "退出登录", en: "Sign out" },
 	"header.signOutFailed": { zh: "无法退出登录。", en: "Could not sign out." },
@@ -72,7 +568,7 @@ export const DICT = {
 	"common.moreActions": { zh: "更多操作", en: "More actions" },
 	"common.record.company": { zh: "客户", en: "company" },
 	"common.record.contact": { zh: "联系人", en: "contact" },
-	"common.record.deal": { zh: "询盘", en: "inquiry" },
+	"common.record.deal": { zh: "商机", en: "opportunity" },
 	"common.deleteRecord": { zh: "删除{record}", en: "Delete {record}" },
 	"common.deleteConfirm": { zh: "删除 {name}？", en: "Delete {name}?" },
 	"common.deleted": { zh: "{name} 已删除。", en: "{name} was deleted." },
@@ -181,6 +677,23 @@ export const DICT = {
 	},
 	"dashboard.nothingOpen": { zh: "暂无进行中询盘", en: "Nothing open" },
 	"dashboard.activeInquiries": { zh: "进行中询盘", en: "Active inquiries" },
+	"dashboard.timeliness": { zh: "及时率", en: "Timeliness" },
+	"dashboard.followUpTimeliness": {
+		zh: "客户及时跟进率",
+		en: "Follow-up timeliness",
+	},
+	"dashboard.mailReplyTimeliness": {
+		zh: "邮件及时回复率",
+		en: "Mail reply timeliness",
+	},
+	"dashboard.timelinessCounts": {
+		zh: "按时 {onTime} · 逾期 {late} · 未完成 {overdue}",
+		en: "On time {onTime} · Late {late} · Overdue {overdue}",
+	},
+	"dashboard.timelinessWindow": {
+		zh: "最近 {days} 天 · 仅本人",
+		en: "Last {days} days · you only",
+	},
 	"dashboard.activeInquiriesDescription": {
 		zh: "金额最大的进行中询盘，以及各自在当前阶段停留的时间",
 		en: "The largest active inquiries, and how long each has sat in its stage",
@@ -284,6 +797,10 @@ export const DICT = {
 	"company.country": { zh: "国家", en: "Country" },
 	"company.timezone": { zh: "买家时区", en: "Buyer timezone" },
 	"company.localTime": { zh: "买家本地时间", en: "Buyer local time" },
+	"company.localTimeInferred": {
+		zh: "（按国家推算）",
+		en: " (estimated from country)",
+	},
 	"company.findDuplicates": { zh: "查重", en: "Find duplicates" },
 	"company.duplicatesTitle": {
 		zh: "可能的重复公司",
@@ -334,6 +851,7 @@ export const DICT = {
 		en: "Email addresses are unique, so importing the same person twice updates them rather than duplicating them.",
 	},
 	"contact.firstName": { zh: "名", en: "First name" },
+	"contact.nickname": { zh: "昵称", en: "Nickname" },
 	"contact.lastName": { zh: "姓", en: "Last name" },
 	"contact.name": { zh: "姓名", en: "Name" },
 	"contact.email": { zh: "邮箱", en: "Email" },
@@ -388,17 +906,17 @@ export const DICT = {
 		en: "{name} has never replied",
 	},
 
-	"deal.title": { zh: "询盘", en: "Inquiries" },
+	"deal.title": { zh: "商机", en: "Opportunities" },
 	"deal.subtitle": {
 		zh: "买家询价、RFQ、报价及结果。",
 		en: "Buyer requests, RFQs, quotations and their outcomes.",
 	},
-	"deal.new": { zh: "新建询盘", en: "New inquiry" },
+	"deal.new": { zh: "新建商机", en: "New opportunity" },
 	"deal.description": {
-		zh: "记录买家需求，然后在询盘详情中准备报价。",
-		en: "Record the buyer's request, then prepare its quotation from the inquiry sheet.",
+		zh: "记录买家需求，然后在商机详情中准备报价。",
+		en: "Record the buyer's requirements, then prepare a quotation in the opportunity details.",
 	},
-	"deal.no": { zh: "询盘编号", en: "Inquiry no." },
+	"deal.no": { zh: "商机编号", en: "Opportunity no." },
 	"deal.stage": { zh: "阶段", en: "Stage" },
 	"deal.amount": { zh: "金额", en: "Amount" },
 	"deal.estimatedAmount": {
@@ -413,19 +931,24 @@ export const DICT = {
 	"deal.paymentTerms": { zh: "付款条件", en: "Payment terms" },
 	"deal.expectedOrder": { zh: "预计下单", en: "Expected order" },
 	"deal.expectedOrderDate": { zh: "预计下单日期", en: "Expected order date" },
-	"deal.inquiry": { zh: "询盘", en: "Inquiry" },
-	"deal.inquiryName": { zh: "询盘名称", en: "Inquiry name" },
+	"deal.inquiry": { zh: "商机", en: "Opportunity" },
+	"deal.inquiryName": { zh: "商机名称", en: "Opportunity name" },
 	"deal.customer": { zh: "客户", en: "Customer" },
 	"deal.estValue": { zh: "预估金额", en: "Est. value" },
 	"deal.owner": { zh: "负责人", en: "Owner" },
+	"deal.publicPool": { zh: "公海", en: "Public pool" },
+	"deal.publicPoolReadOnly": {
+		zh: "该客户在公海中，此商机仅可查看。",
+		en: "This customer is in the public pool. The opportunity is read-only.",
+	},
 	"deal.orderDate": { zh: "下单日期", en: "Order date" },
 	"deal.closeDate": { zh: "预计下单", en: "Close date" },
 	"deal.created": { zh: "创建时间", en: "Created" },
 	"deal.createdDate": { zh: "创建日期", en: "Created date" },
 	"deal.lastActivity": { zh: "最近动态", en: "Last activity" },
 	"deal.stageDescription": {
-		zh: "新询盘默认为进行中。买家回复后，可依次推进至 RFQ、报价和谈判阶段。",
-		en: "A new inquiry starts open. Move it through RFQ, quotation and negotiation as the buyer responds.",
+		zh: "新建商机默认处于「新询盘」阶段。可随买家沟通进展更新阶段。",
+		en: "New opportunities start at the “New inquiry” stage by default. Update the stage as talks with the buyer progress.",
 	},
 	"deal.chooseCustomer": { zh: "选择客户", en: "Choose a customer" },
 	"deal.chooseOwner": { zh: "选择负责人", en: "Choose an owner" },
@@ -436,17 +959,17 @@ export const DICT = {
 		en: "Country or destination port",
 	},
 	"deal.noDate": { zh: "暂未确定日期", en: "No date yet" },
-	"deal.add": { zh: "添加询盘", en: "Add inquiry" },
-	"deal.create": { zh: "创建询盘", en: "Create inquiry" },
+	"deal.add": { zh: "添加商机", en: "Add opportunity" },
+	"deal.create": { zh: "创建商机", en: "Create opportunity" },
 	"deal.ownerUnknown": {
-		zh: "无法确定该询盘的负责人。",
-		en: "Could not work out who should own this inquiry.",
+		zh: "无法确定该商机的负责人。",
+		en: "Could not determine the owner of this opportunity.",
 	},
 	"deal.namePlaceholder": {
-		zh: "{company} — 产品询盘",
-		en: "{company} — product inquiry",
+		zh: "{company} — 包装采购",
+		en: "{company} — packaging purchase",
 	},
-	"deal.inquiryStage": { zh: "询盘阶段", en: "Inquiry stage" },
+	"deal.inquiryStage": { zh: "商机阶段", en: "Opportunity stage" },
 	"deal.closedAt": { zh: "结束时间", en: "Closed" },
 	"deal.closedReason": { zh: "原因", en: "Reason" },
 	"deal.inStage": { zh: "阶段停留", en: "In stage" },
@@ -458,12 +981,16 @@ export const DICT = {
 	"deal.noForecast": { zh: "暂无进展摘要", en: "No forecast yet" },
 	"deal.role": { zh: "角色", en: "Role" },
 	"deal.noContacts": {
-		zh: "该询盘暂无联系人",
-		en: "No contacts on this inquiry",
+		zh: "该商机暂无联系人",
+		en: "No contacts on this opportunity",
 	},
 	"deal.noContactsDescription": {
-		zh: "尚未关联 {name} 的联系人。请先为客户添加联系人，再关联到询盘。",
-		en: "Nobody from {name} is attached yet. Add people to the customer, then bring them onto the inquiry.",
+		zh: "尚未关联 {name} 的联系人。请先为客户添加联系人，再关联到商机。",
+		en: "No contacts from {name} are linked yet. Add contacts to the customer, then link them to the opportunity.",
+	},
+	"deal.linkedMailDescription": {
+		zh: "此商机关联的可查看邮件会显示在这里。",
+		en: "Emails linked to this opportunity appear here if you have access to them.",
 	},
 	"deal.invalidAmount": {
 		zh: "金额必须是数字。",
@@ -474,36 +1001,36 @@ export const DICT = {
 		en: "Use a three-letter currency code, like USD.",
 	},
 	"deal.stageUpdated": { zh: "阶段已更新。", en: "Stage updated." },
-	"deal.closedSuccess": { zh: "询盘已结束。", en: "Inquiry closed." },
-	"deal.markLost": { zh: "将询盘标记为丢单", en: "Mark inquiry as lost" },
+	"deal.closedSuccess": { zh: "商机已结束。", en: "Opportunity closed." },
+	"deal.markLost": { zh: "将商机标记为丢单", en: "Mark opportunity as lost" },
 	"deal.markUnqualified": { zh: "标记为不合格", en: "Mark as unqualified" },
 	"deal.lostDescription": {
-		zh: "该询盘为何未能成交？原因将保留，供后续跟进和获客决策参考。",
-		en: "What stopped this inquiry? The reason is kept for future follow-up and sourcing decisions.",
+		zh: "该商机为何未能成交？原因将保留，供后续跟进和获客决策参考。",
+		en: "Why was this opportunity lost? The reason is kept for future follow-up and sourcing decisions.",
 	},
 	"deal.unqualifiedDescription": {
 		zh: "为什么不合适？原因会记录在动态中，避免团队再次重复判断。",
-		en: "Why is this not a fit? It goes on the timeline so nobody qualifies the same inquiry again.",
+		en: "Why is this not a fit? The reason is recorded on the timeline for the team.",
 	},
 	"deal.reasonPlaceholder": {
 		zh: "例如：价格超出买家目标",
 		en: "Price was outside the buyer's target",
 	},
 	"deal.search": {
-		zh: "按名称、客户或产品搜索询盘…",
-		en: "Search inquiries by name, customer or product…",
+		zh: "按名称、客户或产品搜索商机…",
+		en: "Search opportunities by name, customer or product…",
 	},
 	"deal.empty": {
-		zh: "当前视图没有匹配的询盘。",
-		en: "No inquiries match this view.",
+		zh: "当前视图没有匹配的商机。",
+		en: "No opportunities match this view.",
 	},
-	"deal.all": { zh: "全部询盘", en: "All inquiries" },
+	"deal.all": { zh: "全部商机", en: "All opportunities" },
 	"deal.active": { zh: "进行中", en: "Active" },
 	"deal.closed": { zh: "已结束", en: "Closed" },
 	"deal.closing": { zh: "预计结束", en: "Closing" },
 	"deal.pipelineMeta": {
-		zh: "{count} 个询盘 · 进行中金额 {amount}",
-		en: "{count} inquiries · {amount} active pipeline",
+		zh: "{count} 个商机 · 进行中金额 {amount}",
+		en: "{count} opportunities · {amount} active pipeline",
 	},
 	"deal.stage.newInquiry": { zh: "新询盘", en: "New inquiry" },
 	"deal.stage.contacted": { zh: "已联系", en: "Contacted" },
@@ -549,7 +1076,56 @@ export const DICT = {
 	"sample.status.rejected": { zh: "已拒绝", en: "Rejected" },
 
 	"order.title": { zh: "订单", en: "Orders" },
+	"order.subtitle": {
+		zh: "销售订单的状态、金额及负责人。",
+		en: "Sales orders with their status, totals and owners.",
+	},
+	"order.number": { zh: "订单编号", en: "Order number" },
+	"order.name": { zh: "订单名称", en: "Order name" },
+	"order.date": { zh: "订单日期", en: "Order date" },
+	"order.namePlaceholder": { zh: "例如 春季补货", en: "e.g. Spring restock" },
+	"order.customerAddress": { zh: "客户地址", en: "Customer address" },
+	"order.customerAddressPlaceholder": {
+		zh: "留空时使用客户档案里的地址",
+		en: "Defaults to the address on the customer record",
+	},
+	"order.basicInformation": { zh: "基本信息", en: "Basic information" },
+	"order.products": { zh: "订单产品", en: "Order products" },
+	"order.addProduct": { zh: "添加产品", en: "Add product" },
+	"order.customer": { zh: "客户", en: "Customer" },
+	"order.status": { zh: "状态", en: "Status" },
+	"order.owner": { zh: "负责人", en: "Owner" },
+	"order.merchandiser": { zh: "跟单员", en: "Merchandiser" },
+	"order.createdAt": { zh: "创建时间", en: "Created" },
+	"order.all": { zh: "全部订单", en: "All orders" },
+	"order.search": {
+		zh: "按订单编号、订单名称或客户搜索…",
+		en: "Search orders by number, name or customer…",
+	},
+	"order.listEmpty": {
+		zh: "当前视图没有匹配的订单。",
+		en: "No orders match this view.",
+	},
+	"order.listMeta": {
+		zh: "{count} 张订单 · 合计 {amount}",
+		en: "{count} orders · {amount} total",
+	},
 	"order.new": { zh: "新建订单", en: "New order" },
+	"order.newSalesOrder": { zh: "新建销售订单", en: "New sales order" },
+	"order.backToList": { zh: "返回销售订单", en: "Back to sales orders" },
+	"order.createForbidden": {
+		zh: "当前账号没有创建销售订单的权限。",
+		en: "Your account does not have permission to create sales orders.",
+	},
+	"order.createAccessError": {
+		zh: "暂时无法读取权限，请重试。",
+		en: "Could not check your permissions. Try again.",
+	},
+	"order.searchCustomers": { zh: "搜索客户", en: "Search customers" },
+	"order.noMatchingCustomers": {
+		zh: "暂无匹配客户",
+		en: "No matching customers",
+	},
 	"order.order": { zh: "订单", en: "Order" },
 	"order.total": { zh: "总额", en: "Total" },
 	"order.items": { zh: "条目", en: "Items" },
@@ -567,9 +1143,18 @@ export const DICT = {
 		en: "Add at least one line item.",
 	},
 	"order.loading": { zh: "正在加载订单…", en: "Loading orders…" },
-	"order.empty": {
-		zh: "暂无订单。询盘成交后可在此创建。",
-		en: "No orders yet. Create one after the inquiry is won.",
+	"order.empty": { zh: "暂无销售订单。", en: "No sales orders yet." },
+	"order.readOnlyEmpty": {
+		zh: "该商机暂无可查看的订单。",
+		en: "No viewable orders on this opportunity.",
+	},
+	"order.defaultPerformanceOwner": {
+		zh: "默认为商机负责人",
+		en: "Defaults to the opportunity owner",
+	},
+	"order.defaultCustomerPerformanceOwner": {
+		zh: "默认为客户负责人",
+		en: "Defaults to the customer owner",
 	},
 	"order.itemCount": { zh: "{count} 个条目", en: "{count} items" },
 	"order.status.draft": { zh: "草稿", en: "Draft" },
@@ -608,6 +1193,29 @@ export const DICT = {
 		en: "Enter an amount greater than zero.",
 	},
 	"order.receivedOverdue": { zh: "逾期未收", en: "Overdue" },
+	"order.pageTitle": { zh: "销售订单", en: "Sales orders" },
+	"order.remove": { zh: "移除订单", en: "Remove order" },
+	"order.removeTitle": {
+		zh: "删除订单 {number}？",
+		en: "Delete order {number}?",
+	},
+	"order.removeSummary": {
+		zh: "订单名称：{name} · 总额：{total}",
+		en: "Order name: {name} · Total: {total}",
+	},
+	"order.removeConsequence": {
+		zh: "删除后，订单条目、回款记录和付款计划快照会一并删除，且无法恢复。",
+		en: "The order's line items, payments and payment plan snapshot are deleted with it. This cannot be undone.",
+	},
+	"order.removeReceived": {
+		zh: "该订单已记录回款 {received}，将一并删除。",
+		en: "{received} recorded as received on this order will be deleted too.",
+	},
+	"order.changeStatus": { zh: "修改状态", en: "Change status" },
+	"order.changeStatusHint": {
+		zh: "修改后立即保存。",
+		en: "Changes save immediately.",
+	},
 
 	"quotation.title": { zh: "报价", en: "Quotation" },
 	"quotation.quote": { zh: "报价单", en: "Quote" },
@@ -710,6 +1318,8 @@ export const DICT = {
 	"timeline.notes": { zh: "备注", en: "Notes" },
 	"timeline.email": { zh: "邮件", en: "Email" },
 	"timeline.meetings": { zh: "会议", en: "Meetings" },
+	"timeline.allDay": { zh: "全天", en: "All day" },
+	"timeline.joinCall": { zh: "加入会议", en: "Join call" },
 	"timeline.upcoming": { zh: "待办", en: "Upcoming" },
 	"timeline.done": { zh: "已完成", en: "Done" },
 	"timeline.emptyAll": { zh: "暂无动态", en: "Nothing has happened yet" },
@@ -816,9 +1426,80 @@ export const DICT = {
 	"mail.to": { zh: "收件人", en: "To" },
 	"mail.subject": { zh: "主题", en: "Subject" },
 	"mail.writeMessage": { zh: "撰写邮件内容", en: "Write your message" },
+	"mail.from": { zh: "实际发件邮箱", en: "Actual sender" },
+	"mail.attachments": { zh: "全部附件", en: "All attachments" },
+	"mail.forwardSelection": {
+		zh: "仅转发当前选中的一封邮件，开始新会话。默认包含其附件；缺失或超限的附件需明确取消选择后重试。",
+		en: "Forward only the selected message into a new conversation. Its attachments are selected by default; explicitly deselect missing or oversized files before retrying.",
+	},
+	"mail.createForward": { zh: "创建转发草稿", en: "Create forward draft" },
+	"mail.manualRecoveryCopy": {
+		zh: "浏览器未允许复制。点击此框后按 Ctrl/Cmd+C 手动备份；不含附件文件。",
+		en: "Clipboard access was denied. Focus this box and press Ctrl/Cmd+C to back up manually; attachment files are not included.",
+	},
+	"mail.editor.pasteSimplified": {
+		zh: "不支持的粘贴格式已简化；剪贴板图片未导入，请使用插入图片上传。",
+		en: "Unsupported paste formatting was simplified. Clipboard images were not imported; use Insert image to upload them.",
+	},
+	"mail.editor.pasteTitle": { zh: "选择粘贴格式", en: "Paste formatting" },
+	"mail.editor.pastePlain": { zh: "粘贴为纯文本", en: "Paste as plain text" },
+	"mail.editor.pastePreserve": { zh: "保留格式", en: "Keep formatting" },
+	"mail.editor.pasteStale": {
+		zh: "邮件内容或光标位置已改变，请在当前位置重新粘贴。",
+		en: "The mail or cursor changed. Paste again at the current cursor.",
+	},
+	"mail.processingQueue": { zh: "邮件处理队列", en: "Mail follow-up queue" },
+	"mail.library": { zh: "签名与模板库", en: "Signature & template library" },
+	"mail.reviewSend": { zh: "发送前确认", en: "Review before sending" },
+	"mail.reviewSendDescription": {
+		zh: "请核对实际发件邮箱、所有收件人和附件。SMTP接受不代表客户已读。",
+		en: "Review the actual sender, every recipient and attachment. SMTP acceptance does not mean the customer has read it.",
+	},
+	"mail.emptySubject": {
+		zh: "主题为空，请确认",
+		en: "Empty subject — please confirm",
+	},
+	"mail.emptyNewBody": {
+		zh: "本次正文为空（不计签名与引文），请确认是否发送。",
+		en: "Your new body is empty (excluding signature and quote). Confirm whether to send.",
+	},
+	"mail.editor.bold": { zh: "粗体", en: "Bold" },
+	"mail.editor.italic": { zh: "斜体", en: "Italic" },
+	"mail.editor.underline": { zh: "下划线", en: "Underline" },
+	"mail.editor.bullets": { zh: "项目列表", en: "Bullet list" },
+	"mail.editor.numbers": { zh: "编号列表", en: "Numbered list" },
+	"mail.editor.link": { zh: "插入或编辑链接", en: "Insert or edit link" },
+	"mail.editor.linkUrl": { zh: "链接地址", en: "Link URL" },
+	"mail.editor.apply": { zh: "应用", en: "Apply" },
+	"mail.editor.table": { zh: "插入简单表格", en: "Insert simple table" },
+	"mail.editor.image": { zh: "上传正文图片", en: "Upload inline image" },
+	"mail.editor.undo": { zh: "撤销", en: "Undo" },
+	"mail.editor.redo": { zh: "重做", en: "Redo" },
+	"mail.editor.fontFamily": { zh: "字体", en: "Font family" },
+	"mail.editor.fontSize": { zh: "字号", en: "Font size" },
+	"mail.editor.fontColor": { zh: "文字颜色", en: "Text color" },
+	"mail.editor.highlight": { zh: "文字背景色", en: "Text highlight" },
+	"mail.editor.noHighlight": { zh: "无背景色", en: "No highlight" },
+	"mail.editor.lineSpacing": { zh: "行间距", en: "Line spacing" },
+	"mail.editor.defaultSpacing": { zh: "默认行间距", en: "Default spacing" },
+	"mail.editor.formatPainter": { zh: "格式刷", en: "Format painter" },
+	"mail.editor.alignLeft": { zh: "左对齐", en: "Align left" },
+	"mail.editor.alignCenter": { zh: "居中对齐", en: "Align center" },
+	"mail.editor.alignRight": { zh: "右对齐", en: "Align right" },
+	"mail.editor.alignJustify": { zh: "两端对齐", en: "Justify" },
+	"mail.editor.clearFormatting": { zh: "清除格式", en: "Clear formatting" },
 	"mail.newMessage": { zh: "新邮件", en: "New message" },
 	"mail.drafts": { zh: "草稿", en: "Drafts" },
 	"mail.recycleBin": { zh: "CRM 回收站", en: "CRM recycle bin" },
+	"mail.archiveFolder": { zh: "CRM 归档", en: "CRM archive" },
+	"mail.archivePersonal": {
+		zh: "仅为我在 CRM 归档",
+		en: "Archive in CRM for me",
+	},
+	"mail.unarchivePersonal": {
+		zh: "仅为我取消 CRM 归档",
+		en: "Unarchive in CRM for me",
+	},
 	"mail.spam": { zh: "Zoho 垃圾邮件", en: "Zoho Spam" },
 	"mail.trash": { zh: "Zoho 已删除", en: "Zoho Trash" },
 	"mail.linkToCustomers": { zh: "关联客户", en: "Link to customers" },
@@ -832,11 +1513,15 @@ export const DICT = {
 	},
 	"mail.noMailbox": { zh: "未连接邮箱", en: "No mailbox connected" },
 	"mail.noMailboxDescription": {
-		zh: "连接 Zoho Mail 或 Gmail 以同步会话。外发邮件使用 Zoho SMTP。",
-		en: "Connect Zoho Mail or Gmail to sync conversations. Outgoing mail uses Zoho SMTP.",
+		zh: "在邮箱账号设置中绑定你自己的邮箱。",
+		en: "Connect your own mailbox in Mailbox accounts settings.",
 	},
-	"mail.openConnections": { zh: "打开连接设置", en: "Open Connections" },
-	"mail.connectZoho": { zh: "连接 Zoho", en: "Connect Zoho" },
+	"mail.bindMailbox": { zh: "绑定邮箱", en: "Connect mailbox" },
+	"mail.manageMailbox": { zh: "管理邮箱", en: "Manage mailboxes" },
+	"mail.mailboxSettingsDescription": {
+		zh: "绑定、重新连接和管理邮箱，请统一前往邮箱账户页面。",
+		en: "Connect, reconnect and manage your mailboxes on the Mailbox accounts page.",
+	},
 	"mail.all": { zh: "全部", en: "All" },
 	"mail.allConversations": { zh: "全部会话", en: "All conversations" },
 	"mail.allTypes": { zh: "全部类型", en: "All types" },
@@ -944,12 +1629,229 @@ export const DICT = {
 	"mail.previewAttachment": { zh: "预览", en: "preview" },
 	"mail.attach": { zh: "添加附件", en: "Attach" },
 	"mail.attachFiles": { zh: "添加附件", en: "Attach files" },
+	"mail.emptyAttachment": {
+		zh: "不能上传空文件",
+		en: "Empty files cannot be attached",
+	},
+	"mail.attachmentTooLarge": {
+		zh: "每个附件不得超过 10 MB",
+		en: "Each attachment must be 10 MB or smaller",
+	},
+	"mail.estimatedMessageSize": {
+		zh: "邮件大小约 {size}",
+		en: "Estimated size {size}",
+	},
 	"mail.template": { zh: "模板", en: "Template" },
 	"mail.templates": { zh: "纯文本模板", en: "Plain-text templates" },
 	"mail.signature": { zh: "签名", en: "Signature" },
 	"mail.discard": { zh: "丢弃", en: "Discard" },
 	"mail.saving": { zh: "保存中", en: "Saving" },
 	"mail.saved": { zh: "已保存", en: "Saved" },
+	"mail.notSaved": { zh: "未保存", en: "Not saved" },
+	"mail.unsavedChanges": { zh: "有未保存修改", en: "Unsaved changes" },
+	"mail.savePaused": {
+		zh: "保存失败，已暂停自动保存。当前内容仍保留在此窗口。若其他窗口已修改草稿，请先复制需要保留的内容，再重新打开最新草稿；重试不会强制覆盖。",
+		en: "Saving failed and autosave is paused. Your edits remain in this window. If another window changed the draft, copy what you need before reopening the latest draft. Retry does not force an overwrite.",
+	},
+	"mail.copyLocalDraft": {
+		zh: "复制当前内容（不含附件文件）",
+		en: "Copy local content (not attachment files)",
+	},
+	"mail.localDraftCopied": {
+		zh: "已复制当前草稿内容",
+		en: "Local draft content copied",
+	},
+	"mail.copyDraftFailed": {
+		zh: "复制失败，请手动选择并复制需要保留的内容",
+		en: "Copy failed. Select and copy the content you want to keep manually.",
+	},
+	"mail.recovery": { zh: "我的发送核对", en: "My submission recovery" },
+	"mail.recoveryPending": { zh: "待核对", en: "Needs review" },
+	"mail.recoveryRetryCreated": {
+		zh: "已建立重试草稿，请核对后手动发送",
+		en: "Retry draft created. Review it before sending.",
+	},
+	"mail.recoveryFailed": {
+		zh: "无法读取发送记录",
+		en: "Submission records could not be loaded",
+	},
+	"mail.acceptedRecipients": {
+		zh: "SMTP 已接受收件人",
+		en: "SMTP accepted recipients",
+	},
+	"mail.rejectedRecipients": {
+		zh: "SMTP 已拒绝收件人",
+		en: "SMTP rejected recipients",
+	},
+	"mail.recoveryConfirmSent": {
+		zh: "确认所有收件人已被接受",
+		en: "Confirm acceptance for all recipients",
+	},
+	"mail.cc": { zh: "抄送", en: "Cc" },
+	"mail.bcc": { zh: "密送", en: "Bcc" },
+	"mail.recoveryRiskTitle": {
+		zh: "确认核对结果",
+		en: "Confirm reviewed result",
+	},
+	"mail.recoveryReleaseRisk": {
+		zh: "我已核对原邮箱及收件人，理解已发送邮件可能不在已发送文件夹中，也可能有延迟回执。解锁后再次发送可能造成重复投递；此操作不会自动发送。",
+		en: "I checked the provider mailbox and recipients. A missing sent copy does not prove non-delivery, and late results may arrive. Sending after unlocking can cause duplicates. Unlocking does not send automatically.",
+	},
+	"mail.recoveryPartialRisk": {
+		zh: "我已分别核对已接受和被拒绝的收件人，并处理后续跟进。完成核对不会把整封邮件标记为全部发送成功，也不会自动重发。",
+		en: "I verified and handled accepted and rejected recipients separately. Completing review neither marks full success nor resends this message.",
+	},
+	"mail.recoverySentRisk": {
+		zh: "我已核实实际发件账号以及所有收件人的接受结果，而非仅看到一份已发送副本。CRM 将记录我的人工确认；这不是 SMTP 回执，也不保证送达。",
+		en: "I verified the actual sender and acceptance for every recipient, not just a sent copy. CRM records my manual confirmation, not an SMTP receipt or delivery guarantee.",
+	},
+	"common.retry": { zh: "重试", en: "Retry" },
+	"common.confirm": { zh: "确认", en: "Confirm" },
+	"mail.recoveryHistory": { zh: "发送记录", en: "Submission history" },
+	"mail.recoverySnapshot": {
+		zh: "查看发送快照",
+		en: "View submission snapshot",
+	},
+	"mail.recoverySnapshotHelp": {
+		zh: "只读快照保留当次发送的内容与附件，不随后续草稿修改而改变。",
+		en: "This read-only content and attachment snapshot does not change when the draft is edited later.",
+	},
+	"mail.recoveryLatest": { zh: "最新记录", en: "Latest records" },
+	"mail.recoveryNext": { zh: "更早记录", en: "Older records" },
+	"mail.recoveryRecorded": {
+		zh: "已接受并记入 CRM",
+		en: "Accepted and recorded in CRM",
+	},
+	"mail.recoveryOwnerConfirmed": {
+		zh: "本人已确认（非 SMTP 回执）",
+		en: "Owner confirmed (not an SMTP receipt)",
+	},
+	"mail.recoveryHelp": {
+		zh: "SMTP接受不代表对方收到。查不到已发送副本，也不能证明未发送。这里只处理本人的记录，不会自动补发。最多显示最早50个待处理项。",
+		en: "SMTP acceptance is not delivery. Absence of a sent copy does not prove non-delivery. Only your submissions are shown; no automatic resend. Shows the oldest 50 pending items.",
+	},
+	"mail.recoveryEmpty": {
+		zh: "没有待核对的发送记录",
+		en: "No pending submissions",
+	},
+	"mail.recoveryCheck": {
+		zh: "核对本地已发送副本",
+		en: "Check local sent copy",
+	},
+	"mail.recoveryArchive": {
+		zh: "仅补写CRM记录（不发邮件）",
+		en: "Record in CRM only (no send)",
+	},
+	"mail.recoveryConfirm": {
+		zh: "确认全部收件人已被接受",
+		en: "Confirm acceptance for all recipients",
+	},
+	"mail.recoveryRelease": { zh: "人工解锁为草稿", en: "Manually unlock draft" },
+	"mail.recoveryRetryRejected": {
+		zh: "为明确拒绝的收件人建立草稿",
+		en: "Create draft for rejected recipients",
+	},
+	"mail.recoveryResolvePartial": {
+		zh: "已人工处理部分接受结果",
+		en: "Mark partial result handled",
+	},
+	"mail.recoveryRisk": {
+		zh: "请先核对原邮箱和全部收件人。解锁可能造成重复投递，包括旧发送进程迟到的结果；解锁本身不发送邮件。确认已接受会补写CRM记录，不代表对方已收到。",
+		en: "Verify the provider mailbox and all recipients first. Unlocking risks duplicate delivery, including a late result from the old sender. Unlocking does not send. Confirming acceptance records the mail in CRM, not proof of delivery.",
+	},
+	"mail.recoveryAcknowledge": {
+		zh: "我已核对，理解并接受此操作的后果",
+		en: "I verified the result and accept the consequences",
+	},
+	"mail.recoveryDraftCreated": {
+		zh: "已创建待审核草稿，未发送。请到草稿箱核对收件人及附件后手动发送。",
+		en: "Draft created, not sent. Review recipients and attachments in Drafts before sending.",
+	},
+	"mail.recoveryUpdated": {
+		zh: "发送核对记录已更新",
+		en: "Submission updated",
+	},
+	"mail.outcome.SUBMITTING": {
+		zh: "交付中；中断后需核对",
+		en: "Submitting; review if interrupted",
+	},
+	"mail.outcome.ACCEPTED": {
+		zh: "SMTP已接受，CRM待补写",
+		en: "SMTP accepted; CRM recording pending",
+	},
+	"mail.outcome.REJECTED": { zh: "明确未被接受", en: "Not accepted" },
+	"mail.outcome.PARTIAL": {
+		zh: "部分接受，不可全体重发",
+		en: "Partially accepted; do not resend to all",
+	},
+	"mail.outcome.UNKNOWN": {
+		zh: "结果不确定，禁止盲重发",
+		en: "Unknown; do not resend blindly",
+	},
+	"mail.outcome.RELEASED": { zh: "已人工解锁", en: "Manually unlocked" },
+	"mail.syncStatus": { zh: "同步状态", en: "Sync status" },
+	"mail.syncAttention": { zh: "同步需要处理", en: "Sync needs attention" },
+	"mail.syncDisconnected": { zh: "未连接", en: "Not connected" },
+	"mail.syncRetryAfter": { zh: "可重试时间", en: "Retry after" },
+	"mail.syncPending": {
+		zh: "同步尚未完成或存在异常，请查看同步状态",
+		en: "Sync is pending or needs attention. Check sync status.",
+	},
+	"mail.syncHelp": {
+		zh: "同步只读取原邮箱，不删除或移动原邮件。异常时不会把未处理邮件当作同步成功。",
+		en: "Sync reads the provider mailbox without deleting or moving originals. Failed processing is not reported as success.",
+	},
+	"mail.sync.IDLE": { zh: "本批已完成", en: "Batch complete" },
+	"mail.sync.RUNNING": { zh: "处理中／待继续", en: "Processing / pending" },
+	"mail.sync.FAILED": { zh: "同步失败", en: "Failed" },
+	"mail.sync.NEEDS_RECONNECT": { zh: "需要重新连接", en: "Reconnect required" },
+	"mail.syncLastSuccess": {
+		zh: "上次成功同步批次",
+		en: "Last successful sync batch",
+	},
+	"mail.syncNever": { zh: "尚无成功记录", en: "No successful sync yet" },
+	"mail.retrySave": { zh: "重试保存", en: "Retry save" },
+	"mail.finishComposition": {
+		zh: "请先确认或结束输入法选字，再保存或发送。",
+		en: "Finish the current text composition before saving or sending.",
+	},
+	"mail.draftChangedNotSaved": {
+		zh: "草稿已在别处更改，本窗口的修改尚未保存。请重新打开最新草稿后再编辑。",
+		en: "This draft has changed. Your local edits have not been saved. Reopen the latest draft before editing it again.",
+	},
+	"mail.draftChangedNotDeleted": {
+		zh: "草稿已在别处更改，未删除。",
+		en: "This draft has changed and was not deleted.",
+	},
+	"mail.draftChangedNotSent": {
+		zh: "草稿已在别处更改，未发送。请重新打开最新草稿后再发送。",
+		en: "This draft has changed and was not sent. Reopen the latest draft before sending.",
+	},
+	"mail.draftAttachmentsChanged": {
+		zh: "草稿附件已更改。请重新打开最新草稿后再发送或删除。",
+		en: "The draft attachments changed. Reopen the latest draft before sending or deleting it.",
+	},
+	"mail.draftNeedsEditor": {
+		zh: "此富文本草稿需要使用当前编辑器。请重新打开后再编辑。",
+		en: "This rich-text draft requires the current editor. Reopen it before editing.",
+	},
+	"mail.draftDerivativesChanged": {
+		zh: "富文本草稿内容已更改。请重新打开并保存后再发送。",
+		en: "The rich-text draft derivatives changed. Reopen and save it before sending.",
+	},
+	"mail.draftAlreadySending": {
+		zh: "此草稿正在发送中。",
+		en: "This draft is already being sent.",
+	},
+	"mail.draftLocked": {
+		zh: "正在发送或已发送的草稿不能修改。",
+		en: "A sending or sent draft cannot be changed.",
+	},
+	"mail.abandonLocal": { zh: "放弃本窗口修改", en: "Discard local edits" },
+	"mail.abandonLocalDescription": {
+		zh: "关闭此窗口并丢弃尚未保存的修改，不会删除服务器上的草稿。请先复制需要保留的内容。",
+		en: "Close this window and discard unsaved edits. The server draft will not be deleted. Copy anything you want to keep first.",
+	},
 	"mail.buyerLocalTime": {
 		zh: "买家本地时间 {time}",
 		en: "Buyer's local time {time}",
@@ -1013,24 +1915,34 @@ export const DICT = {
 	},
 	"chat.ended": { zh: "该会话已结束。", en: "This conversation has ended." },
 	"chat.startNew": { zh: "开始新会话", en: "Start a new conversation" },
+	"chat.offline": {
+		zh: "AI 助手暂时离线，已停止自动重连。已保存的会话仍可查看。",
+		en: "The AI assistant is offline. Automatic reconnection has stopped. Saved conversations remain available.",
+	},
+	"chat.reconnect": { zh: "重新连接", en: "Reconnect" },
 	"chat.ask": { zh: "提问", en: "Ask" },
 	"chat.openSource": { zh: "打开 {title}", en: "Open {title}" },
 	"chat.sendFailed": { zh: "发送失败", en: "Failed to send" },
 
 	"search.title": { zh: "搜索", en: "Search" },
 	"search.description": {
-		zh: "快速打开客户、联系人或询盘",
-		en: "Jump to a customer, contact or inquiry",
+		zh: "输入关键词进行搜索",
+		en: "Enter keywords to search",
 	},
 	"search.placeholder": {
-		zh: "搜索客户、联系人和询盘…",
-		en: "Search customers, contacts and inquiries…",
+		zh: "请输入搜索关键词…",
+		en: "Enter search keywords…",
 	},
 	"search.minimum": {
 		zh: "请至少输入两个字符。",
 		en: "Type at least two characters.",
 	},
 	"search.noMatch": { zh: "没有匹配结果。", en: "Nothing matches." },
+	"search.mail": { zh: "邮件", en: "Mail" },
+	"search.inMail": {
+		zh: "在邮件中搜索“{query}”",
+		en: "Search mail for “{query}”",
+	},
 
 	"signin.welcome": { zh: "欢迎回来", en: "Welcome back" },
 	"signin.subtitle": {
@@ -1063,6 +1975,15 @@ export const DICT = {
 		en: "Every customer, one place.",
 	},
 	"signin.noMethod": { zh: "尚未配置登录方式", en: "No way in yet" },
+	"signin.unavailable": {
+		zh: "登录服务暂时不可用",
+		en: "Sign-in service is unavailable",
+	},
+	"signin.unavailableDescription": {
+		zh: "暂时无法读取登录配置，请稍后重试。",
+		en: "We could not load the sign-in options. Please try again shortly.",
+	},
+	"signin.retryOptions": { zh: "重试登录配置", en: "Retry sign-in options" },
 	"signin.noMethodDescription": {
 		zh: "此 CRM 尚未配置登录方式，因此包括你在内的任何人都无法登录。",
 		en: "This CRM has no sign-in method configured, so nobody can get in — including you.",
@@ -1123,11 +2044,51 @@ export const DICT = {
 	"detail.noContacts": { zh: "暂无联系人", en: "No contacts yet" },
 	"detail.noInquiries": { zh: "暂无询盘", en: "No inquiries yet" },
 
-	"settings.general": { zh: "常规", en: "General" },
+	"settings.general": {
+		zh: "工作区常规设置",
+		en: "General workspace settings",
+	},
+	"settings.workspaceAi": { zh: "AI 总开关", en: "Workspace AI" },
+	"settings.workspaceAiDescription": {
+		zh: "控制整个工作区的 AI。关闭后暂停 AI 新建客户、CRM 助手、AI 邮件处理、联网背调和后台 AI 任务。模型设置和历史记录会保留。",
+		en: "Controls AI across the workspace. Turn it off to pause AI customer creation, the CRM assistant, AI mail features, web research, and background AI tasks. Model settings and history are retained.",
+	},
+	"settings.aiOn": { zh: "AI 已开启。", en: "AI is on." },
+	"settings.aiOff": {
+		zh: "此工作区的 AI 功能已关闭。",
+		en: "AI is off in this workspace.",
+	},
+	"settings.aiAdminOnly": {
+		zh: "仅所有者和管理员可修改。",
+		en: "Only owners and admins can change this.",
+	},
+	"settings.noReadPermission": {
+		zh: "当前角色没有读取此设置的权限。",
+		en: "Your role cannot view these settings.",
+	},
+	"settings.personal": { zh: "个人设置", en: "Personal settings" },
+	"settings.backToPersonal": {
+		zh: "返回个人设置",
+		en: "Back to personal settings",
+	},
+	"settings.backToMail": { zh: "返回邮件", en: "Back to mail" },
+	"settings.backToOverview": { zh: "返回工作台", en: "Back to overview" },
 	"settings.members": { zh: "成员", en: "Members" },
+	"settings.access": { zh: "权限管理", en: "Permissions" },
 	"settings.sso": { zh: "单点登录", en: "SSO" },
 	"settings.connections": { zh: "连接", en: "Connections" },
+	"settings.mail": { zh: "邮件设置", en: "Mail settings" },
+	"settings.mailOrganization": { zh: "分类与规则", en: "Folders and rules" },
+	"settings.mailAccounts": {
+		zh: "邮箱账户与别名",
+		en: "Mail accounts and aliases",
+	},
+	"settings.accessHierarchy": {
+		zh: "部门与邮件角色",
+		en: "Departments and mail roles",
+	},
 	"settings.workspaceSettings": { zh: "工作区设置", en: "Workspace settings" },
+	"settings.customerRecycle": { zh: "客户回收箱", en: "Customer recycle bin" },
 	"settings.generalDescription": {
 		zh: "设置工作区信息及研究助手使用的模型。",
 		en: "Who you are, and the model the research agent thinks with.",
@@ -1609,7 +2570,7 @@ export const DICT = {
 export type TranslationKey = keyof typeof DICT;
 
 export function isLanguage(value: unknown): value is Language {
-	return value === "zh" || value === "en";
+	return value === "zh" || value === "zh-Hant" || value === "en";
 }
 
 export function resolveLanguage(value: unknown): Language {
@@ -1617,7 +2578,11 @@ export function resolveLanguage(value: unknown): Language {
 }
 
 export function localeFor(language: Language): Locale {
-	return language === "zh" ? "zh-CN" : "en-US";
+	return language === "zh"
+		? "zh-CN"
+		: language === "zh-Hant"
+			? "zh-TW"
+			: "en-US";
 }
 
 export function translate(
@@ -1625,7 +2590,7 @@ export function translate(
 	key: TranslationKey,
 	values?: TranslationValues,
 ): string {
-	const message = DICT[key][language];
+	const message = localizeUiText(language, DICT[key].zh, DICT[key].en);
 	if (!values) return message;
 	return message.replace(/\{([A-Za-z0-9_]+)\}/g, (match, token: string) =>
 		Object.hasOwn(values, token) ? String(values[token]) : match,

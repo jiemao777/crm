@@ -1,9 +1,15 @@
 "use client";
 
+import { Button } from "@crm/ui/components/button";
+import {
+	CustomerRecordPageHeader,
+	CustomerRecordProfileCard,
+} from "@crm/ui/components/customer-record-page-header";
+import { CustomerDetailLayout } from "@crm/ui/components/customer-workspace";
 import { EmptyCellValue } from "@crm/ui/components/empty-cell";
 import { Spinner } from "@crm/ui/components/spinner";
 import { formatMoney } from "@crm/ui/lib/format";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import {
 	DetailSheetHeader,
 	type DetailSheetTab,
@@ -21,9 +27,16 @@ export function RecordSheetFrame({
 	media,
 	actions,
 	stats,
+	sidebar,
 	tabs,
 	tab,
 	onTabChange,
+	surface = "sheet",
+	onRetry,
+	pageTitle,
+	titleAction,
+	profile,
+	meta,
 }: {
 	loading: boolean;
 	error: string | null;
@@ -33,24 +46,43 @@ export function RecordSheetFrame({
 	media?: ReactNode;
 	actions?: ReactNode;
 	stats?: ReactNode;
+	sidebar?: ReactNode;
 	tabs: DetailSheetTab[];
 	tab: string;
 	onTabChange: (tab: string) => void;
+	surface?: "sheet" | "page";
+	onRetry?: () => void;
+	pageTitle?: string;
+	titleAction?: ReactNode;
+	profile?: ReactNode;
+	meta?: { id: string; content: ReactNode }[];
 }) {
 	const { t } = useLanguage();
 	const { stack, close, closeAll } = useRecordStack();
+	useEffect(() => {
+		if (error) console.error("Record load failed", error);
+	}, [error]);
 
 	return (
 		<>
-			<DetailSheetHeader
-				media={media}
-				title={title}
-				description={description}
-				note={note}
-				actions={actions}
-				onBack={stack.length > 1 ? close : undefined}
-				onClose={closeAll}
-			/>
+			{surface === "page" ? (
+				<CustomerRecordPageHeader
+					title={pageTitle ?? title}
+					actions={actions}
+				/>
+			) : (
+				<DetailSheetHeader
+					compact={Boolean(pageTitle)}
+					media={media}
+					title={title}
+					description={description}
+					note={note}
+					actions={actions}
+					summary={profile}
+					onBack={stack.length > 1 ? close : undefined}
+					onClose={closeAll}
+				/>
+			)}
 
 			{loading ? (
 				<div className="flex min-h-0 flex-1 items-center justify-center">
@@ -59,17 +91,43 @@ export function RecordSheetFrame({
 			) : error ? (
 				<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
 					<p className="font-medium text-sm">{t("detail.loadError")}</p>
-					<p className="text-muted-foreground text-xs">{error}</p>
+					<p className="text-muted-foreground text-xs">
+						记录不存在，或当前账号没有读取权限。
+					</p>
+					{onRetry ? (
+						<Button variant="outline" onClick={onRetry}>
+							{t("common.retry")}
+						</Button>
+					) : null}
 				</div>
 			) : (
-				<>
+				<CustomerDetailLayout
+					surface={surface}
+					sidebar={sidebar}
+					profile={
+						surface === "page" ? (
+							<CustomerRecordProfileCard
+								media={media}
+								title={title}
+								titleAction={titleAction}
+								description={description}
+								meta={meta}
+								note={note}
+							>
+								{profile}
+							</CustomerRecordProfileCard>
+						) : undefined
+					}
+					summaryLabel={t("customerWorkspace.summary")}
+				>
 					{stats}
 					<DetailSheetTabs
+						scrollControls={Boolean(pageTitle)}
 						tabs={tabs}
 						value={tab}
 						onValueChange={onTabChange}
 					/>
-				</>
+				</CustomerDetailLayout>
 			)}
 		</>
 	);

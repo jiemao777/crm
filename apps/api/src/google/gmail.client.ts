@@ -24,9 +24,27 @@ export type HistoryList = {
 	history?: {
 		id?: string;
 		messagesAdded?: { message?: { id?: string; threadId?: string } }[];
+		messagesDeleted?: { message?: { id?: string; threadId?: string } }[];
+		labelsAdded?: {
+			message?: { id?: string; threadId?: string };
+			labelIds?: string[];
+		}[];
+		labelsRemoved?: {
+			message?: { id?: string; threadId?: string };
+			labelIds?: string[];
+		}[];
 	}[];
 	nextPageToken?: string;
 	historyId?: string;
+};
+
+export type LabelList = {
+	labels?: {
+		id?: string;
+		name?: string;
+		type?: string;
+		labelListVisibility?: string;
+	}[];
 };
 
 export type Profile = {
@@ -64,16 +82,36 @@ export class GmailClient {
 		});
 	}
 
+	async listSentMessages(
+		accessToken: string,
+		options: { after: Date; before: Date; pageToken?: string },
+	): Promise<GoogleResult<MessageList>> {
+		return this.api.get<MessageList>(`${BASE}/messages`, accessToken, {
+			q: `in:sent after:${Math.floor(options.after.getTime() / 1000)} before:${Math.ceil(options.before.getTime() / 1000)}`,
+			maxResults: 120,
+			pageToken: options.pageToken,
+		});
+	}
+
 	async listHistory(
 		accessToken: string,
 		options: { startHistoryId: string; pageToken?: string },
 	): Promise<GoogleResult<HistoryList>> {
 		return this.api.get<HistoryList>(`${BASE}/history`, accessToken, {
 			startHistoryId: options.startHistoryId,
-			historyTypes: "messageAdded",
+			historyTypes: [
+				"messageAdded",
+				"messageDeleted",
+				"labelAdded",
+				"labelRemoved",
+			],
 			maxResults: 500,
 			pageToken: options.pageToken,
 		});
+	}
+
+	async listLabels(accessToken: string): Promise<GoogleResult<LabelList>> {
+		return this.api.get<LabelList>(`${BASE}/labels`, accessToken);
 	}
 
 	async getMessage(
@@ -83,5 +121,16 @@ export class GmailClient {
 		return this.api.get<GmailMessage>(`${BASE}/messages/${id}`, accessToken, {
 			format: "full",
 		});
+	}
+
+	async getAttachment(
+		accessToken: string,
+		messageId: string,
+		attachmentId: string,
+	): Promise<GoogleResult<{ data?: string; size?: number }>> {
+		return this.api.get(
+			`${BASE}/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`,
+			accessToken,
+		);
 	}
 }

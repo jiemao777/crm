@@ -1,0 +1,144 @@
+"use client";
+
+import { Alert, AlertDescription } from "@crm/ui/components/alert";
+import { Badge } from "@crm/ui/components/badge";
+import { Button } from "@crm/ui/components/button";
+import { Input } from "@crm/ui/components/input";
+import {
+	SettingsActionBar,
+	SettingsEmpty,
+	SettingsNotice,
+} from "@crm/ui/components/settings-page";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@crm/ui/components/table";
+import { TablePagination } from "@crm/ui/components/table-pagination";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useLanguage } from "@/lib/i18n";
+import { useTRPC } from "@/lib/trpc/client";
+
+export function CustomerCreationCard() {
+	const trpc = useTRPC();
+	const { t } = useLanguage();
+	const [draft, setDraft] = useState("");
+	const [criteria, setCriteria] = useState({ page: 1, q: "" });
+	const directory = useQuery(
+		trpc.mailAdmin.customerCreation.queryOptions(criteria, { staleTime: 0 }),
+	);
+	const { data } = directory;
+	const occurrences = new Map<string, number>();
+	return (
+		<section className="grid min-w-0 gap-4">
+			<SettingsActionBar>
+				<h2>{t("automation.customerCreation")}</h2>
+			</SettingsActionBar>
+			<SettingsNotice>{t("automation.ownerManaged")}</SettingsNotice>
+			<form
+				className="flex flex-wrap items-center gap-2"
+				onSubmit={(event) => {
+					event.preventDefault();
+					setCriteria({ page: 1, q: draft.trim() });
+				}}
+			>
+				<Input
+					className="min-w-0 flex-1 sm:max-w-72"
+					type="search"
+					aria-label={t("mailAdmin.bindingSearch")}
+					placeholder={t("mailAdmin.bindingSearch")}
+					value={draft}
+					onChange={(event) => {
+						setDraft(event.target.value);
+						if (!event.target.value) setCriteria({ page: 1, q: "" });
+					}}
+					maxLength={200}
+				/>
+				<Button type="submit">{t("common.search")}</Button>
+			</form>
+			{directory.isPending && <p role="status">{t("common.loading")}</p>}
+			{directory.isError && (
+				<Alert variant="destructive">
+					<AlertDescription>{t("automation.loadError")}</AlertDescription>
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => void directory.refetch()}
+					>
+						{t("common.retry")}
+					</Button>
+				</Alert>
+			)}
+			{data && (
+				<>
+					<Table density="settings" surface>
+						<TableHeader>
+							<TableRow>
+								<TableHead scope="col">{t("mailAdmin.address")}</TableHead>
+								<TableHead scope="col">{t("mailAdmin.owner")}</TableHead>
+								<TableHead scope="col">
+									{t("automation.mailAutoCreate")}
+								</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{!data.rows.length && (
+								<TableRow>
+									<TableCell colSpan={3}>
+										<SettingsEmpty>
+											{t(
+												criteria.q ? "mailAdmin.noResults" : "mailAdmin.empty",
+											)}
+										</SettingsEmpty>
+									</TableCell>
+								</TableRow>
+							)}
+							{data.rows.map(({ email, owner, autoCreate }) => {
+								const identity = JSON.stringify([email, owner]);
+								const occurrence = (occurrences.get(identity) ?? 0) + 1;
+								occurrences.set(identity, occurrence);
+								return (
+									<TableRow key={`${identity}:${occurrence}`}>
+										<TableCell className="whitespace-normal wrap-anywhere">
+											{email}
+										</TableCell>
+										<TableCell className="whitespace-normal wrap-anywhere">
+											{owner}
+										</TableCell>
+										<TableCell>
+											<Badge variant={autoCreate ? "secondary" : "outline"}>
+												{t(autoCreate ? "automation.on" : "automation.off")}
+											</Badge>
+										</TableCell>
+									</TableRow>
+								);
+							})}
+						</TableBody>
+					</Table>
+					{data.total > data.pageSize && (
+						<TablePagination
+							variant="pages"
+							alignment="end"
+							page={criteria.page}
+							total={data.total}
+							pageSize={data.pageSize}
+							totalPages={Math.ceil(data.total / data.pageSize)}
+							onPageChange={(page) => setCriteria({ ...criteria, page })}
+							labels={{
+								previous: t("common.previous"),
+								next: t("common.next"),
+								page: t("mailAdmin.page"),
+								jump: t("mailAdmin.goTo"),
+								total: (total) => t("mailAdmin.count", { total }),
+							}}
+						/>
+					)}
+				</>
+			)}
+		</section>
+	);
+}
