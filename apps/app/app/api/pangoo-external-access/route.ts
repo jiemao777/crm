@@ -96,6 +96,7 @@ async function procedure(path: string, token: string, input?: unknown) {
 		.result.data;
 }
 async function handle(req: Request) {
+	let cached: { id: string; session: Login } | undefined;
 	try {
 		if (
 			process.env.AUTH_COOKIE_PREFIX !== "crm-pangoo-local" ||
@@ -168,6 +169,8 @@ async function handle(req: Request) {
 					new Date(local.session.expiresAt).getTime(),
 				),
 			};
+		} else if (session) {
+			cached = { id, session };
 		}
 		if (!session || session.email !== email)
 			return reply({ loginRequired: true }, 401);
@@ -214,11 +217,18 @@ async function handle(req: Request) {
 		}
 		return reply({ members });
 	} catch (error) {
-		if (error instanceof Fault)
+		if (error instanceof Fault) {
+			if (
+				error.status === 401 &&
+				cached &&
+				sessions.get(cached.id) === cached.session
+			)
+				sessions.delete(cached.id);
 			return reply(
 				{ error: error.message, loginRequired: error.status === 401 },
 				error.status,
 			);
+		}
 		return reply(
 			{ error: "无法确认 Ubuntu 的权限状态，请检查连接并刷新。" },
 			503,

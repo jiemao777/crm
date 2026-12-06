@@ -1,6 +1,7 @@
 import { blobEnabled } from "@crm/db/blob";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { assertAgentWrite } from "../lib/access";
 import { spend } from "../lib/focus";
 import { runPortrait } from "../lib/portrait";
 
@@ -14,7 +15,8 @@ export default defineTool({
 			.default(false)
 			.describe("Replace an existing photo. Only when a rep asked."),
 	}),
-	async execute({ contactId, force }) {
+	async execute({ contactId, force }, ctx) {
+		await assertAgentWrite(ctx.session, { contactId });
 		if (!blobEnabled()) {
 			return {
 				stored: false as const,

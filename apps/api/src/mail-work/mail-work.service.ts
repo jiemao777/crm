@@ -19,6 +19,8 @@ import { requireWorkspaceRole } from "../crm/access";
 import { InjectDatabase } from "../database/database.constants";
 import {
 	mailAggregateReadScopes,
+	mailAssigneePredicate,
+	mailMessagePredicate,
 	mailWorkPredicate,
 } from "../mail/mail-aggregate-where";
 import {
@@ -74,6 +76,9 @@ export const pendingChangeInput = z
 			message: "Completing pending mail requires an existing follow-up.",
 		},
 	);
+
+const pendingChangeChunkSize = 100;
+type WorkChange = z.infer<typeof workChangeInput>;
 
 @Injectable()
 export class MailWorkService {
@@ -253,36 +258,38 @@ export class MailWorkService {
 			(!input.at || new Date(input.at) <= new Date())
 		)
 			throw new BadRequestException("Choose a future pending time.");
-		return this.db.$transaction(
-			async (tx) => {
-				for (const item of [...input.items].sort((a, b) =>
-					a.threadId.localeCompare(b.threadId),
-				)) {
-					await lockMailWork(tx, item.threadId);
-					const work = await tx.mailWork.findUnique({
-						where: { threadId: item.threadId },
-					});
-					await this.changeInTransaction(
-						tx,
-						{
-							...item,
-							status:
-								input.action === "done"
-									? "DONE"
-									: work?.status === "WAITING"
-										? "WAITING"
-										: "NEEDS_REPLY",
-							...(input.action === "schedule"
-								? { snoozedUntil: input.at }
-								: {}),
-						},
-						userId,
-					);
-				}
-				return { changed: input.items.length };
-			},
-			{ timeout: 120000 },
+		const items = [...input.items].sort((a, b) =>
+			a.threadId.localeCompare(b.threadId),
 		);
+		let changed = 0;
+		while (changed < items.length) {
+			const chunk = items.slice(changed, changed + pendingChangeChunkSize);
+			try {
+				await this.db.$transaction(
+					async (tx) => {
+						for (const item of chunk)
+							await this.changeInTransaction(
+								tx,
+								{
+									...item,
+									status: input.action === "done" ? "DONE" : "SCHEDULE",
+									snoozedUntil: input.at,
+								},
+								userId,
+							);
+					},
+					{ timeout: 15000 },
+				);
+			} catch (error) {
+				if (changed === 0) throw error;
+				throw new BadRequestException(
+					`${changed} of ${items.length} conversations were updated. Refresh before retrying the remaining conversations.`,
+					{ cause: error },
+				);
+			}
+			changed += chunk.length;
+		}
+		return { changed };
 	}
 	async summary(userId: string) {
 		await requireWorkspaceRole(this.db, userId);
@@ -432,25 +439,27 @@ export class MailWorkService {
 	async assignees(threadId: string, userId: string) {
 		await requireWorkspaceRole(this.db, userId);
 		await this.readable(this.db, threadId, userId);
-		const members = await this.db.member.findMany({
-			where: { organizationId: WORKSPACE_ID },
-			select: { userId: true, user: { select: { name: true } } },
-		});
-		const result: { id: string; name: string }[] = [];
-		for (const member of members)
-			if (
-				!(await this.db.emailMessage.count({
-					where: {
-						threadId,
+		return this.db.$queryRaw<{ id: string; name: string }[]>`
+			WITH visible AS MATERIALIZED (
+				SELECT m.id, m."threadId", m."syncedByUserId"
+				FROM "emailMessage" m
+				WHERE m."threadId" = ${threadId}
+				  AND ${mailMessagePredicate({
 						AND: [
 							readableMailMessages(userId),
-							{ NOT: readableMailMessages(member.userId) },
+							...mailAggregateReadScopes("EmailMessage"),
 						],
-					},
-				}))
+					})}
 			)
-				result.push({ id: member.userId, name: member.user.name });
-		return result;
+			SELECT candidate."userId" AS id, u.name
+			FROM "member" candidate
+			JOIN "user" u ON u.id = candidate."userId"
+			WHERE candidate."organizationId" = ${WORKSPACE_ID}
+			  AND EXISTS (SELECT 1 FROM visible)
+			  AND NOT EXISTS (
+				SELECT 1 FROM visible m WHERE ${mailAssigneePredicate()} IS NOT TRUE
+			  )
+		`;
 	}
 	async change(input: z.infer<typeof workChangeInput>, userId: string) {
 		return this.db.$transaction((tx) =>
@@ -459,7 +468,9 @@ export class MailWorkService {
 	}
 	private async changeInTransaction(
 		tx: Prisma.TransactionClient,
-		input: z.infer<typeof workChangeInput>,
+		input: Omit<WorkChange, "status"> & {
+			status: WorkChange["status"] | "SCHEDULE";
+		},
 		userId: string,
 	) {
 		const role = await requireWorkspaceRole(tx, userId);
@@ -468,6 +479,12 @@ export class MailWorkService {
 		const row = await tx.mailWork.findUnique({
 			where: { threadId: input.threadId },
 		});
+		const status =
+			input.status === "SCHEDULE"
+				? row?.status === "WAITING"
+					? "WAITING"
+					: "NEEDS_REPLY"
+				: input.status;
 		const ownerActive = !!row && (await this.activeOwner(tx, row.ownerId));
 		const canReclaim =
 			!!row &&
@@ -513,7 +530,7 @@ export class MailWorkService {
 		const now = new Date();
 		const dates = {
 			snoozedUntil:
-				input.status === "DONE"
+				status === "DONE"
 					? null
 					: input.snoozedUntil === undefined
 						? (row?.snoozedUntil ?? null)
@@ -521,7 +538,7 @@ export class MailWorkService {
 							? new Date(input.snoozedUntil)
 							: null,
 			followUpAt:
-				input.status === "DONE"
+				status === "DONE"
 					? null
 					: input.followUpAt === undefined
 						? (row?.followUpAt ?? null)
@@ -549,7 +566,7 @@ export class MailWorkService {
 		});
 		const data = {
 			ownerId,
-			status: input.status,
+			status,
 			waitingAttemptId: null,
 			manualAt: now,
 			...dates,

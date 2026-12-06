@@ -57,6 +57,7 @@ const summary = {
 } satisfies Prisma.QuotationSelect;
 type Summary = Prisma.QuotationGetPayload<{ select: typeof summary }>;
 type Item = Prisma.QuotationItemGetPayload<object>;
+type Rates = Parameters<typeof quotationRate>[1];
 function editableItem(item: Item) {
 	return {
 		productName: item.productName,
@@ -80,24 +81,43 @@ function itemSearch(q: string): Prisma.QuotationItemWhereInput {
 export class QuotationsService {
 	constructor(@InjectDatabase() private readonly db: Db) {}
 
-	private async summaries(rows: Summary[], now: Date) {
-		const currencies = [
-			...new Set(rows.map((row) => row.currency).filter((c) => c !== "CNY")),
-		];
-		const rates = currencies.length
-			? await this.db.orderExchangeRate.findMany({
-					where: { currency: { in: currencies } },
-					orderBy: { effectiveDate: "desc" },
-					select: { currency: true, effectiveDate: true, rate: true },
-				})
-			: [];
+	private async ratesByCurrency(currencies?: string[]) {
+		const rates =
+			currencies?.length === 0
+				? []
+				: await this.db.orderExchangeRate.findMany({
+						where: {
+							currency: currencies ? { in: currencies } : { not: "CNY" },
+						},
+						orderBy: { effectiveDate: "desc" },
+						select: { currency: true, effectiveDate: true, rate: true },
+					});
+		const byCurrency = new Map<string, Rates>();
+		for (const rate of rates) {
+			const entries = byCurrency.get(rate.currency);
+			if (entries) entries.push(rate);
+			else byCurrency.set(rate.currency, [rate]);
+		}
+		return byCurrency;
+	}
+
+	private async summaries(
+		rows: Summary[],
+		now: Date,
+		ratesByCurrency?: ReadonlyMap<string, Rates>,
+	) {
+		const rates =
+			ratesByCurrency ??
+			(await this.ratesByCurrency([
+				...new Set(rows.map((row) => row.currency).filter((c) => c !== "CNY")),
+			]));
 		return rows.map((row) => ({
 			...row,
 			total: row.total.toString(),
 			exchangeRate: row.exchangeRate?.toString() ?? null,
 			quotationDate: row.quotationDate?.toISOString().slice(0, 10) ?? null,
 			createdAt: row.createdAt.toISOString(),
-			rate: quotationRate(row, rates, now),
+			rate: quotationRate(row, rates.get(row.currency) ?? [], now),
 		}));
 	}
 
@@ -140,6 +160,7 @@ export class QuotationsService {
 			]);
 			return { rows: await this.summaries(rows, now), total };
 		}
+		const rates = await this.ratesByCurrency();
 		const rows: Awaited<ReturnType<typeof this.summaries>> = [];
 		let total = 0;
 		let cursor: string | undefined;
@@ -151,7 +172,7 @@ export class QuotationsService {
 				...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
 				select: summary,
 			});
-			for (const row of await this.summaries(batch, now)) {
+			for (const row of await this.summaries(batch, now, rates)) {
 				if (row.rate.status !== input.status) continue;
 				if (total >= skip && rows.length < input.pageSize) rows.push(row);
 				total++;

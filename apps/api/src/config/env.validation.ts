@@ -97,6 +97,14 @@ export class EnvironmentVariables {
 	})
 	BETTER_AUTH_SECRET!: string;
 
+	@IsOptional()
+	@IsUrl({
+		require_tld: false,
+		require_protocol: true,
+		protocols: ["http", "https"],
+	})
+	BETTER_AUTH_URL?: string;
+
 	@IsString()
 	@MinLength(1, {
 		message:
@@ -178,6 +186,10 @@ export class EnvironmentVariables {
 	@IsOptional()
 	@IsString()
 	AGENT_BRIDGE_SECRET?: string;
+
+	@IsOptional()
+	@IsString()
+	ZAI_MODEL?: string;
 
 	@IsOptional()
 	@IsString()

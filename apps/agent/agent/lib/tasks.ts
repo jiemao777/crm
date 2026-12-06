@@ -174,7 +174,11 @@ export async function scheduleTask(input: {
 		if (existing) {
 			const { count } = await tx.agentTask.updateMany({
 				where: { id: existing.id, finishedAt: null },
-				data: { dueAt: input.dueAt, reason: input.reason },
+				data: {
+					dueAt: input.dueAt,
+					reason: input.reason,
+					...(input.userId ? { userId: input.userId } : {}),
+				},
 			});
 			if (count > 0) return existing;
 		}

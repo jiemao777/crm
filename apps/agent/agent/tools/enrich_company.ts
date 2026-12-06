@@ -1,5 +1,6 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { assertAgentWrite } from "../lib/access";
 import { runBrand } from "../lib/brand";
 import { spend } from "../lib/focus";
 
@@ -15,7 +16,8 @@ export default defineTool({
 				"Bypass the vendor's ~90-day cache. Only when a rep has asked for a fresh look.",
 			),
 	}),
-	async execute({ companyId, fresh }) {
+	async execute({ companyId, fresh }, ctx) {
+		await assertAgentWrite(ctx.session, { companyId });
 		const result = await runBrand({ companyId, fresh, spend });
 
 		if (!result.enriched) {

@@ -191,9 +191,17 @@ export function DomainLink({
 	const label = domain ?? website;
 	if (!href || !label) return null;
 
+	let url: URL;
+	try {
+		url = new URL(href);
+	} catch {
+		return null;
+	}
+	if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+
 	return (
 		<a
-			href={href}
+			href={url.href}
 			target="_blank"
 			rel="noreferrer noopener"
 			onClick={(event) => event.stopPropagation()}

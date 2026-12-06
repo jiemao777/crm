@@ -1,4 +1,4 @@
-import type { auth } from "@crm/auth";
+import { auth } from "@crm/auth";
 import type { Db } from "@crm/db";
 import {
 	BadRequestException,
@@ -14,10 +14,11 @@ import {
 	ServiceUnavailableException,
 	UnauthorizedException,
 } from "@nestjs/common";
-import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
+import { fromNodeHeaders } from "better-auth/node";
 import type { Request, Response } from "express";
 import { requireWorkspaceRole } from "../crm/access";
 import { InjectDatabase } from "../database/database.constants";
+import { authorizeProduct } from "./product-access";
 import {
 	type ProductImageVariant,
 	productImageByteKey,
@@ -34,16 +35,23 @@ const maxThumbBytes = 512 * 1024;
 export class ProductImageController {
 	constructor(@InjectDatabase() private readonly db: Db) {}
 
+	private async workspaceUser(request: Request) {
+		const session = await auth.api.getSession({
+			headers: fromNodeHeaders(request.headers),
+			query: { disableCookieCache: true },
+		});
+		if (!session?.user.id) throw new UnauthorizedException();
+		await requireWorkspaceRole(this.db, session.user.id);
+		return session.user.id;
+	}
+
 	@Post()
 	@Header("Cache-Control", "private, no-store")
-	async upload(
-		@Req() request: Request,
-		@Session() session: UserSession<typeof auth> | null,
-	) {
-		if (!session?.user?.id) throw new UnauthorizedException();
+	async upload(@Req() request: Request) {
+		const userId = await this.workspaceUser(request);
+		await authorizeProduct(this.db, userId, ["create", "update"]);
 		const root = productImageStorageRoot();
 		if (!root) throw new ServiceUnavailableException("产品图片存储尚未配置");
-		await requireWorkspaceRole(this.db, session.user.id);
 		let received: Awaited<ReturnType<typeof receiveProductImageUpload>>;
 		try {
 			received = await receiveProductImageUpload(request, request.headers, {
@@ -65,14 +73,15 @@ export class ProductImageController {
 	}
 
 	@Get(":key")
-	@Header("Cache-Control", "private, max-age=31536000, immutable")
+	@Header("Cache-Control", "private, no-store")
 	async read(
 		@Param("key") key: string,
 		@Query("variant") variant: string | undefined,
-		@Session() session: UserSession<typeof auth> | null,
+		@Req() request: Request,
 		@Res() response: Response,
 	) {
-		if (!session?.user?.id) throw new UnauthorizedException();
+		const userId = await this.workspaceUser(request);
+		await authorizeProduct(this.db, userId, "read");
 		const root = productImageStorageRoot();
 		if (!root) throw new ServiceUnavailableException("产品图片存储尚未配置");
 		const selected: ProductImageVariant =

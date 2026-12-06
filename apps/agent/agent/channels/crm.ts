@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { db, EnrichmentStatus } from "@crm/db";
 import {
 	AGENT_PROVIDER_KINDS,
@@ -48,7 +49,9 @@ function authorised(request: Request): boolean {
 	const secret = process.env.AGENT_BRIDGE_SECRET?.trim();
 	if (!secret) return false;
 
-	return request.headers.get("authorization") === `Bearer ${secret}`;
+	const expected = Buffer.from(`Bearer ${secret}`);
+	const actual = Buffer.from(request.headers.get("authorization") ?? "");
+	return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 function aiPost(path: string, handler: Parameters<typeof POST<undefined>>[1]) {

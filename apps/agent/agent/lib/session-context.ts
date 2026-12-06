@@ -1,5 +1,6 @@
 import { mailReader, mailTaskReader } from "./mail-identity";
 import { type Preamble, sessionPreamble } from "./preamble";
+import { withReadAccess } from "./read-access";
 
 type ContextSession = Parameters<typeof mailReader>[0];
 
@@ -13,22 +14,24 @@ export async function sessionContext(
 	const attributes = session.auth.current?.attributes ?? {};
 	const kind = asString(attributes.taskKind);
 
-	return sessionPreamble(
-		{
-			contactId: asString(attributes.contactId),
-			companyId: asString(attributes.companyId),
-			dealId: asString(attributes.dealId),
-			emailThreadId: asString(attributes.emailThreadId),
-		},
-		{
-			dispatched: Boolean(kind),
-			kind,
-			reason: asString(attributes.reason),
-			budget: sessionBudget(session),
-			allowCreate: asBoolean(attributes.allowCreate),
-			mailUserId:
-				(await mailReader(session)) ?? (await mailTaskReader(session)),
-		},
+	return withReadAccess(session, async () =>
+		sessionPreamble(
+			{
+				contactId: asString(attributes.contactId),
+				companyId: asString(attributes.companyId),
+				dealId: asString(attributes.dealId),
+				emailThreadId: asString(attributes.emailThreadId),
+			},
+			{
+				dispatched: Boolean(kind),
+				kind,
+				reason: asString(attributes.reason),
+				budget: sessionBudget(session),
+				allowCreate: asBoolean(attributes.allowCreate),
+				mailUserId:
+					(await mailReader(session)) ?? (await mailTaskReader(session)),
+			},
+		),
 	);
 }
 

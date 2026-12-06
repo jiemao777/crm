@@ -1,4 +1,5 @@
 import { Prisma } from "@crm/db";
+import { readableMailMessages } from "@crm/db/mail-access";
 import { currentAccess } from "../access/access-context";
 
 type Relation = readonly [table: string, column: string, foreignColumn: string];
@@ -177,13 +178,14 @@ const enums: Record<string, Record<string, string>> = {
 };
 
 type Filter = Record<string, unknown>;
+type Bindings = ReadonlyMap<string, Prisma.Sql>;
 
 function predicate(
 	table: string,
 	alias: string,
 	where: Filter,
 	depth: number,
-	folderPath?: string,
+	bindings?: Bindings,
 ): Prisma.Sql {
 	const column = (name: string) =>
 		Prisma.sql`${identifier(alias)}.${identifier(name)}`;
@@ -194,7 +196,7 @@ function predicate(
 				if (key === "AND" || key === "OR" || key === "NOT") {
 					const entries = Array.isArray(value) ? value : [value];
 					const parts = entries.map((entry) =>
-						predicate(table, alias, entry, depth, folderPath),
+						predicate(table, alias, entry, depth, bindings),
 					);
 					return key === "NOT"
 						? combine(
@@ -203,12 +205,15 @@ function predicate(
 							)
 						: combine(parts, key);
 				}
-				if (key === "path" && folderPath !== undefined && value === folderPath)
-					return Prisma.sql`${column(key)} = candidate.path`;
 				const relation = relations[table]?.[key];
 				if (!relation) {
 					if (!scalarFields[table]?.includes(key))
 						throw new Error(`Unsupported mail filter field: ${table}.${key}`);
+					const binding =
+						typeof value === "string"
+							? bindings?.get(`${key}:${value}`)
+							: undefined;
+					if (binding) return Prisma.sql`${column(key)} = ${binding}`;
 					return scalar(column(key), value, enums[table]?.[key]);
 				}
 
@@ -218,7 +223,7 @@ function predicate(
 				const exists = (condition: unknown) => Prisma.sql`EXISTS (
 					SELECT 1 FROM ${identifier(related)} ${identifier(child)}
 					WHERE ${identifier(child)}.${identifier(foreignKey)} = ${column(localKey)}
-					  AND ${predicate(related, child, (condition ?? {}) as Filter, depth + 1, folderPath)}
+					  AND ${predicate(related, child, (condition ?? {}) as Filter, depth + 1, bindings)}
 				)`;
 				if (filter === null || ("is" in filter && filter.is === null))
 					return Prisma.sql`NOT ${exists({})}`;
@@ -234,7 +239,32 @@ export function mailMessagePredicate(
 	where: Prisma.EmailMessageWhereInput,
 	folderPath?: string,
 ) {
-	return predicate("emailMessage", "m", where, 1, folderPath);
+	return predicate(
+		"emailMessage",
+		"m",
+		where,
+		1,
+		folderPath === undefined
+			? undefined
+			: new Map([[`path:${folderPath}`, Prisma.sql`candidate.path`]]),
+	);
+}
+
+export function mailAssigneePredicate() {
+	const placeholder = "\0";
+	const userId = Prisma.sql`candidate."userId"`;
+	const bindings = new Map(
+		["syncedByUserId", "userId", "recipientId"].map(
+			(field) => [`${field}:${placeholder}`, userId] as const,
+		),
+	);
+	return predicate(
+		"emailMessage",
+		"m",
+		readableMailMessages(placeholder),
+		1,
+		bindings,
+	);
 }
 
 export function mailWorkPredicate(where: Prisma.MailWorkWhereInput) {

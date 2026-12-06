@@ -88,15 +88,11 @@ async function handler(request: Request): Promise<Response> {
 		init.duplex = "half";
 	}
 
-	let upstream: Response;
-	try {
-		upstream = await fetch(target, init);
-	} catch (error) {
+	const upstream = await fetch(target, init).catch(() => null);
+	if (!upstream || upstream.status === 502) {
+		void upstream?.body?.cancel().catch(() => {});
 		return Response.json(
-			{
-				error: "The research agent is not reachable.",
-				detail: error instanceof Error ? error.message : String(error),
-			},
+			{ error: "The research agent is not reachable." },
 			{ status: 502 },
 		);
 	}

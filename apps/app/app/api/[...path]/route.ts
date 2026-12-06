@@ -43,18 +43,17 @@ async function handler(request: Request): Promise<Response> {
 		init.duplex = "half";
 	}
 
-	let upstream: Response;
-
-	try {
-		upstream = await fetch(target, init);
-	} catch (error) {
+	const upstream = await fetch(target, init).catch((error) => {
 		console.error(
 			`API proxy: ${API_URL} is not reachable for ${request.method} ${url.pathname}.`,
 			error,
 		);
-
+		return null;
+	});
+	if (!upstream || upstream.status === 502) {
+		void upstream?.body?.cancel().catch(() => {});
 		return Response.json(
-			{ error: `The API at ${API_URL} is not reachable.` },
+			{ error: "The API is temporarily unavailable." },
 			{ status: 502 },
 		);
 	}

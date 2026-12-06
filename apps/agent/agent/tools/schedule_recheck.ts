@@ -1,6 +1,7 @@
 import { PRIORITY } from "@crm/db/agent-tasks";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { assertAgentWrite } from "../lib/access";
 import { scheduleTask } from "../lib/tasks";
 
 const MIN_DAYS = 1;
@@ -33,11 +34,20 @@ export default defineTool({
 			.default(4)
 			.describe("Vendor calls the next run may spend."),
 	}),
-	async execute({ contactId, days, reason, budget }) {
+	async execute({ contactId, days, reason, budget }, ctx) {
+		await assertAgentWrite(ctx.session, { contactId });
+		const auth = ctx.session.auth.current;
+		const userId =
+			auth?.principalType === "user"
+				? auth.principalId
+				: typeof auth?.attributes?.userId === "string"
+					? auth.attributes.userId
+					: undefined;
 		const dueAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
 
 		await scheduleTask({
 			contactId,
+			userId,
 			kind: "recheck",
 			reason,
 			dueAt,

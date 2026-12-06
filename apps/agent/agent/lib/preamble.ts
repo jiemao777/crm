@@ -1,7 +1,7 @@
-import { db } from "@crm/db";
 import { ownMailMessages, readableMailThreads } from "@crm/db/mail-access";
 import { websiteUrl } from "@crm/db/workspace";
 import { capabilitiesMarkdown } from "./capabilities";
+import { readDatabase } from "./read-access";
 import { identity, usMarkdown, type WorkspaceIdentity } from "./workspace";
 
 export type Opened = {
@@ -70,7 +70,7 @@ export async function contactPreamble(
 	contactId: string,
 	opened: Opened,
 ): Promise<Preamble> {
-	const contact = await db.contact.findUnique({
+	const contact = await readDatabase.contact.findUnique({
 		where: { id: contactId },
 		select: {
 			firstName: true,
@@ -97,7 +97,7 @@ export async function contactPreamble(
 	});
 
 	if (!contact) {
-		return { markdown: await closing(), focus: { contactId } };
+		return { markdown: await closing(), focus: {} };
 	}
 
 	const name = [contact.firstName, contact.lastName].filter(Boolean).join(" ");
@@ -160,7 +160,7 @@ export async function companyPreamble(
 	companyId: string,
 	opened: Opened,
 ): Promise<Preamble> {
-	const company = await db.company.findUnique({
+	const company = await readDatabase.company.findUnique({
 		where: { id: companyId },
 		select: {
 			name: true,
@@ -182,7 +182,7 @@ export async function companyPreamble(
 	});
 
 	if (!company) {
-		return { markdown: await closing(), focus: { companyId } };
+		return { markdown: await closing(), focus: {} };
 	}
 
 	const people = company.contacts
@@ -238,7 +238,7 @@ export async function dealPreamble(
 	dealId: string,
 	opened: Opened,
 ): Promise<Preamble> {
-	const deal = await db.deal.findUnique({
+	const deal = await readDatabase.deal.findUnique({
 		where: { id: dealId },
 		select: {
 			name: true,
@@ -323,7 +323,7 @@ export async function mailThreadPreamble(
 	opened: Opened,
 ): Promise<Preamble> {
 	if (!opened.mailUserId) return { markdown: await closing(), focus: {} };
-	const thread = await db.emailThread.findFirst({
+	const thread = await readDatabase.emailThread.findFirst({
 		where: {
 			id: emailThreadId,
 			messages: { some: ownMailMessages(opened.mailUserId) },

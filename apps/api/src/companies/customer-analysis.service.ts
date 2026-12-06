@@ -319,20 +319,28 @@ export class CustomerAnalysisService {
 		if (!agent || !(await readWorkspaceAiEnabled(this.db)))
 			throw new ServiceUnavailableException("AI_UNAVAILABLE");
 		const sourceHash = this.hash(material);
-		const response = await fetch(agent.url("/internal/crm/customer-analysis"), {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${agent.secret}`,
-				"content-type": "application/json",
-			},
-			body: JSON.stringify(material),
-			signal: AbortSignal.timeout(340000),
-		});
-		if (!response.ok) throw new ServiceUnavailableException("AI_UNAVAILABLE");
-		const report = parseAnalysisReport(
-			await response.json(),
-			material.evidence.length,
-		);
+		let report: ReturnType<typeof parseAnalysisReport>;
+		try {
+			const response = await fetch(
+				agent.url("/internal/crm/customer-analysis"),
+				{
+					method: "POST",
+					headers: {
+						authorization: `Bearer ${agent.secret}`,
+						"content-type": "application/json",
+					},
+					body: JSON.stringify(material),
+					signal: AbortSignal.timeout(340000),
+				},
+			);
+			if (!response.ok) throw new Error("Customer analysis request failed");
+			report = parseAnalysisReport(
+				await response.json(),
+				material.evidence.length,
+			);
+		} catch {
+			throw new ServiceUnavailableException("AI_UNAVAILABLE");
+		}
 		if (
 			this.hash(await this.material(userId, input, generatedAt)) !== sourceHash
 		)

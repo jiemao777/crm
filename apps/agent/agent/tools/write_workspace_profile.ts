@@ -1,11 +1,14 @@
 import { db } from "@crm/db";
+import { activeAccessMember } from "@crm/db/access-runtime";
 import {
 	MAX_LINE,
 	MAX_NARRATIVE,
+	WORKSPACE_ID,
 	writeWorkspaceProfile,
 } from "@crm/db/workspace";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { isAutomated } from "../lib/approval";
 import { currentFocus } from "../lib/focus";
 import { identity } from "../lib/workspace";
 
@@ -35,7 +38,29 @@ export default defineTool({
 		),
 		sourceUrl: z.string().optional(),
 	}),
-	async execute(input) {
+	async execute(input, { session }) {
+		const auth = session.auth.current;
+		const dispatched =
+			isAutomated(session) &&
+			auth?.attributes?.taskKind === "workspace-profile" &&
+			typeof auth.attributes.taskId === "string" &&
+			!!auth.attributes.taskId;
+		if (!dispatched) {
+			const userId = auth?.principalType === "user" ? auth.principalId : null;
+			const member =
+				userId && (await activeAccessMember(db, userId))
+					? await db.member.findUnique({
+							where: {
+								organizationId_userId: { organizationId: WORKSPACE_ID, userId },
+							},
+							select: { role: true },
+						})
+					: null;
+			if (member?.role !== "admin" && member?.role !== "owner")
+				throw new Error(
+					"Only workspace owners and admins can write the workspace profile.",
+				);
+		}
 		const us = await identity();
 
 		if (!us?.website) {
