@@ -29,6 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 			template: `%s · ${appTitle}`,
 		},
 		description: await getRequestTranslation("app.description"),
+		robots: { index: false, follow: false },
 		appleWebApp: { capable: true, title: appTitle, statusBarStyle: "default" },
 		icons: ingchoBrand
 			? {

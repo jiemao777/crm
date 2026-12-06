@@ -38,6 +38,15 @@ const nextConfig: NextConfig = {
 		viewTransition: true,
 		optimizePackageImports: ["@crm/ui", "@carbon/icons-react", "date-fns"],
 	},
+
+	async headers() {
+		return [
+			{
+				source: "/:path*",
+				headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+			},
+		];
+	},
 };
 
 export default nextConfig;
