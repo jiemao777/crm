@@ -263,7 +263,7 @@ test("monitor worker persists grounded output once, carries ignored evidence and
 		const access = await customerMonitorAccess(db, owner);
 		let calls = 0;
 		const analyze: Parameters<typeof processCustomerMonitorRun>[2] = async (
-			facts,
+			_facts,
 		) => {
 			calls++;
 			return {

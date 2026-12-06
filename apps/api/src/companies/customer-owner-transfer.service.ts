@@ -169,8 +169,9 @@ export class CustomerOwnerTransferService {
 						companies.map((company) => [company.id, company]),
 					);
 					for (const row of rows) {
-						const before = snapshots.get(row.id)!;
+						const before = snapshots.get(row.id);
 						if (
+							!before ||
 							row.ownerId !== before.ownerId ||
 							row.updatedAt.toISOString() !== before.updatedAt
 						)

@@ -17,7 +17,7 @@ import { inspectCustomerDocumentStagingPages } from "../src/companies/customer-d
 import { CustomerDocumentsService } from "../src/companies/customer-documents.service";
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
-const database = new URL(process.env.DATABASE_URL ?? "");
+new URL(process.env.DATABASE_URL ?? "");
 requireOwnedCustomerDatabase();
 
 for (const committed of [false, true]) {

@@ -16,8 +16,7 @@ export function customerMailAttachments<T extends { contentId: string | null }>(
 		{ node: parseFragment(html), quoted: false },
 	];
 	let outlookHistory = false;
-	while (pending.length) {
-		const entry = pending.pop()!;
+	for (let entry = pending.pop(); entry; entry = pending.pop()) {
 		const node = entry.node;
 		let quoted = entry.quoted;
 		if ("tagName" in node) {

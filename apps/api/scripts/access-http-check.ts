@@ -89,14 +89,14 @@ try {
 	triggers.companyCreated = async () => {};
 	triggers.contactCreated = async () => {};
 	async function mutate(procedure: string, input: unknown) {
-		const response = await fetch(base + "/" + procedure, {
+		const response = await fetch(`${base}/${procedure}`, {
 			method: "POST",
 			headers,
 			body: JSON.stringify(input),
 		});
 		const body = await response.json();
 		if (!response.ok || !body.result)
-			throw new Error(procedure + " failed: " + JSON.stringify(body));
+			throw new Error(`${procedure} failed: ${JSON.stringify(body)}`);
 		checks.push({ procedure, status: response.status });
 		return body.result.data;
 	}

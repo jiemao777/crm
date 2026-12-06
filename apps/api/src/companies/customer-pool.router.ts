@@ -1793,32 +1793,36 @@ export class CustomerPoolRouter {
 				);
 				return {
 					rows: rows.map(
-						({ customerTags, customerFollows, primaryContactId, ...row }) => ({
-							...row,
-							followed: customerFollows.length > 0,
-							tags: customerTags.map((assignment) => assignment.tag),
-							primaryContact:
-								primaryContactId &&
-								contactById.get(primaryContactId)?.companyId === row.id
+						({ customerTags, customerFollows, primaryContactId, ...row }) => {
+							const contact = primaryContactId
+								? contactById.get(primaryContactId)
+								: undefined;
+							return {
+								...row,
+								followed: customerFollows.length > 0,
+								tags: customerTags.map((assignment) => assignment.tag),
+								primaryContact:
+									contact && contact.companyId === row.id
+										? {
+												id: contact.id,
+												firstName: contact.firstName,
+												lastName: contact.lastName,
+												nickname: contact.nickname,
+											}
+										: null,
+								poolEnteredAt: row.poolEnteredAt?.toISOString() ?? null,
+								lastContactAt: contactDates.get(row.id) ?? null,
+								latestFollowup: followupByCompany.get(row.id) ?? null,
+								latestDynamic: dynamicByCompany.get(row.id) ?? null,
+								previousOwner: row.poolPreviousOwnerId
 									? {
-											id: primaryContactId,
-											firstName: contactById.get(primaryContactId)!.firstName,
-											lastName: contactById.get(primaryContactId)!.lastName,
-											nickname: contactById.get(primaryContactId)?.nickname,
+											id: row.poolPreviousOwnerId,
+											name:
+												previousOwnerNames.get(row.poolPreviousOwnerId) ?? null,
 										}
 									: null,
-							poolEnteredAt: row.poolEnteredAt?.toISOString() ?? null,
-							lastContactAt: contactDates.get(row.id) ?? null,
-							latestFollowup: followupByCompany.get(row.id) ?? null,
-							latestDynamic: dynamicByCompany.get(row.id) ?? null,
-							previousOwner: row.poolPreviousOwnerId
-								? {
-										id: row.poolPreviousOwnerId,
-										name:
-											previousOwnerNames.get(row.poolPreviousOwnerId) ?? null,
-									}
-								: null,
-						}),
+							};
+						},
 					),
 					total,
 					page: input.page,

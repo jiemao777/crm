@@ -70,7 +70,10 @@ describe("offline session hydration", () => {
 			{
 				at,
 				facts: [
-					{ type: "turn.settled", data: { turnId: "t1", outcome: "completed" } },
+					{
+						type: "turn.settled",
+						data: { turnId: "t1", outcome: "completed" },
+					},
 				],
 			},
 		];

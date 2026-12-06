@@ -35,6 +35,7 @@ import { ContactsService } from "../src/contacts/contacts.service";
 import { GoogleMatchService } from "../src/google/google-match.service";
 import { MailLeadIntakeService } from "../src/mail/mail-lead-intake.service";
 import { SearchService } from "../src/search/search.service";
+import { assertSingleToolResult } from "./support/assert-single-tool-result";
 import { useEmptyCustomerFieldCatalog } from "./support/empty-customer-field-catalog";
 
 test("duplicate checks use fresh scenario rules without exposing hidden records", async () => {
@@ -1857,6 +1858,7 @@ test("duplicate checks use fresh scenario rules without exposing hidden records"
 				},
 			} as never,
 		);
+		assertSingleToolResult(agentIgnoredIdentity);
 		expect(agentIgnoredIdentity.created).toBe(true);
 		if (!agentIgnoredIdentity.created)
 			throw Error("Ignored Agent identity should create");

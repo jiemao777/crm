@@ -337,11 +337,11 @@ export function CustomerFilingAdvice() {
 			<details data-slot="filing-advice">
 				<summary>建议跟进人</summary>
 				<div className="flex flex-wrap gap-3">
-					{owners.data?.owners.map((owner) => {
+					{owners.data?.owners.map((owner, _index, ownerList) => {
 						const selectedOwners = active.ownerIds.length
 							? active.ownerIds
-							: owners
-									.data!.owners.filter((value) => value.isSelf)
+							: ownerList
+									.filter((value) => value.isSelf)
 									.map((value) => value.id);
 						return (
 							<label key={owner.id} className="flex items-center gap-2">
@@ -407,11 +407,12 @@ export function CustomerFilingAdvice() {
 								aria-label={`前移${labels[column]}`}
 								disabled={index === 0}
 								onClick={() => {
+									const current = arranged[index];
+									const previous = arranged[index - 1];
+									if (current === undefined || previous === undefined) return;
 									const next = [...arranged];
-									[next[index - 1], next[index]] = [
-										next[index]!,
-										next[index - 1]!,
-									];
+									next[index - 1] = current;
+									next[index] = previous;
 									setOrder(next);
 								}}
 							>

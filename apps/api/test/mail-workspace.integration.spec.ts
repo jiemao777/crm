@@ -616,7 +616,9 @@ describe("first-version writing and processing workflow", () => {
 		});
 		expect((await currentWork()).status).toBe("WAITING");
 		await db.$transaction([
-			db.mailWorkEvent.deleteMany({ where: { id: `accepted:${attempt.id}:${attempt.version}` } }),
+			db.mailWorkEvent.deleteMany({
+				where: { id: `accepted:${attempt.id}:${attempt.version}` },
+			}),
 			db.mailWork.update({
 				where: { threadId: source.threadId },
 				data: { status: "NEEDS_REPLY", waitingAttemptId: null },
@@ -629,10 +631,15 @@ describe("first-version writing and processing workflow", () => {
 		const reconciler = new MailWorkReceiptReconciler(db);
 		reconciler.onApplicationBootstrap();
 		await reconciler.onApplicationShutdown();
-		expect(await db.mailWork.findUnique({ where: { threadId: source.threadId } })).toMatchObject({
-			status: "WAITING", waitingAttemptId: attempt.id,
+		expect(
+			await db.mailWork.findUnique({ where: { threadId: source.threadId } }),
+		).toMatchObject({
+			status: "WAITING",
+			waitingAttemptId: attempt.id,
 		});
-		expect(await db.emailSendAttempt.findUnique({ where: { id: attempt.id } })).toMatchObject({
+		expect(
+			await db.emailSendAttempt.findUnique({ where: { id: attempt.id } }),
+		).toMatchObject({
 			workProcessedVersion: attempt.version,
 		});
 		const delivery = new MailDelivery(db, {} as ConversationService);

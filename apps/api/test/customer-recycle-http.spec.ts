@@ -28,7 +28,7 @@ afterAll(async () => {
 });
 
 test("recycle HTTP routes reject anonymous callers and omit the direct delete route", async () => {
-	const address = new URL(process.env.DATABASE_URL ?? "");
+	new URL(process.env.DATABASE_URL ?? "");
 	requireOwnedCustomerDatabase();
 	const module = await Test.createTestingModule({
 		imports: [

@@ -12,11 +12,11 @@ import { MailCustomerService } from "./mail-customer.service";
 import { MailIngestionService } from "./mail-ingestion.service";
 import { MailLeadIntakeService } from "./mail-lead-intake.service";
 import { MailReadReceiptService } from "./mail-read-receipt.service";
-import { WebsiteInquiryCapture } from "./website-inquiry-capture";
-import { WebsiteInquiryRouter } from "./website-inquiry.router";
-import { WebsiteInquiryService } from "./website-inquiry.service";
 import { MailSharingRouter } from "./mail-sharing.router";
 import { MailSharingService } from "./mail-sharing.service";
+import { WebsiteInquiryRouter } from "./website-inquiry.router";
+import { WebsiteInquiryService } from "./website-inquiry.service";
+import { WebsiteInquiryCapture } from "./website-inquiry-capture";
 
 @Module({
 	imports: [

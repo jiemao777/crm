@@ -180,7 +180,7 @@ export class PartnerReviewsService {
 					await tx.accessAudit.create({
 						data: {
 							actorId: actor,
-							action: "partnerReview." + input.decision,
+							action: `partnerReview.${input.decision}`,
 							targetId: row.id,
 							after: { operation: row.operation, applicantId: row.applicantId },
 						},

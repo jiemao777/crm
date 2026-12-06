@@ -101,7 +101,7 @@ try {
 	};
 	writeFileSync(
 		"F:/AIcrm/.scratch/pangoo-reconciliation-20261026/bryan-service-access-samples.json",
-		JSON.stringify(record, null, 2) + "\n",
+		`${JSON.stringify(record, null, 2)}\n`,
 	);
 	console.log(JSON.stringify(record));
 } finally {

@@ -67,7 +67,7 @@ try {
 			data: {
 				id: input.ownerId,
 				email: input.email,
-				name: input.name + " 管理员",
+				name: `${input.name} 管理员`,
 				emailVerified: true,
 			},
 		});

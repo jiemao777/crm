@@ -41,10 +41,10 @@ if (
 		"Partner review tests require a dedicated local partner review test database",
 	);
 const prefix = randomUUID();
-const author = prefix + "-author",
-	reviewer = prefix + "-reviewer",
-	other = prefix + "-other",
-	delegate = prefix + "-delegate";
+const author = `${prefix}-author`,
+	reviewer = `${prefix}-reviewer`,
+	other = `${prefix}-other`,
+	delegate = `${prefix}-delegate`;
 const data = accessDatabase(db),
 	access = new AccessService(data);
 const suppliers = new SuppliersService(data),
@@ -78,7 +78,7 @@ beforeAll(async () => {
 	});
 	for (const id of [author, reviewer, other, delegate]) {
 		await db.user.create({
-			data: { id, name: id, email: id + "@example.test" },
+			data: { id, name: id, email: `${id}@example.test` },
 		});
 		await db.member.create({
 			data: {
@@ -178,7 +178,7 @@ for (const kind of ["supplier", "logistics"] as const) {
 				await db.accessAudit.count({
 					where: {
 						actorId: author,
-						action: kind + ".create",
+						action: `${kind}.create`,
 						targetId: record.id,
 					},
 				}),
@@ -281,13 +281,13 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 		await app.listen(0, "127.0.0.1");
 		const base = await app.getUrl();
 		const login = async (user: string) => {
-			const res = await fetch(base + "/api/auth/sign-in/email", {
+			const res = await fetch(`${base}/api/auth/sign-in/email`, {
 				method: "POST",
 				headers: {
 					"content-type": "application/json",
 					origin: auth.options.baseURL ?? "http://localhost:3001",
 				},
-				body: JSON.stringify({ email: user + "@example.test", password }),
+				body: JSON.stringify({ email: `${user}@example.test`, password }),
 			});
 			expect(res.status).toBe(200);
 			return res.headers
@@ -296,7 +296,7 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 				.join("; ");
 		};
 		const submit = async (cookie: string, route: string, body: unknown) =>
-			fetch(base + "/api/trpc/" + route, {
+			fetch(`${base}/api/trpc/${route}`, {
 				method: "POST",
 				headers: { cookie, "content-type": "application/json" },
 				body: JSON.stringify(body),
@@ -313,7 +313,7 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 		const admin = await login(other);
 		const delegated = await login(delegate);
 		expect((await query("")).status).toBe(401);
-		const code = prefix + "-http";
+		const code = `${prefix}-http`;
 		const send = await submit(writer, "suppliers.save", {
 			code,
 			name: "HTTP example",
@@ -350,7 +350,7 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 			).status,
 		).toBe(403);
 		const roleInput = {
-			name: prefix + "-delegated",
+			name: `${prefix}-delegated`,
 			version: 0,
 			grants: ["read", "approve"].map((action) => ({
 				resource: "supplier",
@@ -379,7 +379,7 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 		const freight = await logistics.save(
 			author,
 			logisticsSaveInput.parse({
-				code: prefix + "-freight-test",
+				code: `${prefix}-freight-test`,
 				name: "Delegated review",
 			}),
 		);

@@ -2,11 +2,12 @@
 import { useUiStyle } from "@crm/ui/hooks/use-ui-style";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { operationsAccess } from "@/lib/operations/model";
 import { localizeUiText } from "@/lib/ui-text";
 import { useAccess } from "@/lib/use-access";
-import { operationsAccess } from "@/lib/operations/model";
+
 const OperationsDesk = dynamic(() => import("./workbench"));
 const eventName = "pangoo-workbench-view";
 function subscribe(notify: () => void) {
@@ -28,7 +29,7 @@ export function OperationsSwitch({
 	const { uiStyle } = useUiStyle();
 	const { language } = useLanguage();
 	const role = operationsAccess("pangoo", access.permission);
-	const key = "pangoo:operations-workbench:" + userId;
+	const key = `pangoo:operations-workbench:${userId}`;
 	const view = useSyncExternalStore(
 		subscribe,
 		() => {
@@ -53,9 +54,8 @@ export function OperationsSwitch({
 	}
 	return (
 		<div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-			<div
-				className="flex shrink-0 justify-end gap-1 border-b bg-background px-4 py-1.5 text-xs"
-				role="group"
+			<fieldset
+				className="flex min-w-0 shrink-0 justify-end gap-1 border-b bg-background px-4 py-1.5 text-xs"
 				aria-label={label("工作台视图", "Workbench view")}
 			>
 				{(
@@ -74,7 +74,7 @@ export function OperationsSwitch({
 						{title}
 					</button>
 				))}
-			</div>
+			</fieldset>
 			<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
 				{ops ? <OperationsDesk key={userId} userId={userId} /> : children}
 			</div>

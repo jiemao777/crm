@@ -272,16 +272,14 @@ export function SubordinateRecentGroups(props: Props) {
 				<p>{props.zh ? localizeUiText(language, "没有邮件") : "No mail"}</p>
 			)}
 			{counts.isSuccess && groups.length > 0 && (
-				<>
-					<RecentGroupList
-						key={JSON.stringify([
-							props.input,
-							groups.map((group) => group.subordinateId),
-						])}
-						{...props}
-						groups={groups}
-					/>
-				</>
+				<RecentGroupList
+					key={JSON.stringify([
+						props.input,
+						groups.map((group) => group.subordinateId),
+					])}
+					{...props}
+					groups={groups}
+				/>
 			)}
 		</section>
 	);

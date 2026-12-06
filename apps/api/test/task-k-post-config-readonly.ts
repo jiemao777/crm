@@ -38,7 +38,19 @@ try {
 					rows.push({ name: m.user.name, disabled: true });
 					continue;
 				}
-				const phases: any = {};
+				const phases: Record<
+					string,
+					{
+						privateCustomers: number;
+						jackCustomers: number;
+						messages: number;
+						distributedTotal: number;
+						distributedReadable: number;
+						distributedDownloadable: number;
+						subordinates: string[];
+						bossIsSubordinate: boolean;
+					}
+				> = {};
 				for (const [key, database] of [
 					["current", tx],
 					["enabled", enabled],
@@ -60,17 +72,17 @@ try {
 					const subs = await access.subordinateMailOwners(m.userId, "read");
 					phases[key] = {
 						privateCustomers: await tx.company.count({
-							where: { AND: [scope, { recycleEntry: null }] } as any,
+							where: { AND: [scope, { recycleEntry: null }] },
 						}),
 						jackCustomers: await tx.company.count({
 							where: {
 								AND: [scope, { ownerId: jack, recycleEntry: null }],
-							} as any,
+							},
 						}),
-						messages: await tx.emailMessage.count({ where: mail as any }),
+						messages: await tx.emailMessage.count({ where: mail }),
 						distributedTotal: ids.length,
 						distributedReadable: await tx.emailMessage.count({
-							where: { AND: [mail as any, { id: { in: ids } }] },
+							where: { AND: [mail, { id: { in: ids } }] },
 						}),
 						distributedDownloadable: await tx.emailMessage.count({
 							where: {
@@ -86,17 +98,17 @@ try {
 				}
 				rows.push({ name: m.user.name, phases });
 			}
-			const anna = rows.find((r) => r.name === "Anna") as any,
-				bryan = rows.find((r) => r.name === "Bryan") as any,
-				cindy = rows.find((r) => r.name === "Cindy") as any;
+			const anna = rows.find((r) => r.name === "Anna")!,
+				bryan = rows.find((r) => r.name === "Bryan")!,
+				cindy = rows.find((r) => r.name === "Cindy")!;
 			if (
-				anna.phases.enabled.jackCustomers !== 1479 ||
-				bryan.phases.enabled.jackCustomers !== 0 ||
-				cindy.phases.enabled.bossIsSubordinate
+				anna.phases!.enabled!.jackCustomers !== 1479 ||
+				bryan.phases!.enabled!.jackCustomers !== 0 ||
+				cindy.phases!.enabled!.bossIsSubordinate
 			)
 				throw Error("Boundary failed");
 			for (const n of ["Anna", "Jack", "Bryan"]) {
-				const a = (rows.find((r) => r.name === n) as any).phases.enabled;
+				const a = rows.find((r) => r.name === n)!.phases!.enabled!;
 				if (
 					a.distributedTotal !== a.distributedReadable ||
 					a.distributedTotal !== a.distributedDownloadable

@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@crm/ui/components/button";
 import { Empty, EmptyDescription, EmptyMedia } from "@crm/ui/components/empty";
 import {
 	EntityLogo,

@@ -21,13 +21,13 @@ export function durationText(
 			unit: name,
 			unitDisplay: "short",
 		}).format(value);
-	if (ms < 60000) return "< " + format(1, "minute");
+	if (ms < 60000) return `< ${format(1, "minute")}`;
 	const main = format(Math.floor(minutes / size), unit);
 	const remainder = minutes % size;
 	if (unit === "hour" && remainder)
-		return main + " " + format(remainder, "minute");
+		return `${main} ${format(remainder, "minute")}`;
 	if (unit === "day" && minutes < 7 * 1440 && remainder >= 60)
-		return main + " " + format(Math.floor(remainder / 60), "hour");
+		return `${main} ${format(Math.floor(remainder / 60), "hour")}`;
 	return main;
 }
 
@@ -57,7 +57,7 @@ export function ResponseClock({
 	];
 	if (row.status === "UNASSIGNED") {
 		tone = elapsed >= assignmentBacklogHours * 3600000 ? "aged" : "neutral";
-		text = words[0] + " " + durationText(elapsed, language);
+		text = `${words[0]} ${durationText(elapsed, language)}`;
 	} else if (row.status === "ASSIGNED" && row.assignedAt) {
 		const deadline = Date.parse(row.assignedAt) + snapshot.hours * 3600000;
 		const left = deadline - now;
@@ -83,7 +83,7 @@ export function ResponseClock({
 			<b>{text}</b>
 			<time
 				dateTime={timestamp}
-				title={timeLabel + " · " + formatTime(timestamp)}
+				title={`${timeLabel} · ${formatTime(timestamp)}`}
 			>
 				<span className="sr-only">{timeLabel} </span>
 				{formatTime(timestamp)}

@@ -10,8 +10,8 @@ import {
 	ServiceUnavailableException,
 } from "@nestjs/common";
 import type { z } from "zod";
-import { withAccess } from "../access/access-context";
 import { AccessService } from "../access/access.service";
+import { withAccess } from "../access/access-context";
 import { changeMailboxPermissions } from "../access/mailbox-permission-lifecycle";
 import { requireWorkspaceRole } from "../crm/access";
 import { InjectDatabase } from "../database/database.constants";

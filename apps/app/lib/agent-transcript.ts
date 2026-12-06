@@ -200,8 +200,7 @@ export function pendingInputs(messages: readonly EveMessage[]): PendingInput[] {
 						? part
 						: undefined;
 			if (
-				!request ||
-				request.status !== "open" ||
+				request?.status !== "open" ||
 				request.answer !== undefined ||
 				request.request.kind === "sign-in"
 			)

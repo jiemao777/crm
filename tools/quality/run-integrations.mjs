@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { root, testFiles } from "./test-files.mjs";
+import { resolveBunExecutable, root, testFiles } from "./test-files.mjs";
 
 const base = new URL(process.env.DATABASE_URL ?? "");
 const template = base.pathname.slice(1);
@@ -46,18 +46,19 @@ const selected = specs.filter(
 );
 if (!selected.length || (wanted.size && wanted.size !== selected.length))
 	throw new Error("Unknown integration spec");
+const bun = resolveBunExecutable();
 const failed = [];
 for (const { workspace, file } of selected.sort((a, b) =>
 	a.file.localeCompare(b.file),
 )) {
-	const name = "crm_main_products_test_" + randomUUID().replaceAll("-", "");
+	const name = `crm_main_products_test_${randomUUID().replaceAll("-", "")}`;
 	const connection = new URL(base);
-	connection.pathname = "/" + name;
+	connection.pathname = `/${name}`;
 	executeSql(`CREATE DATABASE "${name}" TEMPLATE "${template}"`);
 	try {
 		const useNode = workspace === "tools/local-runtime";
 		const result = spawnSync(
-			useNode ? process.execPath : "bun",
+			useNode ? process.execPath : bun,
 			[useNode ? "--test" : "test", file],
 			{
 				cwd: path.join(root, workspace),

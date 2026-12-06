@@ -25,7 +25,7 @@ export function locateMailExcerpt(messages: QuoteMailBody[], excerpt: string) {
 export function* mailBatches(messages: QuoteMailBody[], limit = 40000) {
 	let batch = "";
 	for (const message of messages) {
-		const header = message.label + "\n";
+		const header = `${message.label}\n`;
 		const capacity = limit - header.length - 2;
 		let offset = 0;
 		while (offset < message.text.length) {

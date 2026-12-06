@@ -12,13 +12,6 @@ import { Input } from "@crm/ui/components/input";
 import { MailCustomerPanel as Panel } from "@crm/ui/components/mail-customer-panel";
 import { MailResearchReport } from "@crm/ui/components/mail-research-report";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@crm/ui/components/select";
-import {
 	Sheet,
 	SheetBody,
 	SheetContent,
@@ -45,13 +38,6 @@ import { useTRPC } from "@/lib/trpc/client";
 import type { RouterOutputs } from "@/lib/trpc/types";
 import { useAccess } from "@/lib/use-access";
 
-const SOCIAL_PLATFORMS = [
-	{ value: "linkedin", label: "LinkedIn" },
-	{ value: "facebook", label: "Facebook" },
-	{ value: "twitter", label: "X / Twitter" },
-] as const;
-
-type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number]["value"];
 type Source = RouterOutputs["mailCustomer"]["researchSource"];
 export function MailCustomerPanel({
 	threadId,

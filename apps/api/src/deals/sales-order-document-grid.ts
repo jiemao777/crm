@@ -32,7 +32,13 @@ function gridSegments(values: number[], frozen: number) {
 	const segments: number[][] = [];
 	for (const value of values) {
 		const previous = segments.at(-1);
-		if (!previous || value !== previous.at(-1)! + 1 || value === frozen + 1)
+		const last = previous?.at(-1);
+		if (
+			!previous ||
+			last === undefined ||
+			value !== last + 1 ||
+			value === frozen + 1
+		)
 			segments.push([value]);
 		else previous.push(value);
 	}

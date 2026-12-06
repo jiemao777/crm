@@ -44,8 +44,7 @@ export async function mailInboundEvent(
 			},
 		},
 	});
-	if (!message || message.direction !== "INBOUND" || message.autoResponse)
-		return;
+	if (message?.direction !== "INBOUND" || message.autoResponse) return;
 	const sender = message.fromEmail.trim().toLowerCase();
 	let enroll = false;
 	if (
@@ -205,7 +204,7 @@ export async function mailAcceptedEvent(db: Db, attemptId: string) {
 	const attempt = await db.emailSendAttempt.findUnique({
 		where: { id: attemptId },
 	});
-	if (!attempt || attempt.outcome !== "ACCEPTED") return;
+	if (attempt?.outcome !== "ACCEPTED") return;
 	const snapshot =
 		attempt.snapshot &&
 		typeof attempt.snapshot === "object" &&
@@ -231,11 +230,7 @@ export async function mailAcceptedEvent(db: Db, attemptId: string) {
 		const current = await tx.emailSendAttempt.findUnique({
 			where: { id: attemptId },
 		});
-		if (
-			!current ||
-			current.outcome !== "ACCEPTED" ||
-			current.version !== attempt.version
-		)
+		if (current?.outcome !== "ACCEPTED" || current.version !== attempt.version)
 			return;
 		const work = await tx.mailWork.findUnique({ where: { threadId } });
 		if (explicitlyPending) {
@@ -458,12 +453,16 @@ export async function reconcileMailWorkReceipts(
 		where: {
 			AND: [
 				pendingMailWorkReceipts(db),
-				...(after ? [{
-					OR: [
-						{ startedAt: { gt: after.startedAt } },
-						{ startedAt: after.startedAt, id: { gt: after.id } },
-					],
-				}] : []),
+				...(after
+					? [
+							{
+								OR: [
+									{ startedAt: { gt: after.startedAt } },
+									{ startedAt: after.startedAt, id: { gt: after.id } },
+								],
+							},
+						]
+					: []),
 			],
 		},
 		select: { id: true, startedAt: true },
@@ -481,7 +480,10 @@ export async function reconcileMailWorkReceipts(
 	return { next: pending.length === 50 ? pending.at(-1) : undefined, failed };
 }
 
-export async function reconcileThreadMailWorkReceipts(db: Db, threadId: string) {
+export async function reconcileThreadMailWorkReceipts(
+	db: Db,
+	threadId: string,
+) {
 	const pending = await db.emailSendAttempt.findMany({
 		where: {
 			AND: [

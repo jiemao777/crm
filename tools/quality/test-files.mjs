@@ -1,8 +1,14 @@
+import { execSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
+
+export function resolveBunExecutable() {
+	if (process.platform !== "win32") return "bun";
+	return execSync("bun --print process.execPath", { encoding: "utf8" }).trim();
+}
 
 const workspaces = {
 	"apps/api": ["src", "test"],

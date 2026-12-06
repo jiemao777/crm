@@ -42,7 +42,6 @@ function resolveCondition(condition: Condition, context: Context): Where {
 	if (field === "rating") return ratingCondition(condition);
 	if (field === "group") return groupCondition(condition);
 	if (field === "customerStage") return stageCondition(condition);
-	const value = condition.value ?? "";
 	return condition.operator === "is_null"
 		? { [field]: null }
 		: { [field]: { not: null } };

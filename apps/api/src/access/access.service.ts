@@ -61,7 +61,9 @@ const purchaseOrderQueries = new Set([
 	"purchaseOrders.options",
 ]);
 
-export type RequestAuthorization = ReturnType<AccessService["requestAuthorization"]>;
+export type RequestAuthorization = ReturnType<
+	AccessService["requestAuthorization"]
+>;
 
 type EffectiveAccessDatabase = Pick<
 	Db,
@@ -125,14 +127,42 @@ const financeProcedures: Record<
 	"receipts.list": { mutation: false, read: receiptRead, write: [] },
 	"receipts.detail": { mutation: false, read: receiptRead, write: [] },
 	"receipts.options": { mutation: false, read: receiptRead, write: [] },
-	"receipts.sampleFeeDetail": { mutation: false, read: [["company", "read"]], write: [] },
-	"receipts.sampleCreditOptions": { mutation: false, read: [["company", "read"]], write: [] },
-	"receipts.configureSampleFee": { mutation: true, read: [["company", "read"]], write: [["company", "update"]] },
+	"receipts.sampleFeeDetail": {
+		mutation: false,
+		read: [["company", "read"]],
+		write: [],
+	},
+	"receipts.sampleCreditOptions": {
+		mutation: false,
+		read: [["company", "read"]],
+		write: [],
+	},
+	"receipts.configureSampleFee": {
+		mutation: true,
+		read: [["company", "read"]],
+		write: [["company", "update"]],
+	},
 	"receipts.sampleFeeQueue": { mutation: false, read: receiptRead, write: [] },
-	"receipts.linkSampleReceipt": { mutation: true, read: receiptRead, write: [["receipt", "create"]] },
-	"receipts.fulfillSampleFeeCredit": { mutation: true, read: receiptRead, write: [["receipt", "create"]] },
-	"receipts.rejectSampleFeeCredit": { mutation: true, read: receiptRead, write: [["receipt", "create"]] },
-	"receipts.reverseSampleFeeCredit": { mutation: true, read: receiptRead, write: [["receipt", "void"]] },
+	"receipts.linkSampleReceipt": {
+		mutation: true,
+		read: receiptRead,
+		write: [["receipt", "create"]],
+	},
+	"receipts.fulfillSampleFeeCredit": {
+		mutation: true,
+		read: receiptRead,
+		write: [["receipt", "create"]],
+	},
+	"receipts.rejectSampleFeeCredit": {
+		mutation: true,
+		read: receiptRead,
+		write: [["receipt", "create"]],
+	},
+	"receipts.reverseSampleFeeCredit": {
+		mutation: true,
+		read: receiptRead,
+		write: [["receipt", "void"]],
+	},
 	"receipts.create": {
 		mutation: true,
 		read: receiptRead,
@@ -360,7 +390,12 @@ export class AccessService {
 		action: AccessAction = "read",
 		preview = false,
 	): Promise<Record<string, unknown>> {
-		return this.scopeForEffective(await this.effective(userId), resource, action, preview);
+		return this.scopeForEffective(
+			await this.effective(userId),
+			resource,
+			action,
+			preview,
+		);
 	}
 
 	private async scopeForEffective(
@@ -500,8 +535,14 @@ export class AccessService {
 		authorization?: RequestAuthorization,
 	): Promise<AccessContext | null> {
 		if (path === "settings.aiStatus" && !mutation) return null;
-		const effective = await (authorization?.effective() ?? this.effective(userId));
-		const context = await this.baseRequestContext(userId, path, mutation, effective);
+		const effective = await (authorization?.effective() ??
+			this.effective(userId));
+		const context = await this.baseRequestContext(
+			userId,
+			path,
+			mutation,
+			effective,
+		);
 		const fieldAccess = await new CustomerFieldAccessService(this.db).effective(
 			userId,
 			undefined,
@@ -1613,7 +1654,12 @@ export class AccessService {
 			mutation &&
 			(path === "companies.merge" || path === "companies.mergeBatch")
 		) {
-			const mergeCompany = await this.scopeForEffective(effective, "company", "merge", true);
+			const mergeCompany = await this.scopeForEffective(
+				effective,
+				"company",
+				"merge",
+				true,
+			);
 			for (const model of [
 				"Contact",
 				"Deal",

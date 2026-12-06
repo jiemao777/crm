@@ -144,8 +144,8 @@ export function SampleFeeQueue() {
 								{row.canFulfill && (
 									<Button
 										size="sm"
-									onClick={(event) => {
-										rememberTrigger(event.currentTarget);
+										onClick={(event) => {
+											rememberTrigger(event.currentTarget);
 											setMessage("");
 											setAction({ ...row, kind: "fulfill" });
 										}}
@@ -157,8 +157,8 @@ export function SampleFeeQueue() {
 									<Button
 										size="sm"
 										variant="outline"
-									onClick={(event) => {
-										rememberTrigger(event.currentTarget);
+										onClick={(event) => {
+											rememberTrigger(event.currentTarget);
 											setMessage("");
 											setAction({ ...row, kind: "reject" });
 										}}

@@ -125,5 +125,5 @@ const server = Bun.serve({
 	},
 });
 process.stdout.write(
-	JSON.stringify({ url: server.url.toString(), database: "none" }) + "\n",
+	`${JSON.stringify({ url: server.url.toString(), database: "none" })}\n`,
 );

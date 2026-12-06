@@ -46,6 +46,7 @@ import {
 import { ConversationService } from "../src/google/conversation.service";
 import { GoogleMatchService } from "../src/google/google-match.service";
 import { MailLeadIntakeService } from "../src/mail/mail-lead-intake.service";
+import { assertSingleToolResult } from "./support/assert-single-tool-result";
 import { useEmptyCustomerFieldCatalog } from "./support/empty-customer-field-catalog";
 
 const target = new URL(process.env.DATABASE_URL ?? "");
@@ -1419,6 +1420,7 @@ test("save checks and search apply actual group scope and bind confirmations to 
 			},
 			toolContext,
 		);
+		assertSingleToolResult(agentCreated);
 		if (!agentCreated.created) throw Error("Expected grouped Agent creation");
 		await db.company.update({
 			where: { id: agentCreated.companyId },
@@ -1542,6 +1544,7 @@ test("save checks and search apply actual group scope and bind confirmations to 
 			},
 			toolContext,
 		);
+		assertSingleToolResult(rejectedAgent);
 		expect(rejectedAgent.created).toBe(false);
 		expect(
 			await db.company.count({ where: { name: "Rejected grouped agent" } }),

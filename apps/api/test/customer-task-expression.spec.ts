@@ -34,7 +34,7 @@ test("task expressions parse numbered conditions with bounded AND/OR precedence"
 	])
 		expect(() => parseCustomerTaskExpression(expression, 3)).toThrow();
 	expect(() =>
-		parseCustomerTaskExpression("(".repeat(33) + "1" + ")".repeat(33), 1),
+		parseCustomerTaskExpression(`${"(".repeat(33)}1${")".repeat(33)}`, 1),
 	).toThrow("过深");
 	expect(() => parseCustomerTaskExpression("1", 0)).toThrow("范围");
 });

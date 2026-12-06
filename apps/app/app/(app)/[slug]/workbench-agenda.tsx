@@ -50,7 +50,7 @@ function Agenda({ canCreate }: { canCreate: boolean }) {
 		cache = useQueryClient();
 	const [view, setView] = useState<View>("week");
 	const [anchor, setAnchor] = useState(
-		() => new Date(shanghaiDate() + "T12:00:00"),
+		() => new Date(`${shanghaiDate()}T12:00:00`),
 	);
 	const [open, setOpen] = useState(false);
 	const month = new Date(anchor.getFullYear(), anchor.getMonth(), 1, 12);
@@ -130,9 +130,11 @@ function Agenda({ canCreate }: { canCreate: boolean }) {
 					onCreated={(startsAt, allDay) => {
 						setAnchor(
 							new Date(
-								(allDay
-									? startsAt.slice(0, 10)
-									: shanghaiDate(new Date(startsAt))) + "T12:00:00",
+								`${
+									allDay
+										? startsAt.slice(0, 10)
+										: shanghaiDate(new Date(startsAt))
+								}T12:00:00`,
 							),
 						);
 						void cache.invalidateQueries({
@@ -153,7 +155,7 @@ function Agenda({ canCreate }: { canCreate: boolean }) {
 				</Button>
 				<span className="text-sm font-medium">
 					{view === "week"
-						? day(start) + " – " + day(addDays(end, -1))
+						? `${day(start)} – ${day(addDays(end, -1))}`
 						: month.toLocaleDateString(locale, {
 								year: "numeric",
 								month: "long",
@@ -170,7 +172,7 @@ function Agenda({ canCreate }: { canCreate: boolean }) {
 				<Button
 					variant="ghost"
 					size="sm"
-					onClick={() => setAnchor(new Date(shanghaiDate() + "T12:00:00"))}
+					onClick={() => setAnchor(new Date(`${shanghaiDate()}T12:00:00`))}
 				>
 					{zh ? "今天" : "Today"}
 				</Button>

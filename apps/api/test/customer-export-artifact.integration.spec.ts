@@ -13,7 +13,7 @@ import { CustomerExportLeaseService } from "../src/companies/customer-export-lea
 import { writeCustomerExport } from "../src/companies/customer-export-storage";
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
-const database = new URL(process.env.DATABASE_URL ?? "");
+new URL(process.env.DATABASE_URL ?? "");
 requireOwnedCustomerDatabase();
 
 test("verified export completion and download authorize actual historical contacts rather than current replacements", async () => {

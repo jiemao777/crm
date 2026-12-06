@@ -1,28 +1,12 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmdirSync, unlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { ensureWorkspaceMembership } from "@crm/auth";
 import { db } from "@crm/db";
 import { scopedDatabase } from "@crm/db/access-database";
-import { readableMailMessages } from "@crm/db/mail-access";
 import { WORKSPACE_ID } from "@crm/db/workspace";
-import { AccessService } from "../src/access/access.service";
-import { currentAccess, withAccess } from "../src/access/access-context";
+import { currentAccess } from "../src/access/access-context";
 import { CustomerOwnerTransferService } from "../src/companies/customer-owner-transfer.service";
-import { linkCreatedMailCustomer } from "../src/companies/mail-customer-create";
-import { ActivityStampService } from "../src/crm/activity-stamp.service";
-import { ConversationService } from "../src/google/conversation.service";
-import { MailAutoDistributionService } from "../src/mail/mail-auto-distribution.service";
-import { rollbackAutomaticDistribution } from "../src/mail/mail-auto-distribution-rollback";
-import { MailIngestionService } from "../src/mail/mail-ingestion.service";
-import {
-	MailOwnerTransferService,
-	recordOwnerMailGrant,
-} from "../src/mail/mail-owner-transfer.service";
-import { MailSharingService } from "../src/mail/mail-sharing.service";
+import { MailOwnerTransferService } from "../src/mail/mail-owner-transfer.service";
 import { requireOwnedMailDatabase } from "./support/owned-mail-database";
 
 requireOwnedMailDatabase();
@@ -38,10 +22,6 @@ const actor = `${prefix}-actor`,
 	recipient = `${prefix}-recipient`,
 	other = `${prefix}-other`;
 const scoped = scopedDatabase(db, currentAccess);
-const service = new MailAutoDistributionService(
-	scoped,
-	new MailSharingService(scoped),
-);
 let account = "";
 const companyIds: string[] = [],
 	threadIds: string[] = [];
@@ -68,23 +48,6 @@ async function thread(companyId: string | null) {
 	});
 	threadIds.push(row.id);
 	return row.id;
-}
-async function message(threadId: string) {
-	return db.emailMessage.create({
-		data: {
-			threadId,
-			rfcMessageId: `${prefix}-${randomUUID()}`,
-			syncedByUserId: actor,
-			direction: "INBOUND",
-			fromEmail: "customer@example.test",
-			recipients: [],
-			sentAt: new Date(),
-			syncs: {
-				create: { userId: actor, source: "import", mailboxAccountId: account },
-			},
-		},
-		include: { syncs: true },
-	});
 }
 beforeAll(async () => {
 	await db.accessPolicy.upsert({

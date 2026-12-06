@@ -27,5 +27,5 @@ const sorted = Object.fromEntries(
 	Object.entries(metadata).sort(([left], [right]) => left.localeCompare(right)),
 );
 
-await writeFile(metadataUrl, `${JSON.stringify(sorted, null, 2)}\n`);
+await writeFile(metadataUrl, `${JSON.stringify(sorted, null, "\t")}\n`);
 process.stdout.write(`models=${Object.keys(sorted).length}\n`);

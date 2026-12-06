@@ -40,7 +40,7 @@ function elements(parent: Element | Document, name: string) {
 }
 
 function add(parent: Element, name: string, text?: string) {
-	const element = parent.ownerDocument!.createElementNS(sheetNs, "x:" + name);
+	const element = parent.ownerDocument.createElementNS(sheetNs, `x:${name}`);
 	parent.appendChild(element);
 	if (text !== undefined) element.textContent = text;
 	return element;
@@ -313,7 +313,7 @@ export async function renderDoubleGQuotation(
 	)!;
 	currencyFormat.setAttribute(
 		"formatCode",
-		(quote.currency === "USD" ? '"$"' : "") + "#,##0.00####",
+		`${quote.currency === "USD" ? '"$"' : ""}#,##0.00####`,
 	);
 	if (photoRow) {
 		const picture = await xmlPart(zip, drawingPath);
@@ -337,7 +337,7 @@ export async function renderDoubleGQuotation(
 		for (const override of Array.from(types.documentElement.childNodes)) {
 			if (
 				override.nodeType === 1 &&
-				(override as Element).getAttribute("PartName") === "/" + drawingPath
+				(override as Element).getAttribute("PartName") === `/${drawingPath}`
 			)
 				types.documentElement.removeChild(override);
 		}

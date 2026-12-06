@@ -611,9 +611,7 @@ export function Mailbox() {
 		enabled:
 			normalizedFolder !== "drafts" && !pendingMode && !preferences.isPending,
 		refetchInterval:
-			syncingInboxHistory && scope === "mine"
-				? 4_000
-				: listRefreshInterval,
+			syncingInboxHistory && scope === "mine" ? 4_000 : listRefreshInterval,
 		refetchOnWindowFocus: inbox ? "always" : true,
 	});
 
@@ -2777,9 +2775,8 @@ export function Mailbox() {
 												}}
 											/>
 										) : null}
-										{access.can("mail", "update") ? (
-											<>
-												{(
+										{access.can("mail", "update")
+											? (
 													[
 														{ mode: "folder", title: "移动到", icon: Folder },
 														{ mode: "labels", title: "标签", icon: Tag },
@@ -2805,9 +2802,8 @@ export function Mailbox() {
 													>
 														<Icon />
 													</Button>
-												))}
-											</>
-										) : null}
+												))
+											: null}
 										{access.can("mail", "share") && readingMessage ? (
 											<MailDistributionDialog
 												key={readingMessage.id}

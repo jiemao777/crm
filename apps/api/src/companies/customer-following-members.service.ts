@@ -492,7 +492,7 @@ export class CustomerFollowingMembersService {
 						skipDuplicates: true,
 					});
 					await assertStoredCustomerPoolOwnership(tx, company.id);
-					if (!remaining.length)
+					if (settings)
 						await tx.customerPoolEvent.create({
 							data: {
 								companyId: company.id,
@@ -501,7 +501,7 @@ export class CustomerFollowingMembersService {
 								requestId: input.requestId,
 								requestHash,
 								previousOwnerId: company.ownerId,
-								settingsVersion: settings!.version,
+								settingsVersion: settings.version,
 								poolVersion: company.poolVersion + 1,
 							},
 						});

@@ -90,7 +90,10 @@ export async function replaceOrderSampleCreditRequests(
 		throw new BadRequestException("仅可申请抵扣本客户同币种的有效样品费");
 	await tx.sampleFeeCreditRequest.createMany({
 		data: samples.map((sample) => {
-			const amount = financeDecimal(desired.get(sample.id)!.amount);
+			const request = desired.get(sample.id);
+			if (!request)
+				throw new BadRequestException("仅可申请抵扣本客户同币种的有效样品费");
+			const amount = financeDecimal(request.amount);
 			if (
 				!amount.gt(0) ||
 				amount.gt(sumSampleFeeBalances(sample.receipts).available)

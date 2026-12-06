@@ -68,19 +68,28 @@ test("PI 可选样品费抵扣字段按订单快照生成数值", async () => {
 	const workbook = new ExcelJS.Workbook();
 	const source = await template();
 	const paymentBindings = {
-		sheet: "PI",
+		...bindings,
 		cells: {
-			D9: "order.totalAmount",
+			...bindings.cells,
 			D10: "order.sampleFeeApplied",
 			D11: "order.outstandingAmount",
 		},
 	};
-	await workbook.xlsx.load(await renderSalesOrderDocumentXlsx(source, paymentBindings, {
-		...snapshot,
-		order: { ...snapshot.order, totalAmount: "1000.00", sampleFeeApplied: "60.00", outstandingAmount: "940.00" },
-	}) as never);
+	await workbook.xlsx.load(
+		(await renderSalesOrderDocumentXlsx(source, paymentBindings, {
+			...snapshot,
+			order: {
+				...snapshot.order,
+				totalAmount: "1000.00",
+				sampleFeeApplied: "60.00",
+				outstandingAmount: "940.00",
+			},
+		})) as never,
+	);
 	const sheet = workbook.getWorksheet("PI")!;
-	expect(["D9", "D10", "D11"].map((cell) => sheet.getCell(cell).value)).toEqual([1000, 60, 940]);
+	expect(["D9", "D10", "D11"].map((cell) => sheet.getCell(cell).value)).toEqual(
+		[1000, 60, 940],
+	);
 });
 
 test("M4 template revisions render numbered trade documents and preserve shipment quantities", async () => {
@@ -1680,7 +1689,7 @@ test("error, scoped formula and literal named definitions survive editing printi
 	source.file(
 		"xl/workbook.xml",
 		xml
-			.replace(/<workbook\b/, (match) => match + ' xmlns:custom="urn:crm:test"')
+			.replace(/<workbook\b/, (match) => `${match} xmlns:custom="urn:crm:test"`)
 			.replace(/<calcPr\b/, (match) => definitions + match),
 	);
 	const bytes = await source.generateAsync({ type: "nodebuffer" });
@@ -1759,7 +1768,7 @@ test("named definition preservation rejects declarations and invalid local scope
 		"xl/workbook.xml",
 		xml.replace(
 			/<workbook\b/,
-			(match) => '<!DOCTYPE workbook [<!ENTITY bad "value">]>' + match,
+			(match) => `<!DOCTYPE workbook [<!ENTITY bad "value">]>${match}`,
 		),
 	);
 	await expect(

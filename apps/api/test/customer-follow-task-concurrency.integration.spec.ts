@@ -8,7 +8,7 @@ import { CustomerFollowTaskGenerationService } from "../src/companies/customer-f
 import { CustomerFollowTaskReconcileService } from "../src/companies/customer-follow-task-reconcile.service";
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
-const target = new URL(process.env.DATABASE_URL ?? "");
+new URL(process.env.DATABASE_URL ?? "");
 requireOwnedCustomerDatabase();
 
 const resultSchema = z.object({

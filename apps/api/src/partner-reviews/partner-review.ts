@@ -87,7 +87,7 @@ export async function validatePartnerChange(
 	input: Fields,
 ) {
 	const kind = operation.startsWith("logistics.") ? "logistics" : "supplier";
-	const profile = operation.startsWith(kind + ".");
+	const profile = operation.startsWith(`${kind}.`);
 	const id = typeof input.id === "string" ? input.id : undefined;
 	const parentId = profile ? id : String(input.supplierId);
 	const action = operation.endsWith(".remove")
@@ -131,7 +131,7 @@ export async function validatePartnerChange(
 			if (!child || child.version !== input.version)
 				throw new ConflictException("档案明细已更新，请刷新后重新提交");
 			previous = child;
-			label += " · " + ("bankName" in child ? child.bankName : child.name);
+			label += ` · ${"bankName" in child ? child.bankName : child.name}`;
 		}
 	}
 	const normalizedCode =
@@ -151,7 +151,7 @@ export async function validatePartnerChange(
 		value == null
 			? ""
 			: key === "number"
-				? "••••" + String(value).slice(-4)
+				? `••••${String(value).slice(-4)}`
 				: String(value);
 	const diffInput: Fields = { ...input };
 	if (operation === "logistics.save" && parentId) {
@@ -190,7 +190,7 @@ export async function validatePartnerChange(
 	return {
 		kind,
 		label,
-		recordKey: parentId ? "id:" + parentId : "code:" + normalizedCode,
+		recordKey: parentId ? `id:${parentId}` : `code:${normalizedCode}`,
 		changes,
 	};
 }

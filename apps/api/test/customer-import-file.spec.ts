@@ -95,7 +95,7 @@ test("10000 data rows accepted in CSV and both Excel formats; one extra row reje
 	).toBe(true);
 }, 30000);
 test("file and UTF-8 byte boundaries reject forged extensions, encodings, duplicate headers and payload ambiguity", async () => {
-	const atLimit = "Name\n" + "A".repeat(4_999_995);
+	const atLimit = `Name\n${"A".repeat(4_999_995)}`;
 	expect(
 		(
 			await parseCustomerImportFile({
@@ -106,8 +106,8 @@ test("file and UTF-8 byte boundaries reject forged extensions, encodings, duplic
 			})
 		).rows,
 	).toHaveLength(1);
-	expect(() => parseCustomerCsv(atLimit + "A")).toThrow("5 MB");
-	expect(() => parseCustomerCsv("Name\n" + "中".repeat(1_666_666))).toThrow(
+	expect(() => parseCustomerCsv(`${atLimit}A`)).toThrow("5 MB");
+	expect(() => parseCustomerCsv(`Name\n${"中".repeat(1_666_666)}`)).toThrow(
 		"5 MB",
 	);
 	for (const source of [

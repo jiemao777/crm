@@ -124,7 +124,11 @@ describe("primary rail", () => {
 			"/finance/receivables",
 		]);
 		expect(dealsNavigation(false, false, false, false)).toEqual([]);
-		for (const path of ["/receipts/r-1", "/finance/receivables", "/samples/s-1"])
+		for (const path of [
+			"/receipts/r-1",
+			"/finance/receivables",
+			"/samples/s-1",
+		])
 			expect(activeRail(url(path), url)).toBe("nav.deals");
 	});
 

@@ -28,7 +28,7 @@ export async function verifyAuthenticatedCustomerExportDownload(
 	jobId: string,
 	csv: string,
 ) {
-	const database = new URL(process.env.DATABASE_URL ?? "");
+	new URL(process.env.DATABASE_URL ?? "");
 	requireOwnedCustomerDatabase();
 	const { auth } = await import("@crm/auth");
 	const password = randomUUID();

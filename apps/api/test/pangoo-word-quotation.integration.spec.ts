@@ -16,10 +16,7 @@ import {
 	confirmMailQuote,
 } from "../src/quotations/excel-quotation.contracts";
 import { ExcelQuotationController } from "../src/quotations/excel-quotation.controller";
-import {
-	ExcelQuotationFiles,
-	quotationStorage,
-} from "../src/quotations/excel-quotation-files.service";
+import { ExcelQuotationFiles } from "../src/quotations/excel-quotation-files.service";
 import { MailQuotationService } from "../src/quotations/mail-quotation.service";
 import { revisionInput } from "../src/quotations/quotations.contracts";
 import { QuotationsService } from "../src/quotations/quotations.service";
@@ -66,7 +63,7 @@ test("Pangoo 形式发票从上传确认、重复导入校验到改价回填及�
 		});
 		for (const id of [actor, outsider]) {
 			await db.user.create({
-				data: { id, name: id, email: id + "@example.invalid" },
+				data: { id, name: id, email: `${id}@example.invalid` },
 			});
 			await db.member.create({
 				data: {
@@ -110,7 +107,7 @@ test("Pangoo 形式发票从上传确认、重复导入校验到改价回填及�
 			fn: () => Promise<T>,
 		) =>
 			withAccess(
-				await access.requestContext(id, "quotations." + method, write),
+				await access.requestContext(id, `quotations.${method}`, write),
 				fn,
 			);
 		const source = await readFile(
@@ -134,7 +131,7 @@ test("Pangoo 形式发票从上传确认、重复导入校验到改价回填及�
 			.subarray(2, uploadBytes.indexOf("\r\n"))
 			.toString();
 		const incoming = Object.assign(Readable.from(uploadBytes), {
-			headers: { "content-type": "multipart/form-data; boundary=" + boundary },
+			headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
 		});
 		const { draft, uploadToken } = await controller.upload(
 			{ user: { id: actor } } as never,
@@ -443,7 +440,7 @@ test("Pangoo 形式发票从上传确认、重复导入校验到改价回填及�
 					...process.env,
 					AGENT_BRIDGE_SECRET: key,
 					ZAI_API_KEY: "fixture",
-					ZAI_API_BASE_URL: provider.url.origin + "/v1",
+					ZAI_API_BASE_URL: `${provider.url.origin}/v1`,
 					ZAI_MODEL: "fixture",
 				},
 				stdout: "pipe",

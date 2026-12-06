@@ -753,7 +753,7 @@ test("multi-mail batch resumes after interruption and rolls back only unchanged 
 	};
 	expect(pilotItemsFromPreview(preview, previewHash, expected)).toEqual(items);
 	expect(() =>
-		pilotItemsFromPreview(preview + " ", previewHash, expected),
+		pilotItemsFromPreview(`${preview} `, previewHash, expected),
 	).toThrow();
 	await db.company.update({
 		where: { id: company.id },

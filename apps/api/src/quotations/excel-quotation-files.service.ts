@@ -189,7 +189,7 @@ export class ExcelQuotationFiles implements OnModuleInit, OnModuleDestroy {
 			const parsed = await parseFile(file.name, bytes);
 			const token = file.storageKey;
 			await writeFile(
-				join(tmp, token + ".json"),
+				join(tmp, `${token}.json`),
 				JSON.stringify({
 					...file,
 					mailSource,
@@ -209,7 +209,7 @@ export class ExcelQuotationFiles implements OnModuleInit, OnModuleDestroy {
 		if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(token))
 			throw gone();
 		const tmp = staging(quotationStorage());
-		const data = await readFile(join(tmp, token + ".json"), "utf8").catch(
+		const data = await readFile(join(tmp, `${token}.json`), "utf8").catch(
 			() => {
 				throw gone();
 			},
@@ -483,7 +483,7 @@ export class ExcelQuotationFiles implements OnModuleInit, OnModuleDestroy {
 					bytes: await convertSalesOrderDocumentPdf(
 						Buffer.from(await quotationMailWorkbook(document)),
 					),
-					name: quote.quoteNumber + ".pdf",
+					name: `${quote.quoteNumber}.pdf`,
 					type: "application/pdf",
 				}),
 			};
@@ -535,7 +535,7 @@ export class ExcelQuotationFiles implements OnModuleInit, OnModuleDestroy {
 				location:
 					i.location?.kind === "word"
 						? {
-								sheetName: "表 " + i.location.tableIndex,
+								sheetName: `表 ${i.location.tableIndex}`,
 								rowIndex: i.location.rowIndex,
 							}
 						: i.location?.kind === "excel"

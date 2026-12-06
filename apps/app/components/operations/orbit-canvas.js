@@ -1,4 +1,5 @@
 import data from "./earth.json";
+
 const { geography, land, countries } = data;
 const coords = Object.fromEntries(
 	countries.flatMap((c) =>
@@ -82,7 +83,7 @@ export function mountOrbit(canvas) {
 				const z = Math.sqrt(z2),
 					lat = Math.asin(y * ct + z * st) / rad,
 					lon = Math.atan2(x, z * ct - y * st) / rad;
-				const edge = Math.pow(1 - z, 3.4),
+				const edge = (1 - z) ** 3.4,
 					day = clamp(-0.72 * x + 0.5 * y + 0.43 * z + 0.2, 0, 1),
 					warm = clamp(0.62 * x - 0.45 * y + 0.28, 0, 1);
 				const sea = [
@@ -172,8 +173,7 @@ export function mountOrbit(canvas) {
 		ctx.lineWidth = weight;
 		ctx.stroke();
 	}
-	const home = vec(31.2, 121.5),
-		routeColors = ["#a6ffef", "#ed90ff", "#95b6ff", "#ffe1a3"];
+	const home = vec(31.2, 121.5);
 	const paths = {};
 	for (const [country, pair] of Object.entries(coords)) {
 		const a = vec(...pair),
@@ -302,7 +302,7 @@ export function mountOrbit(canvas) {
 				y = ((((i * i * 0.19413 + i * 0.4431) % 1) + 1) % 1) * h;
 			if (x < w * 0.28 && !small) continue;
 			const f = 0.28 + 0.38 * (0.5 + 0.5 * Math.sin(i * 31 + t * 0.62));
-			ctx.fillStyle = "rgba(209,216,255," + f + ")";
+			ctx.fillStyle = `rgba(209,216,255,${f})`;
 			ctx.fillRect(x, y, i % 9 === 0 ? 1.7 : 1, 1);
 			if (i % 22 === 0) {
 				ctx.fillStyle = "#cec5ff36";
@@ -335,7 +335,7 @@ export function mountOrbit(canvas) {
 		let yaw = baseYaw + Math.sin(t / 16) * 6;
 		if (focus && !drag) {
 			const f = clamp((elapsed - focus.t) / 730, 0, 1);
-			const easing = 1 - Math.pow(1 - f, 3);
+			const easing = 1 - (1 - f) ** 3;
 			yaw = mix(focus.from, focus.to, motionOn ? easing : 1);
 			baseYaw = yaw - Math.sin(t / 16) * 6;
 			if (f >= 1 || !motionOn) focus = null;
@@ -372,7 +372,7 @@ export function mountOrbit(canvas) {
 		ctx.stroke();
 		const active = elapsed - signalTime < 4100 ? signalCountry : "";
 		const countries = active && paths[active] ? [active] : [];
-		for (const [i, k] of countries.entries()) {
+		for (const k of countries) {
 			const pts = paths[k].map(([v, alt]) => project(v, alt)),
 				special = active === k,
 				c = eventColor;
@@ -412,7 +412,7 @@ export function mountOrbit(canvas) {
 		if (sh[2] > 0) {
 			const pulse = (t * 0.63) % 1;
 			flare(sh[0], sh[1], 11, "#9cffefcf");
-			ctx.strokeStyle = "rgba(142,255,240," + (1 - pulse) * 0.8 + ")";
+			ctx.strokeStyle = `rgba(142,255,240,${(1 - pulse) * 0.8})`;
 			ctx.lineWidth = 1;
 			ctx.beginPath();
 			ctx.arc(sh[0], sh[1], 3 + pulse * 13, 0, tau);
@@ -504,11 +504,11 @@ export function mountOrbit(canvas) {
 		};
 		ctx.save();
 		const grad = ctx.createLinearGradient(x0, 0, x1, 0);
-		grad.addColorStop(0, tone + "00");
-		grad.addColorStop(0.17, tone + "42");
-		grad.addColorStop(0.53, tone + "d5");
+		grad.addColorStop(0, `${tone}00`);
+		grad.addColorStop(0.17, `${tone}42`);
+		grad.addColorStop(0.53, `${tone}d5`);
 		grad.addColorStop(0.79, "#d6c3ffa0");
-		grad.addColorStop(1, tone + "00");
+		grad.addColorStop(1, `${tone}00`);
 		for (let strand = 0; strand < 12; strand++) {
 			const a = (tau * strand) / 12;
 			ctx.beginPath();
@@ -538,7 +538,7 @@ export function mountOrbit(canvas) {
 				else ctx.moveTo(...v);
 			}
 			ctx.stroke();
-			flare(at[0], at[1], 7 + burst * 3, tone + "94");
+			flare(at[0], at[1], 7 + burst * 3, `${tone}94`);
 			ctx.fillStyle = "#f6ffff";
 			ctx.beginPath();
 			ctx.arc(at[0], at[1], 1.35, 0, tau);

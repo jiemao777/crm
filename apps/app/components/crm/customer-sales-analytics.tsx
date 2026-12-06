@@ -81,9 +81,11 @@ function rangeQuery(range: Range) {
 	const parse = (value: string) => {
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
 		const [year, month, day] = value.split("-").map(Number);
+		if (year === undefined || month === undefined || day === undefined)
+			return null;
 		const date = new Date(0);
 		date.setHours(0, 0, 0, 0);
-		date.setFullYear(year!, month! - 1, day!);
+		date.setFullYear(year, month - 1, day);
 		return dateInput(date) === value ? date : null;
 	};
 	const start = parse(range.start),
@@ -174,7 +176,11 @@ function SalesAnalytics({
 		"all",
 	);
 	const [range, setRange] = useState(initialRange);
-	const [applied, setApplied] = useState(() => rangeQuery(range)!);
+	const [applied, setApplied] = useState(() => {
+		const initial = rangeQuery(range);
+		if (!initial) throw new Error("Invalid initial range");
+		return initial;
+	});
 	const [page, setPage] = useState(1);
 	const [salesViews, setSalesViews] = useState<Record<string, SalesView>>({});
 	const [products, setProducts] = useState<CustomerProductSelection[]>([]);
@@ -340,21 +346,14 @@ function SalesAnalytics({
 									<Select
 										value={range.status}
 										onValueChange={(value) => {
-											if (
-												value === "all" ||
-												Object.values(SalesOrderStatus).some(
-													(status) => status === value,
-												)
-											)
-												setRange({
-													...range,
-													status:
-														value === "all"
-															? "all"
-															: Object.values(SalesOrderStatus).find(
-																	(status) => status === value,
-																)!,
-												});
+											if (value === "all") {
+												setRange({ ...range, status: "all" });
+												return;
+											}
+											const status = Object.values(SalesOrderStatus).find(
+												(candidate) => candidate === value,
+											);
+											if (status) setRange({ ...range, status });
 										}}
 									>
 										<SelectTrigger

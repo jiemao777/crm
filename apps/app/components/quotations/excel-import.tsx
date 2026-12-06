@@ -168,7 +168,7 @@ export function Review({
 			},
 		}),
 	);
-	const dup = save.error?.message.match(/该文件已导入：.*\[([^\]]+)\]/);
+	const dupId = save.error?.message.match(/该文件已导入：.*\[([^\]]+)\]/)?.[1];
 	return (
 		<>
 			<div className="flex flex-wrap gap-2">
@@ -311,8 +311,8 @@ export function Review({
 			{save.error && (
 				<p role="alert">
 					{save.error.message}
-					{dup?.[1] && (
-						<Button variant="link" onClick={() => open(dup[1]!)}>
+					{dupId && (
+						<Button variant="link" onClick={() => open(dupId)}>
 							打开已有报价
 						</Button>
 					)}
@@ -372,7 +372,7 @@ export function ExcelImport({
 			const form = new FormData();
 			form.set("file", file);
 			const res = await fetch(
-				"/api/quotations/parse-upload?companyId=" + encodeURIComponent(company),
+				`/api/quotations/parse-upload?companyId=${encodeURIComponent(company)}`,
 				{ method: "POST", headers: { "x-quotation-upload": "1" }, body: form },
 			);
 			const body = await res.json();

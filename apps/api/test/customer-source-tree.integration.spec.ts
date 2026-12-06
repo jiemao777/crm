@@ -9,8 +9,8 @@ import { requireOwnedMailDatabase } from "./support/owned-mail-database";
 
 requireOwnedMailDatabase();
 const namespace = `source-tree-${randomUUID()}`;
-const owner = namespace + "-owner";
-const member = namespace + "-member";
+const owner = `${namespace}-owner`;
+const member = `${namespace}-member`;
 const service = new CustomerSourcesService(db, new AccessService(db));
 let createdWorkspace = false;
 
@@ -35,7 +35,7 @@ beforeAll(async () => {
 			data: {
 				id,
 				name: id,
-				email: id + "@example.test",
+				email: `${id}@example.test`,
 				emailVerified: true,
 				updatedAt: new Date(),
 			},

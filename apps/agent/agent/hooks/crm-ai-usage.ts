@@ -1,8 +1,5 @@
 import { defineHook, type HookContext } from "eve/hooks";
-import {
-	recordCrmAiCall,
-	recordFailedCrmAiCall,
-} from "../lib/crm-ai-usage";
+import { recordCrmAiCall, recordFailedCrmAiCall } from "../lib/crm-ai-usage";
 
 function chatUser(ctx: HookContext): string | null {
 	const auth = ctx.session.auth.current;
@@ -16,7 +13,12 @@ export default defineHook({
 		async "usage.recorded"(event, ctx) {
 			const userId = chatUser(ctx);
 			const owner = event.data.owner;
-			if (!userId || event.data.kind !== "model" || !owner || !("runId" in owner))
+			if (
+				!userId ||
+				event.data.kind !== "model" ||
+				!owner ||
+				!("runId" in owner)
+			)
 				return;
 			await recordCrmAiCall({
 				id: `chat:${ctx.session.id}:${owner.runId}`,

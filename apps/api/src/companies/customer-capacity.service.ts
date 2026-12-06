@@ -184,7 +184,9 @@ export class CustomerCapacityService {
 					departments: (
 						assignments.find((member) => member.userId === user.id)?.teamIds ??
 						[]
-					).flatMap((id) => (teamNames.has(id) ? [teamNames.get(id)!] : [])),
+					)
+						.map((id) => teamNames.get(id))
+						.filter((name) => name !== undefined),
 					quantity: user.customerCapacityLimit?.quantity ?? null,
 					version: user.customerCapacityLimit?.version ?? null,
 				})),

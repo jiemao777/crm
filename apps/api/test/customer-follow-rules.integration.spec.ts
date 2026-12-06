@@ -16,7 +16,7 @@ import { customerLatestFollowUpFact } from "../src/companies/customer-follow-up-
 import { customerPoolRuleCandidates } from "../src/companies/customer-pool-rule-candidates";
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
-const target = new URL(process.env.DATABASE_URL ?? "");
+new URL(process.env.DATABASE_URL ?? "");
 requireOwnedCustomerDatabase();
 
 test("SQL follow rule saves preserve separate sections and enforce fresh permissions", async () => {

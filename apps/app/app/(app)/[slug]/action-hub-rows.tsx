@@ -260,7 +260,7 @@ export function shanghaiTaskDate(
 	preset: "tomorrow" | "after" | "monday",
 	now = new Date(),
 ) {
-	const day = new Date(shanghaiDate(now) + "T00:00:00Z");
+	const day = new Date(`${shanghaiDate(now)}T00:00:00Z`);
 	const ahead =
 		preset === "monday"
 			? (8 - day.getUTCDay()) % 7 || 7
@@ -330,7 +330,7 @@ export function TaskRow({
 					type="checkbox"
 					checked={edit === "complete"}
 					disabled={busy || !canEdit}
-					aria-label={t("完成任务", "Complete task") + " " + task.subject}
+					aria-label={`${t("完成任务", "Complete task")} ${task.subject}`}
 					onChange={(e) => setEdit(e.target.checked ? "complete" : null)}
 					className="size-4 shrink-0 accent-primary"
 				/>
@@ -355,7 +355,7 @@ export function TaskRow({
 			</div>
 			<div className="flex min-w-0 flex-wrap items-center gap-2 pl-6 text-xs text-muted-foreground">
 				{task.company && (
-					<span className={TRUNCATE_LINK + " max-w-48 text-primary"}>
+					<span className={`${TRUNCATE_LINK} max-w-48 text-primary`}>
 						<RecordLink kind="company" id={task.company.id}>
 							{task.company.name}
 						</RecordLink>

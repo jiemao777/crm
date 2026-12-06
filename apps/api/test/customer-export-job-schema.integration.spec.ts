@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { db } from "@crm/db";
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
-const database = new URL(process.env.DATABASE_URL ?? "");
+new URL(process.env.DATABASE_URL ?? "");
 requireOwnedCustomerDatabase();
 
 test("export migration enforces leases, terminal artifacts, idempotency and ordered unique customers", async () => {

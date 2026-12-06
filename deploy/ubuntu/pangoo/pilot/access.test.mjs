@@ -13,7 +13,7 @@ function gateway() {
 	let calls = 0;
 	let handle;
 	const context = {
-		SQL: class { constructor() { return async () => [{ id: user.id }]; } },
+		SQL: function SQL() { return async () => [{ id: user.id }]; },
 		process: { env: { PILOT_ACCESS_DATABASE_URL: "test" } },
 		Bun: { serve: ({ fetch }) => { handle = fetch; } },
 		Response, URL, URLSearchParams, AbortSignal,
@@ -26,8 +26,8 @@ function gateway() {
 		},
 	};
 	vm.runInNewContext(source.replace('import { SQL } from "bun";', ""), context);
-	const check = () => handle(new Request(origin + "/check", { headers: { cookie, "x-forwarded-method": "GET", accept: "text/html" } }));
-	const login = () => handle(new Request(origin + "/_pangoo/login", { method: "POST", headers: { origin }, body: new URLSearchParams({ email: user.email, password: "test" }) }));
+	const check = () => handle(new Request(`${origin}/check`, { headers: { cookie, "x-forwarded-method": "GET", accept: "text/html" } }));
+	const login = () => handle(new Request(`${origin}/_pangoo/login`, { method: "POST", headers: { origin }, body: new URLSearchParams({ email: user.email, password: "test" }) }));
 	return { check, login, calls: () => calls, status: value => { checkStatus = value; } };
 }
 

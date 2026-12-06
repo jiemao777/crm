@@ -54,7 +54,7 @@ export async function verifyAuthenticatedCustomerSchedules(
 	cookie: string,
 	actor: string,
 ) {
-	const database = new URL(process.env.DATABASE_URL ?? "");
+	new URL(process.env.DATABASE_URL ?? "");
 	requireOwnedCustomerDatabase();
 	const original = await db.accessRole.findUniqueOrThrow({
 		where: { id: actor },

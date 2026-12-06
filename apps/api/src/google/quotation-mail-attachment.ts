@@ -265,7 +265,7 @@ export async function prepareQuotationPrefill(
 			content: [
 				{
 					type: "text",
-					text: "Quotation " + doc.quoteNumber + " (v" + doc.version + ")",
+					text: `Quotation ${doc.quoteNumber} (v${doc.version})`,
 				},
 			],
 		});
@@ -278,7 +278,7 @@ export async function prepareQuotationPrefill(
 				i.lineTotal,
 			]),
 		);
-		rows.push(row(["", "Total", "", "", doc.currency + " " + doc.total]));
+		rows.push(row(["", "Total", "", "", `${doc.currency} ${doc.total}`]));
 		for (let index = 0; index < rows.length; index += 99) {
 			bodyTable.push({
 				type: "table",
@@ -288,8 +288,8 @@ export async function prepareQuotationPrefill(
 							"SKU",
 							"Description",
 							"Qty",
-							"Unit price (" + doc.currency + ")",
-							"Amount (" + doc.currency + ")",
+							`Unit price (${doc.currency})`,
+							`Amount (${doc.currency})`,
 						],
 						true,
 					),

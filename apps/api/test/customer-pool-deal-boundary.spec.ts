@@ -433,7 +433,11 @@ test("sample, order and payment guards respect their customer boundaries", async
 	let denied = 0;
 	const related = {
 		findMany: async (args: { where: unknown }) => {
-			expect(args.where).toEqual({ dealId: "public-deal", ...direct });
+			expect(args.where).toEqual({
+				dealId: "public-deal",
+				archivedAt: null,
+				...direct,
+			});
 			return [];
 		},
 		findUnique: async (args: { where: unknown }) => {

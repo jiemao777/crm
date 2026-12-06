@@ -285,7 +285,7 @@ export class WorkspaceService {
 				throw new ForbiddenException("不能把所有权交给停用账号");
 
 			if (target.role === "owner" && input.role !== "owner") {
-				const owners = await tx.$queryRaw<{ id: string }[]>`
+				await tx.$queryRaw<{ id: string }[]>`
 					SELECT id FROM "member"
 					WHERE "organizationId" = ${WORKSPACE_ID} AND role = 'owner'
 					FOR UPDATE

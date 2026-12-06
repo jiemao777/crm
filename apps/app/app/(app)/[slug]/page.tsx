@@ -1,3 +1,4 @@
+import { OperationsSwitch } from "@/components/operations/workbench-switch";
 import {
 	PageShell,
 	PageShellActions,
@@ -5,7 +6,6 @@ import {
 	PageShellHeader,
 	PageShellHeading,
 } from "@/components/page-shell";
-import { OperationsSwitch } from "@/components/operations/workbench-switch";
 import { requireSession } from "@/lib/session";
 import { HydrateClient } from "@/lib/trpc/hydrate";
 import { getServerQueryClient, getServerTrpc } from "@/lib/trpc/server";

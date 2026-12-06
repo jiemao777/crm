@@ -23,6 +23,7 @@ import { ConversationService } from "../src/google/conversation.service";
 import { GoogleConnectionService } from "../src/google/google-connection.service";
 import { GoogleMatchService } from "../src/google/google-match.service";
 import { MailLeadIntakeService } from "../src/mail/mail-lead-intake.service";
+import { assertSingleToolResult } from "./support/assert-single-tool-result";
 import { useEmptyCustomerFieldCatalog } from "./support/empty-customer-field-catalog";
 
 test("customer numbering and identity matching stay atomic across CRM, mail and Google paths", async () => {
@@ -361,6 +362,7 @@ test("customer numbering and identity matching stay atomic across CRM, mail and 
 			{ name: "Agent automatic", customerType: "LEAD" },
 			{ session } as never,
 		);
+		assertSingleToolResult(toolResult);
 		expect(toolResult.created).toBe(true);
 		expect(
 			(
@@ -1040,6 +1042,7 @@ test("customer numbering and identity matching stay atomic across CRM, mail and 
 				},
 				{ session } as never,
 			);
+			assertSingleToolResult(resultFromTool);
 			expect(resultFromTool.created).toBe(true);
 			if (!resultFromTool.created)
 				throw Error("Explicit Agent creation required");

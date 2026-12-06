@@ -269,7 +269,7 @@ const router = t.router({
 			notices: [],
 			preferences: ctx.session.preferences,
 		})),
-		threads: procedure.input(z.unknown()).query(({ input }) => ({
+		threads: procedure.input(z.unknown()).query(() => ({
 			threads: [
 				{
 					id: "synthetic-thread",

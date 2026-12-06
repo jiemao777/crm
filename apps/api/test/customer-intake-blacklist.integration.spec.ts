@@ -18,7 +18,7 @@ import { GoogleMatchService } from "../src/google/google-match.service";
 import { useEmptyCustomerFieldCatalog } from "./support/empty-customer-field-catalog";
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
-const database = new URL(process.env.DATABASE_URL ?? "");
+new URL(process.env.DATABASE_URL ?? "");
 requireOwnedCustomerDatabase();
 
 test("inferred companies share the contact transaction and queue no work before commit", async () => {

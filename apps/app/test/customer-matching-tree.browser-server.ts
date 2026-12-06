@@ -144,5 +144,3 @@ const server = Bun.serve({
 	},
 });
 process.stdout.write(`Matching fixture http://127.0.0.1:${server.port}\n`);
-
-export {};

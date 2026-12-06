@@ -3,8 +3,7 @@ import channel from "../agent/channels/crm";
 const route = channel.routes?.find(
 	(r) => r.path === "/internal/crm/extract-quotation" && r.transport === "http",
 );
-if (!route || route.transport !== "http")
-	throw Error("Missing quotation route");
+if (route?.transport !== "http") throw Error("Missing quotation route");
 const server = Bun.serve({
 	hostname: "127.0.0.1",
 	port: 0,

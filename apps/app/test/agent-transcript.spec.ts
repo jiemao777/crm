@@ -224,7 +224,9 @@ describe("pendingQuestion", () => {
 				message([
 					{
 						type: "interaction",
-						...interaction({ answer: { interactionId: "int_1", optionId: "a" } }),
+						...interaction({
+							answer: { interactionId: "int_1", optionId: "a" },
+						}),
 					},
 				]),
 			]),

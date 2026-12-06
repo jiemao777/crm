@@ -5,7 +5,7 @@ import { WORKSPACE_ID } from "@crm/db/workspace";
 import { CustomerExportJobsService } from "../src/companies/customer-export-jobs.service";
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
-const database = new URL(process.env.DATABASE_URL ?? "");
+new URL(process.env.DATABASE_URL ?? "");
 requireOwnedCustomerDatabase();
 
 test("queued exports retain order, retry once, isolate owners and permit cancellation after export revocation", async () => {

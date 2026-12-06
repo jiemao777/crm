@@ -8,7 +8,7 @@ import { CustomerSchedulesService } from "../../src/companies/customer-schedules
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./owned-mail-database";
 
 export async function verifyCustomerScheduleReminderGeneration(actor: string) {
-	const database = new URL(process.env.DATABASE_URL ?? "");
+	new URL(process.env.DATABASE_URL ?? "");
 	requireOwnedCustomerDatabase();
 	const role = await db.accessRole.findUniqueOrThrow({
 		where: { id: actor },

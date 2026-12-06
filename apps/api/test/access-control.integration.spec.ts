@@ -3208,7 +3208,7 @@ describe("authorization across query surfaces", () => {
 				competing.filter((result) => result.status === "fulfilled"),
 			).toHaveLength(1);
 			const rejected = competing.find((result) => result.status === "rejected");
-			if (!rejected || rejected.status !== "rejected")
+			if (rejected?.status !== "rejected")
 				throw new Error("Missing concurrent move conflict");
 			expect(rejected.reason).toMatchObject({ status: 409 });
 			const concurrentResult = await db.customerDocument.findUniqueOrThrow({
@@ -5609,14 +5609,14 @@ describe("authorization across query surfaces", () => {
 		});
 		const thread = await db.emailThread.create({
 			data: {
-				rootMessageId: "shared-" + suffix,
+				rootMessageId: `shared-${suffix}`,
 				subject: "Shared source",
 				firstMessageAt: new Date(),
 				lastMessageAt: new Date(),
 				messageCount: 1,
 				messages: {
 					create: {
-						rfcMessageId: "shared-source-" + suffix,
+						rfcMessageId: `shared-source-${suffix}`,
 						direction: "INBOUND",
 						fromEmail: "sender@example.test",
 						body: "Shared body",
@@ -5815,7 +5815,7 @@ describe("authorization across query surfaces", () => {
 			where: { userId: ids.sales },
 		});
 		const role = await service.saveRole(ids.owner, {
-			name: "Edit without assignment " + suffix,
+			name: `Edit without assignment ${suffix}`,
 			grants: [
 				{ resource: "company", action: "read", scope: "own" },
 				{ resource: "company", action: "update", scope: "own" },
@@ -5845,7 +5845,7 @@ describe("authorization across query surfaces", () => {
 		const preview = await service.preview(ids.owner);
 		const team = await service.createTeam(
 			ids.owner,
-			"Preview change " + suffix,
+			`Preview change ${suffix}`,
 		);
 		extraTeams.push(team.id);
 		await expect(

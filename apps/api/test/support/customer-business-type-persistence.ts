@@ -13,7 +13,7 @@ import { verifyCustomerSchedulesPersistence } from "./customer-schedules-persist
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./owned-mail-database";
 
 export async function verifyCustomerBusinessTypePersistence(actor: string) {
-	const database = new URL(process.env.DATABASE_URL ?? "");
+	new URL(process.env.DATABASE_URL ?? "");
 	requireOwnedCustomerDatabase();
 	const role = await db.accessRole.findUniqueOrThrow({
 		where: { id: actor },

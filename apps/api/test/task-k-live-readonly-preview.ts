@@ -165,7 +165,7 @@ try {
 							};
 						if (key === "accessRole")
 							return {
-								findMany: async (a: any) =>
+								findMany: async (a?: { where?: { id?: { in?: string[] } } }) =>
 									candidateRoles.filter(
 										(r) => !a?.where?.id?.in || a.where.id.in.includes(r.id),
 									),
@@ -182,18 +182,23 @@ try {
 								: candidateMembers;
 						if (key === "accessMember")
 							return {
-								findUnique: async (a: any) =>
+								findUnique: async (a: { where: { userId: string } }) =>
 									scopedMembers.find((m) => m.userId === a.where.userId),
-								findMany: async (a: any) =>
+								findMany: async (a?: {
+									where?: {
+										teamIds?: { hasSome: string[] };
+										managedTeamIds?: { hasSome: string[] };
+									};
+								}) =>
 									scopedMembers.filter(
 										(m) =>
 											(!a?.where?.teamIds?.hasSome ||
 												m.teamIds.some((t) =>
-													a.where.teamIds.hasSome.includes(t),
+													a.where?.teamIds?.hasSome.includes(t),
 												)) &&
 											(!a?.where?.managedTeamIds?.hasSome ||
 												m.managedTeamIds.some((t) =>
-													a.where.managedTeamIds.hasSome.includes(t),
+													a.where?.managedTeamIds?.hasSome.includes(t),
 												)),
 									),
 							};
@@ -207,7 +212,22 @@ try {
 					rows.push({ name: member.user.name, disabled: true });
 					continue;
 				}
-				const phases: any = {};
+				const phases: Record<
+					string,
+					{
+						roles: string[];
+						privateCustomers: number;
+						jackCustomers: number;
+						publicCustomers: number;
+						mailMessages: number;
+						mailThreads: number;
+						distributedTotal: number;
+						distributedVisible: number;
+						distributedDownloadable: number;
+						downloadGrant: boolean;
+						subordinateOwners: string[];
+					}
+				> = {};
 				for (const phase of [
 					"before",
 					"configured",
@@ -233,22 +253,22 @@ try {
 					const attachmentScope = downloadableMailMessages(member.userId, []);
 					phases[phase] = {
 						roles: eff.roles.map((r) => r.name),
-						privateCustomers: await tx.company.count({ where: base as any }),
+						privateCustomers: await tx.company.count({ where: base }),
 						jackCustomers: await tx.company.count({
-							where: { AND: [base, { ownerId: byName.get("Jack") }] } as any,
+							where: { AND: [base, { ownerId: byName.get("Jack") }] },
 						}),
 						publicCustomers: canReadAllCustomerPool(eff)
 							? await tx.company.count({
 									where: { poolState: "PUBLIC", recycleEntry: null },
 								})
 							: 0,
-						mailMessages: await tx.emailMessage.count({ where: mail as any }),
+						mailMessages: await tx.emailMessage.count({ where: mail }),
 						mailThreads: await tx.emailThread.count({
-							where: { messages: { some: mail as any } },
+							where: { messages: { some: mail } },
 						}),
 						distributedTotal: ids.length,
 						distributedVisible: await tx.emailMessage.count({
-							where: { AND: [mail as any, { id: { in: ids } }] },
+							where: { AND: [mail, { id: { in: ids } }] },
 						}),
 						distributedDownloadable: await tx.emailMessage.count({
 							where: { AND: [{ id: { in: ids } }, attachmentScope] },
@@ -263,16 +283,16 @@ try {
 				}
 				rows.push({ name: member.user.name, systemRole: member.role, phases });
 			}
-			const anna = rows.find((r) => r.name === "Anna") as any;
-			const bryan = rows.find((r) => r.name === "Bryan") as any;
+			const anna = rows.find((r) => r.name === "Anna")!;
+			const bryan = rows.find((r) => r.name === "Bryan")!;
 			if (
-				anna.phases.enabled.jackCustomers !== 1479 ||
-				bryan.phases.enabled.jackCustomers !== 0
+				anna.phases!.enabled!.jackCustomers !== 1479 ||
+				bryan.phases!.enabled!.jackCustomers !== 0
 			)
 				throw Error("Customer boundary failed");
 			for (const n of ["Anna", "Jack", "Bryan"]) {
-				const row = rows.find((r) => r.name === n) as any;
-				const a = row.phases.enabled;
+				const row = rows.find((r) => r.name === n)!;
+				const a = row.phases!.enabled!;
 				if (
 					a.distributedTotal !== a.distributedVisible ||
 					a.distributedTotal !== a.distributedDownloadable ||

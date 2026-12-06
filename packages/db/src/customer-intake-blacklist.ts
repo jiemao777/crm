@@ -7,7 +7,7 @@ export type CustomerIntakeBlacklistRule = {
 };
 
 function hostname(value: string) {
-	if (/[\s/@\\:?#%\[\]]/.test(value))
+	if (/[\s/@\\:?#%[\]]/.test(value))
 		throw new Error("需要有效的邮箱或邮箱后缀");
 	const result = domainToASCII(value.toLowerCase().replace(/\.$/, ""));
 	if (

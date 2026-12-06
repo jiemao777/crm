@@ -64,7 +64,7 @@ export async function parseCustomerImportFile(
 		});
 		const name = workbook.SheetNames[0];
 		const sheet = name ? workbook.Sheets[name] : undefined;
-		if (!sheet || !sheet["!ref"]) throw Error("Empty workbook");
+		if (!sheet?.["!ref"]) throw Error("Empty workbook");
 		const range = utils.decode_range(sheet["!ref"]);
 		if (range.e.c >= 50 || range.e.r > 10000)
 			throw new BadRequestException("单次最多导入10000条客户、50列");

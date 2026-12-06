@@ -270,6 +270,7 @@ export function SubordinateMail({
 		}),
 		enabled: !!detailMember && !!failureId && advanced.sendState === "failed",
 	});
+	const failureDetail = !failure.isError ? failure.data : undefined;
 	const thread = useQuery({
 		...trpc.mailSubordinates.thread.queryOptions({
 			subordinateId: detailMember?.id ?? "",
@@ -901,7 +902,7 @@ export function SubordinateMail({
 									<AlertDescription>{failure.error.message}</AlertDescription>
 								</Alert>
 							)}
-							{!failure.isError && failure.data && (
+							{failureDetail && (
 								<>
 									<p>
 										{zh
@@ -911,15 +912,15 @@ export function SubordinateMail({
 									<ThreadMessage
 										readingHeader
 										detailsLabel={zh ? "详细信息" : "Details"}
-										from={failure.data.fromName ?? failure.data.fromEmail}
-										fromEmail={failure.data.fromEmail}
-										sentAt={time.format(new Date(failure.data.startedAt))}
+										from={failureDetail.fromName ?? failureDetail.fromEmail}
+										fromEmail={failureDetail.fromEmail}
+										sentAt={time.format(new Date(failureDetail.startedAt))}
 										direction="OUTBOUND"
-										body={failure.data.body}
+										body={failureDetail.body}
 										recipientLabel={
 											zh ? localizeUiText(language, "收件人") : "To"
 										}
-										recipientSummary={failure.data.to
+										recipientSummary={failureDetail.to
 											.map((recipient) =>
 												recipient.name
 													? `${recipient.name} <${recipient.email}>`
@@ -927,11 +928,11 @@ export function SubordinateMail({
 											)
 											.join(", ")}
 									/>
-									{failure.data.attachments.map((attachment) =>
+									{failureDetail.attachments.map((attachment) =>
 										detailMember.canDownload ? (
 											<Button key={attachment.id} variant="link" asChild>
 												<a
-													href={`/api/mail/attachments/subordinate-attempt/${encodeURIComponent(detailMember.id)}/${encodeURIComponent(failure.data!.id)}/${encodeURIComponent(attachment.id)}`}
+													href={`/api/mail/attachments/subordinate-attempt/${encodeURIComponent(detailMember.id)}/${encodeURIComponent(failureDetail.id)}/${encodeURIComponent(attachment.id)}`}
 												>
 													{attachment.filename}
 												</a>

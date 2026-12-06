@@ -58,7 +58,8 @@ export async function customerPoolForecast(
 	return {
 		checkedAt: now.toISOString(),
 		rows: readable
-			.map(({ id }) => dates.get(id)!)
+			.map(({ id }) => dates.get(id))
+			.filter((date) => date !== undefined)
 			.sort(
 				(a, b) =>
 					a.dueAt.localeCompare(b.dueAt) ||

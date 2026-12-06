@@ -481,7 +481,7 @@ function WorkbenchTaskGroup({
 			)}
 			{count > tasks.length && last?.dueAt && (
 				<MoreTasks
-					after={last}
+					after={{ id: last.id, dueAt: last.dueAt }}
 					{...{ title, completing, onComplete, dueLabel, overdue }}
 				/>
 			)}
@@ -535,9 +535,14 @@ function TaskRows({
 								{zh ? "打开报价" : "Open quotation"}
 							</Link>
 						) : task.sampleTarget ? (
-							<Link className="hover:text-foreground hover:underline" href={url(
-								`/samples/${encodeURIComponent(task.sampleTarget.sampleId)}?revision=${encodeURIComponent(task.sampleTarget.revisionId)}`,
-							)}>打开样品</Link>
+							<Link
+								className="hover:text-foreground hover:underline"
+								href={url(
+									`/samples/${encodeURIComponent(task.sampleTarget.sampleId)}?revision=${encodeURIComponent(task.sampleTarget.revisionId)}`,
+								)}
+							>
+								打开样品
+							</Link>
 						) : task.company ? (
 							<RecordLink kind="company" id={task.company.id}>
 								{task.company.name}
@@ -558,13 +563,18 @@ function TaskRows({
 	);
 }
 
-function MoreTasks({ after, ...props }: TaskRowProps & { after: Task }) {
+function MoreTasks({
+	after,
+	...props
+}: TaskRowProps & {
+	after: { id: string; dueAt: NonNullable<Task["dueAt"]> };
+}) {
 	const [expanded, setExpanded] = useState(false);
 	const trpc = useTRPC();
 	const page = useQuery({
 		...trpc.dashboard.tasks.queryOptions({
 			bucket: props.overdue ? "overdue" : "today",
-			cursor: { dueAt: after.dueAt!, id: after.id },
+			cursor: { dueAt: after.dueAt, id: after.id },
 		}),
 		enabled: expanded,
 		refetchInterval: expanded ? 60000 : false,
@@ -591,7 +601,7 @@ function MoreTasks({ after, ...props }: TaskRowProps & { after: Task }) {
 		<>
 			<TaskRows tasks={page.data.items} {...props} />
 			{page.data.hasMore && last?.dueAt && (
-				<MoreTasks after={last} {...props} />
+				<MoreTasks after={{ id: last.id, dueAt: last.dueAt }} {...props} />
 			)}
 		</>
 	);
@@ -726,7 +736,7 @@ export function WorkbenchFocusCustomers({
 										? "逾期未收回款 · " +
 											orderDay.format(new Date(company.overdueDate))
 										: company.poolDate && !company.nextDueAt
-											? "即将掉公海 · " + day.format(new Date(company.poolDate))
+											? `即将掉公海 · ${day.format(new Date(company.poolDate))}`
 											: zh
 												? `${company.dueTaskCount} 项今日或逾期待办 · ${company.openOrderCount} 个进行中订单`
 												: `${company.dueTaskCount} due tasks · ${company.openOrderCount} open orders`

@@ -84,7 +84,7 @@ beforeAll(async () => {
 		["admin", "all"],
 	] as const) {
 		await db.user.create({
-			data: { id, name: id, email: id + "@example.invalid" },
+			data: { id, name: id, email: `${id}@example.invalid` },
 		});
 		await db.member.create({
 			data: {

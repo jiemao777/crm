@@ -96,7 +96,7 @@ import { TrpcContext } from "../src/trpc/trpc.context";
 import { MailSubmissionError } from "../src/zoho/mail-submission";
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
-const database = new URL(process.env.DATABASE_URL ?? "");
+new URL(process.env.DATABASE_URL ?? "");
 requireOwnedCustomerDatabase();
 const namespace = `pool-release-${randomUUID()}`;
 const actor = `${namespace}-actor`;
@@ -1849,7 +1849,7 @@ describe("customer pool release SQL lifecycle", () => {
 				(result) => result.status === "fulfilled",
 			);
 			const successful = claimed[successIndex];
-			if (!successful || successful.status !== "fulfilled")
+			if (successful?.status !== "fulfilled")
 				throw new Error("Expected one successful isolated claim");
 			expect(await service.claim(actor, inputs[successIndex]!)).toEqual(
 				successful.value,
@@ -3239,7 +3239,7 @@ describe("customer pool release SQL lifecycle", () => {
 			const successfulEdit = concurrentEdits.find(
 				(attempt) => attempt.status === "fulfilled",
 			);
-			if (!successfulEdit || successfulEdit.status !== "fulfilled")
+			if (successfulEdit?.status !== "fulfilled")
 				throw new Error("Concurrent occurrence edit did not commit");
 			const result = successfulEdit.value;
 			replacementId = result.id;

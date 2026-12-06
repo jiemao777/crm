@@ -21,7 +21,7 @@ async function expectScheduleHttpError(
 }
 
 export async function verifyCustomerSchedulesPersistence(actor: string) {
-	const database = new URL(process.env.DATABASE_URL ?? "");
+	new URL(process.env.DATABASE_URL ?? "");
 	requireOwnedCustomerDatabase();
 	const prefix = randomUUID();
 	const now = Date.now();

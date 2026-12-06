@@ -60,6 +60,10 @@ export function CustomerMonitorActions({
 	const access = useAccess();
 	const { language } = useLanguage();
 	const text = (zh: string, en: string) => localizeUiText(language, zh, en);
+	const fieldLabel = (field: string) => {
+		const label = fieldNames[field];
+		return label ? text(...label) : field;
+	};
 	const [open, setOpen] = useState(false);
 	const [edited, setEdited] = useState<Record<string, string>>({});
 	const [editing, setEditing] = useState<string[]>([]);
@@ -188,7 +192,7 @@ export function CustomerMonitorActions({
 									<div key={row.field} data-monitor-compare="row">
 										<div>
 											<p className="text-muted-foreground">
-												{text(...fieldNames[row.field]!)}
+												{fieldLabel(row.field)}
 											</p>
 											<p className="break-words">
 												{display(row.field, row.currentValue)}
@@ -197,7 +201,7 @@ export function CustomerMonitorActions({
 										<div>
 											<label className="flex items-center gap-2">
 												<Checkbox
-													aria-label={text(...fieldNames[row.field]!)}
+													aria-label={fieldLabel(row.field)}
 													disabled={busy}
 													checked={selected.includes(row.field)}
 													onCheckedChange={(checked) =>
@@ -210,7 +214,7 @@ export function CustomerMonitorActions({
 														)
 													}
 												/>
-												{text(...fieldNames[row.field]!)}
+												{fieldLabel(row.field)}
 											</label>
 											<div className="flex items-start gap-2">
 												{editing.includes(row.field) ? (
@@ -244,7 +248,7 @@ export function CustomerMonitorActions({
 														</Select>
 													) : (
 														<Input
-															aria-label={`${text(...fieldNames[row.field]!)} ${text("更新值", "new value")}`}
+															aria-label={`${fieldLabel(row.field)} ${text("更新值", "new value")}`}
 															maxLength={2000}
 															value={edited[row.field] ?? row.proposedValue}
 															onChange={(event) =>

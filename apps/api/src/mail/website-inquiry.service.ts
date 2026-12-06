@@ -1,6 +1,6 @@
 import { type Db, Prisma } from "@crm/db";
-import { recordActionAllowed } from "@crm/db/access-runtime";
 import { grantScopes } from "@crm/db/access-policy";
+import { recordActionAllowed } from "@crm/db/access-runtime";
 import { activeCustomerScope } from "@crm/db/customer-lifecycle-scopes";
 import { readableMailMessages } from "@crm/db/mail-access";
 import { WORKSPACE_ID } from "@crm/db/workspace";

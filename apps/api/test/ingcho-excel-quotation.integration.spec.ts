@@ -56,7 +56,7 @@ test("Ingcho 油醋瓶从上传确认、并发去重到改价回填及原文件�
 		});
 		for (const id of [actor, outsider]) {
 			await db.user.create({
-				data: { id, name: id, email: id + "@example.invalid" },
+				data: { id, name: id, email: `${id}@example.invalid` },
 			});
 			await db.member.create({
 				data: {
@@ -99,7 +99,7 @@ test("Ingcho 油醋瓶从上传确认、并发去重到改价回填及原文件�
 			fn: () => Promise<T>,
 		) =>
 			withAccess(
-				await access.requestContext(id, "quotations." + method, write),
+				await access.requestContext(id, `quotations.${method}`, write),
 				fn,
 			);
 		const source = await readFile(
@@ -121,7 +121,7 @@ test("Ingcho 油醋瓶从上传确认、并发去重到改价回填及原文件�
 		const body = Buffer.from(await request.arrayBuffer());
 		const boundary = body.subarray(2, body.indexOf("\r\n")).toString();
 		const incoming = Object.assign(Readable.from(body), {
-			headers: { "content-type": "multipart/form-data; boundary=" + boundary },
+			headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
 		});
 		const { draft, uploadToken } = await controller.upload(
 			{ user: { id: actor } } as never,

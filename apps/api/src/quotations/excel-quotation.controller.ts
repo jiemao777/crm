@@ -115,8 +115,7 @@ export class ExcelQuotationController {
 		}
 		return new StreamableFile(file.bytes, {
 			type: file.type,
-			disposition:
-				"attachment; filename*=UTF-8''" + encodeURIComponent(file.name),
+			disposition: `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
 			length: file.bytes.length,
 		});
 	}

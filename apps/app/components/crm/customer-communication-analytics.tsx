@@ -167,7 +167,7 @@ export function CustomerCommunicationAnalytics({
 									{group.key === "followup" && reportPath ? (
 										<CardAction>
 											<Button asChild variant="link">
-												<a href={reportPath + "?" + reportParameters}>
+												<a href={`${reportPath}?${reportParameters}`}>
 													{zh ? "查看详情" : "View details"}
 												</a>
 											</Button>

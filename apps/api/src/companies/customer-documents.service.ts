@@ -300,7 +300,7 @@ export class CustomerDocumentsService {
 			available: true,
 			deleted,
 			failed,
-			nextCursor: rows.length === 100 ? rows.at(-1)!.id : null,
+			nextCursor: rows.length === 100 ? (rows.at(-1)?.id ?? null) : null,
 		};
 	}
 
@@ -358,7 +358,9 @@ export class CustomerDocumentsService {
 					AND: [ordinaryCustomerDocument],
 					sampleRevisions: {
 						none: {
-							revision: { OR: [{ shippedAt: { not: null } }, { status: "APPROVED" }] },
+							revision: {
+								OR: [{ shippedAt: { not: null } }, { status: "APPROVED" }],
+							},
 						},
 					},
 				};

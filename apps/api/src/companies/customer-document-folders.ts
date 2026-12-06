@@ -54,7 +54,7 @@ export async function persistCustomerDocumentFolders(
 		const parentId = parentPath ? ids.get(parentPath) : baseFolderId;
 		if (parentId === undefined)
 			throw new Error("Document folder parent is missing");
-		const name = segments.at(-1)!;
+		const name = path.slice(path.lastIndexOf("/") + 1);
 		const existing = await tx.customerDocumentFolder.findFirst({
 			where: { companyId, parentId, name },
 			select: { id: true },
@@ -81,7 +81,7 @@ export function customerDocumentFolderManifest(paths: string[]) {
 		const segments = customerDocumentRelativePath(path);
 		return {
 			relativePath: path,
-			name: segments.at(-1)!,
+			name: path.slice(path.lastIndexOf("/") + 1),
 			parentPath: segments.slice(0, -1).join("/"),
 			directories: segments.slice(0, -1),
 		};

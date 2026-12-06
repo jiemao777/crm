@@ -119,7 +119,7 @@ function CreateForm({
 			},
 		}),
 	);
-	const deadline = new Date(dueAt + "+08:00");
+	const deadline = new Date(`${dueAt}+08:00`);
 	const ready =
 		company && subject.trim() && Number.isFinite(deadline.getTime());
 	return (
@@ -162,33 +162,31 @@ function CreateForm({
 					}}
 				/>
 			</Field>
-			<>
-				<Field>
-					<FieldLabel htmlFor={`${id}-task`}>
-						{label("任务名称", "Task name")}
-					</FieldLabel>
-					<Input
-						id={`${id}-task`}
-						required
-						value={subject}
-						disabled={create.isPending}
-						onChange={(event) => setSubject(event.target.value)}
-					/>
-				</Field>
-				<Field>
-					<FieldLabel htmlFor={`${id}-due`}>
-						{label("截止时间（上海时间）", "Due at (Shanghai)")}
-					</FieldLabel>
-					<Input
-						id={`${id}-due`}
-						type="datetime-local"
-						required
-						value={dueAt}
-						disabled={create.isPending}
-						onChange={(event) => setDueAt(event.target.value)}
-					/>
-				</Field>
-			</>
+			<Field>
+				<FieldLabel htmlFor={`${id}-task`}>
+					{label("任务名称", "Task name")}
+				</FieldLabel>
+				<Input
+					id={`${id}-task`}
+					required
+					value={subject}
+					disabled={create.isPending}
+					onChange={(event) => setSubject(event.target.value)}
+				/>
+			</Field>
+			<Field>
+				<FieldLabel htmlFor={`${id}-due`}>
+					{label("截止时间（上海时间）", "Due at (Shanghai)")}
+				</FieldLabel>
+				<Input
+					id={`${id}-due`}
+					type="datetime-local"
+					required
+					value={dueAt}
+					disabled={create.isPending}
+					onChange={(event) => setDueAt(event.target.value)}
+				/>
+			</Field>
 			{create.isError && (
 				<p role="alert" className="text-sm text-destructive">
 					{create.error.message}

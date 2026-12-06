@@ -14,12 +14,12 @@ test("folder multipart preserves relative paths and clears rejected batches", as
 	const headers = { "content-type": "multipart/form-data; boundary=fixture" };
 	const body = (paths: string[]) =>
 		Readable.from([
-			paths
+			`${paths
 				.map(
 					(path) =>
 						`--fixture\r\nContent-Disposition: form-data; name="file"; filename="${path}"\r\nContent-Type: text/plain\r\n\r\ncontent\r\n`,
 				)
-				.join("") + "--fixture--\r\n",
+				.join("")}--fixture--\r\n`,
 		]);
 	const limits = { maxFiles: 10, maxFileBytes: 100, maxTotalBytes: 100 };
 	try {

@@ -17,13 +17,19 @@ import {
 import { z } from "zod";
 import { requireWorkspaceRole } from "../crm/access";
 import { InjectDatabase } from "../database/database.constants";
-import { mailAggregateReadScopes, mailWorkPredicate } from "../mail/mail-aggregate-where";
+import {
+	mailAggregateReadScopes,
+	mailWorkPredicate,
+} from "../mail/mail-aggregate-where";
 import {
 	personalMailWhere,
 	personalProjection,
 } from "../mail/mail-personal-state";
 import { assertMailboxAccount } from "../mail-accounts/mail-account-access";
-import { lockMailWork, reconcileThreadMailWorkReceipts } from "./mail-work-events";
+import {
+	lockMailWork,
+	reconcileThreadMailWorkReceipts,
+} from "./mail-work-events";
 import {
 	newestCustomerMessageFirst,
 	replyQueueMessages,
@@ -145,12 +151,14 @@ export class MailWorkService {
 			});
 		return this.db.$transaction(
 			async (tx) => {
-				const results = await tx.$queryRaw<{
-					needs: number;
-					scheduled: number;
-					done: number;
-					total: number;
-				}[]>(Prisma.sql`
+				const results = await tx.$queryRaw<
+					{
+						needs: number;
+						scheduled: number;
+						done: number;
+						total: number;
+					}[]
+				>(Prisma.sql`
 					SELECT
 						(count(*) FILTER (WHERE ${mailWorkPredicate(states.needs)}))::int AS needs,
 						(count(*) FILTER (WHERE ${mailWorkPredicate(states.scheduled)}))::int AS scheduled,
@@ -161,7 +169,12 @@ export class MailWorkService {
 					FROM "mailWork" w
 					WHERE ${mailWorkPredicate({ AND: [base, ...mailAggregateReadScopes("MailWork")] })}
 				`);
-				const { total, ...counts } = results[0] ?? { total: 0, needs: 0, scheduled: 0, done: 0 };
+				const { total, ...counts } = results[0] ?? {
+					total: 0,
+					needs: 0,
+					scheduled: 0,
+					done: 0,
+				};
 				if (all && total > 50000)
 					throw new BadRequestException(
 						"匹配邮件超过 50000 封，请缩小筛选范围。",

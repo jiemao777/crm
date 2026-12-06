@@ -91,11 +91,10 @@ export class AuthMiddleware implements TRPCMiddleware {
 				throw new TRPCError({ code: "UNAUTHORIZED" });
 		}
 
-		const authorization = ctx.authentication
-			? (ctx.authentication.authorization ??= this.access.requestAuthorization(
-					user.id,
-				))
-			: this.access.requestAuthorization(user.id);
+		const authorization =
+			ctx.authentication?.authorization ??
+			this.access.requestAuthorization(user.id);
+		if (ctx.authentication) ctx.authentication.authorization = authorization;
 		await authorization.role();
 		const access = await authenticatedAccessContext(
 			this.db,

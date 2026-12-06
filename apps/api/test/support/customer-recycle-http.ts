@@ -29,7 +29,7 @@ export async function verifyCustomerRecycleHttp(
 		}>;
 	}>,
 ) {
-	const address = new URL(process.env.DATABASE_URL ?? "");
+	new URL(process.env.DATABASE_URL ?? "");
 	requireOwnedCustomerDatabase();
 	if (await db.user.count({ where: { id: actorId } }))
 		throw new Error("Fresh fixture actor required");

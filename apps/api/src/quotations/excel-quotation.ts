@@ -220,7 +220,9 @@ function extract(sheet: ExcelSheet, mapping: Mapping) {
 			last = undefined;
 			continue;
 		}
-		if ((qty && price && (name || sku)) || feeOnly) {
+		const quantity = feeOnly ? "1" : qty;
+		const unitPrice = feeOnly ? amount : price;
+		if (quantity && unitPrice && (name || sku)) {
 			const loc: Columns = {};
 			for (const k of columnFields) {
 				const col = columns[k];
@@ -243,11 +245,11 @@ function extract(sheet: ExcelSheet, mapping: Mapping) {
 				productName: name || sku,
 				sku: feeOnly ? null : sku || null,
 				specification: spec || null,
-				quantity: feeOnly ? "1" : qty!,
-				unitPrice: feeOnly ? amount! : price!,
+				quantity,
+				unitPrice,
 				unit: feeOnly ? null : at("unit") || defaultUnit,
-				lineTotal: new Prisma.Decimal(feeOnly ? 1 : qty!)
-					.times(feeOnly ? amount! : price!)
+				lineTotal: new Prisma.Decimal(quantity)
+					.times(unitPrice)
 					.toDecimalPlaces(4)
 					.toString(),
 			};
@@ -311,15 +313,16 @@ export function parseQuotationSheets(sheets: ExcelSheet[], manual?: Mapping) {
 			manual?.sheetName === sheet.name ? manual : detectQuotationHeader(sheet);
 		if (!m) continue;
 		const result = extract(sheet, m);
-		if (!result.items.length) continue;
+		const firstItem = result.items[0];
+		if (!firstItem) continue;
 		mappings.push(m);
 		unreconciledTotals.push(
-			...result.unreconciledTotals.map((a) => sheet.name + "!" + a),
+			...result.unreconciledTotals.map((a) => `${sheet.name}!${a}`),
 		);
 		items.push(...result.items);
 		groups.push(...result.groups.map((g) => ({ ...g, sheetName: sheet.name })));
 		for (const [n, row] of sheet.grid) {
-			if (n >= result.items[0]!.rowIndex) break;
+			if (n >= firstItem.rowIndex) break;
 			const entries = [...row];
 			const label = normalize(entries[0]?.[1] ?? "");
 			const next = entries[1];
@@ -344,7 +347,7 @@ export function parseQuotationSheets(sheets: ExcelSheet[], manual?: Mapping) {
 						date,
 					)
 				) {
-					const parsed = new Date(date + " 00:00:00 GMT");
+					const parsed = new Date(`${date} 00:00:00 GMT`);
 					if (
 						Number.isFinite(parsed.getTime()) &&
 						parsed.getUTCDate() === Number(date.match(/\d+/)?.[0])

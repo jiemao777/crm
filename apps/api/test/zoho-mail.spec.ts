@@ -195,12 +195,18 @@ it("IMAP MIME parsing preserves automatic reply classification", async () => {
 
 describe("Zoho complete MIME ingestion", () => {
 	it("removes database-incompatible null characters from decoded mail bodies", async () => {
-		const raw = Buffer.from([
-			"From: sender@example.test", "To: owner@example.test",
-			"Date: Mon, 28 Sep 2026 01:00:00 +0000", "Message-ID: <nul@example.test>",
-			"Subject: Old notification", "Content-Type: text/html; charset=utf-8",
-			"", "<p>One\0 two</p>",
-		].join("\r\n"));
+		const raw = Buffer.from(
+			[
+				"From: sender@example.test",
+				"To: owner@example.test",
+				"Date: Mon, 28 Sep 2026 01:00:00 +0000",
+				"Message-ID: <nul@example.test>",
+				"Subject: Old notification",
+				"Content-Type: text/html; charset=utf-8",
+				"",
+				"<p>One\0 two</p>",
+			].join("\r\n"),
+		);
 		const fixture = harness(raw);
 		await fixture.run();
 		expect(fixture.captured[0]?.bodyHtml).toContain("One two");

@@ -82,7 +82,7 @@ async function render(data: DoubleGQuotation) {
 
 describe("Double G quotation layout", () => {
 	it("carries lengthy item specifications across printable rows with one line amount", async () => {
-		const spec = "长规格".repeat(420) + "末尾校验";
+		const spec = `${"长规格".repeat(420)}末尾校验`;
 		const item = { ...quote.items[0]!, specification: spec };
 		const { doc, cell } = await render({ ...quote, items: [item] });
 		const cells = Array.from(doc.getElementsByTagNameNS(main, "c"));
@@ -90,14 +90,14 @@ describe("Double G quotation layout", () => {
 		const end = Number(totalRow.getAttribute("r")?.slice(1));
 		expect(end).toBeGreaterThan(15);
 		const fragmentRows = Array.from({ length: end - 14 }, (_, i) => i + 14);
-		expect(fragmentRows.map((i) => cell("D" + i).textContent).join("")).toBe(
+		expect(fragmentRows.map((i) => cell(`D${i}`).textContent).join("")).toBe(
 			spec,
 		);
-		expect(fragmentRows.slice(1).every((i) => !cell("G" + i).textContent)).toBe(
+		expect(fragmentRows.slice(1).every((i) => !cell(`G${i}`).textContent)).toBe(
 			true,
 		);
 		expect(
-			cell("G" + end).getElementsByTagNameNS(main, "v")[0]?.textContent,
+			cell(`G${end}`).getElementsByTagNameNS(main, "v")[0]?.textContent,
 		).toBe(quote.total);
 	});
 	it("fills only the selected customer and commercial terms and removes unrelated product artwork", async () => {

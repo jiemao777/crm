@@ -7,7 +7,9 @@ export function sessionBudget(session: ContextSession): number | null {
 	return asNumber(session.auth.current?.attributes?.budget);
 }
 
-export async function sessionContext(session: ContextSession): Promise<Preamble> {
+export async function sessionContext(
+	session: ContextSession,
+): Promise<Preamble> {
 	const attributes = session.auth.current?.attributes ?? {};
 	const kind = asString(attributes.taskKind);
 

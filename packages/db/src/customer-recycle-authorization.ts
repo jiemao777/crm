@@ -16,7 +16,9 @@ export async function requireCustomerRecycleQualification(
 	const policies = await tx.$queryRaw<
 		Array<{ version: number }>
 	>`SELECT version FROM "accessPolicy" WHERE id=${WORKSPACE_ID} FOR SHARE`;
-	if (policies.length !== 1) throw new CustomerRecycleQualificationDenied();
+	const [policy] = policies;
+	if (!policy || policies.length !== 1)
+		throw new CustomerRecycleQualificationDenied();
 	const users = await tx.$queryRaw<
 		Array<{ disabledAt: Date | null }>
 	>`SELECT "disabledAt" FROM "user" WHERE id=${actorId} FOR SHARE`;
@@ -25,9 +27,11 @@ export async function requireCustomerRecycleQualification(
 	>`SELECT role FROM member WHERE "organizationId"=${WORKSPACE_ID} AND "userId"=${actorId} FOR SHARE`;
 	if (
 		users.length !== 1 ||
-		users[0]!.disabledAt ||
+		!users[0] ||
+		users[0].disabledAt ||
 		membership.length !== 1 ||
-		!["owner", "admin", "member"].includes(membership[0]!.role)
+		!membership[0] ||
+		!["owner", "admin", "member"].includes(membership[0].role)
 	)
 		throw new CustomerRecycleQualificationDenied();
 	const member = await tx.accessMember.findUnique({
@@ -39,10 +43,13 @@ export async function requireCustomerRecycleQualification(
 		select: { grants: true },
 	});
 	const grants = roles.flatMap((role) => parseGrants(role.grants));
-	if (!grantScopes(grants, "settings", "manage_recycle_bin").includes("all"))
+	if (
+		!member ||
+		!grantScopes(grants, "settings", "manage_recycle_bin").includes("all")
+	)
 		throw new CustomerRecycleQualificationDenied();
 	return {
-		policyVersion: policies[0]!.version,
-		memberVersion: member!.version,
+		policyVersion: policy.version,
+		memberVersion: member.version,
 	};
 }

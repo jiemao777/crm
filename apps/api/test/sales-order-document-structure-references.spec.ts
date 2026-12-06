@@ -112,7 +112,7 @@ test("reference shifts preserve external references and reject unsupported forms
 	expect(shift("XFE3+A1048577+ABC_NAME")).toBe("XFE3+A1048577+ABC_NAME");
 	expect(shift("a3# + @a3")).toBe("A5# + @A5");
 	expect(() => shift("A".repeat(8193))).toThrow("公式超过");
-	expect(() => shift("A9+".repeat(2048) + "A9")).toThrow("修改后的公式超过");
+	expect(() => shift(`${"A9+".repeat(2048)}A9`)).toThrow("修改后的公式超过");
 });
 
 test("actual XLSX retains changed formulas across worksheets and discards stale shared results", async () => {

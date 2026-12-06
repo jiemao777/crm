@@ -34,12 +34,12 @@ const session: ClientSessionState = { sessionId: "ses_1", streamIndex: 3 };
 
 describe("classify", () => {
 	it("is ready once every turn has settled", () => {
-		expect(classify([started, turnStarted(), turnSettled("completed")], NOW)).toBe(
-			"ready",
-		);
-		expect(classify([started, turnStarted(), turnSettled("cancelled")], NOW)).toBe(
-			"ready",
-		);
+		expect(
+			classify([started, turnStarted(), turnSettled("completed")], NOW),
+		).toBe("ready");
+		expect(
+			classify([started, turnStarted(), turnSettled("cancelled")], NOW),
+		).toBe("ready");
 		expect(classify([started], NOW)).toBe("ready");
 	});
 
@@ -58,15 +58,15 @@ describe("classify", () => {
 	});
 
 	it("reads a turn still running as working", () => {
-		expect(classify([started, turnStarted("2026-08-01T11:59:30.000Z")], NOW)).toBe(
-			"working",
-		);
+		expect(
+			classify([started, turnStarted("2026-08-01T11:59:30.000Z")], NOW),
+		).toBe("working");
 	});
 
 	it("retires a turn that went quiet", () => {
-		expect(classify([started, turnStarted("2026-08-01T11:50:00.000Z")], NOW)).toBe(
-			"ended",
-		);
+		expect(
+			classify([started, turnStarted("2026-08-01T11:50:00.000Z")], NOW),
+		).toBe("ended");
 	});
 });
 
@@ -89,16 +89,18 @@ describe("archivedEvents", () => {
 	});
 
 	it("shows nothing rather than failing on an unreadable archive", () => {
-		expect(archivedEvents([{ type: "turn.completed", data: {}, meta: {} }])).toEqual(
-			[],
-		);
+		expect(
+			archivedEvents([{ type: "turn.completed", data: {}, meta: {} }]),
+		).toEqual([]);
 		expect(archivedEvents([])).toEqual([]);
 	});
 });
 
 describe("the composer", () => {
 	it("takes input on a settled thread, and on one not started yet", () => {
-		expect(composerState({ status: "ready", session, events: [] }, false)).toEqual({
+		expect(
+			composerState({ status: "ready", session, events: [] }, false),
+		).toEqual({
 			locked: false,
 			ended: false,
 		});

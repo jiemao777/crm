@@ -8,7 +8,7 @@ import {
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
 test("archived document receipts verify actual source snapshots without changing manual uploads", async () => {
-	const address = new URL(process.env.DATABASE_URL ?? "");
+	new URL(process.env.DATABASE_URL ?? "");
 	requireOwnedCustomerDatabase();
 	const companyId = `source-check-${randomUUID()}`;
 	const rollback = new Error("Source persistence verification rollback");

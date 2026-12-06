@@ -35,18 +35,18 @@ if (url.hostname !== "127.0.0.1" || url.pathname !== "/crm_procurement_test")
 	requireOwnedMailDatabase();
 
 const suffix = randomUUID();
-const buyer = "buyer-" + suffix;
-const accountant = "finance-" + suffix;
-const supplier = "supplier-" + suffix;
+const buyer = `buyer-${suffix}`;
+const accountant = `finance-${suffix}`;
+const supplier = `supplier-${suffix}`;
 const access = new AccessService(db);
 const purchases = new PurchaseOrdersService(db, access);
 const payments = new PaymentRequestsService(db, access);
 const finance = new FinanceService(db, access);
 const date = "2026-11-28";
-const ownContract = "SC1" + suffix;
-const otherContract = "SC2" + suffix;
-const ownLine = "line-a-" + suffix;
-const otherLine = "line-b-" + suffix;
+const ownContract = `SC1${suffix}`;
+const otherContract = `SC2${suffix}`;
+const ownLine = `line-a-${suffix}`;
+const otherLine = `line-b-${suffix}`;
 let purchaseId: string;
 const paymentInput = (
 	currency: string,
@@ -94,7 +94,7 @@ beforeAll(async () => {
 	});
 	for (const id of [buyer, accountant]) {
 		await db.user.create({
-			data: { id, name: id, email: id + "@example.test" },
+			data: { id, name: id, email: `${id}@example.test` },
 		});
 		await db.member.create({
 			data: {
@@ -189,7 +189,7 @@ beforeAll(async () => {
 afterAll(async () => {
 	const company = { name: { in: [ownContract, otherContract] } };
 	const members = {
-		in: [buyer, accountant, "limited-" + suffix, "approver-" + suffix],
+		in: [buyer, accountant, `limited-${suffix}`, `approver-${suffix}`],
 	};
 	await db.$transaction(async (tx) => {
 		await tx.receiptAllocation.deleteMany({ where: { receipt: { company } } });
@@ -216,7 +216,7 @@ afterAll(async () => {
 		await tx.accessAudit.deleteMany({ where: { actorId: members } });
 		await tx.accessMember.deleteMany({ where: { userId: members } });
 		await tx.accessRole.deleteMany({
-			where: { id: { in: [buyer, "own-" + suffix] } },
+			where: { id: { in: [buyer, `own-${suffix}`] } },
 		});
 		await tx.member.deleteMany({ where: { userId: members } });
 		await tx.user.deleteMany({ where: { id: members } });
@@ -325,12 +325,12 @@ test("物流候选与合同核对遵守成员可见范围", async () => {
 		all.payees
 			.filter((row) => row.kind === "logistics")
 			.map((row) => row.label),
-	).toEqual(["active" + suffix]);
+	).toEqual([`active${suffix}`]);
 	expect(all.unknownContracts).toEqual([]);
 });
 
 test("本人采购关联在候选、保存和详情均限制销售订单行", async () => {
-	const ownRole = "own-" + suffix;
+	const ownRole = `own-${suffix}`;
 	await db.accessRole.create({
 		data: {
 			id: ownRole,
@@ -518,8 +518,8 @@ test("财务总计独立于分页，收款与成本沿用预估口径，回收�
 });
 
 test("公司范围缺失时财务应收明确拒绝，应付仍然可读", async () => {
-	const id = "limited-" + suffix;
-	await db.user.create({ data: { id, name: id, email: id + "@example.test" } });
+	const id = `limited-${suffix}`;
+	await db.user.create({ data: { id, name: id, email: `${id}@example.test` } });
 	await db.member.create({
 		data: {
 			id,
@@ -597,7 +597,7 @@ test("历史采购按负责人读取，快搜的结果可由同一成员打开",
 		buyer,
 		paymentRequestSaveInput.parse({
 			kind: "OTHER",
-			payee: "trade-" + suffix,
+			payee: `trade-${suffix}`,
 			currency: "CNY",
 			amount: "1",
 			applyDate: date,
@@ -625,8 +625,8 @@ test("历史采购按负责人读取，快搜的结果可由同一成员打开",
 });
 
 test("唯一审批人离职前阻断，在途单移交后可停用并保留历史", async () => {
-	const id = "approver-" + suffix;
-	await db.user.create({ data: { id, name: id, email: id + "@example.test" } });
+	const id = `approver-${suffix}`;
+	await db.user.create({ data: { id, name: id, email: `${id}@example.test` } });
 	await db.member.create({
 		data: {
 			id,

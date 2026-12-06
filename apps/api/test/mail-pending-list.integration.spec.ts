@@ -180,13 +180,19 @@ test("pending aggregates apply the same read scope as the list", async () => {
 		const context = currentAccess();
 		if (!context) throw Error("Missing access context");
 		return withAccess(
-			{ ...context, readScopes: { MailWork: { threadId: fixtureId("plain") } } },
-			() => service.pendingList(pendingListInput.parse({ view: "needs" }), actor),
+			{
+				...context,
+				readScopes: { MailWork: { threadId: fixtureId("plain") } },
+			},
+			() =>
+				service.pendingList(pendingListInput.parse({ view: "needs" }), actor),
 		);
 	});
 	expect(result.counts).toEqual({ needs: 1, scheduled: 0, done: 0 });
 	expect(result.total).toBe(1);
-	expect(result.rows.map(({ threadId }) => threadId)).toEqual([fixtureId("plain")]);
+	expect(result.rows.map(({ threadId }) => threadId)).toEqual([
+		fixtureId("plain"),
+	]);
 });
 
 test("customer filter and search update page totals without changing tab totals", async () => {

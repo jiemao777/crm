@@ -88,7 +88,7 @@ export class CustomerCommunicationAnalyticsService {
 				const totals = new Map<string, bigint>();
 				const authorCustomers = new Map<
 					string | null,
-					{ sent: Set<string>; followups: Set<string> }
+					{ sent: Set<string | null>; followups: Set<string | null> }
 				>();
 				const authors = new Map<
 					string,
@@ -102,7 +102,7 @@ export class CustomerCommunicationAnalyticsService {
 				const countAuthor = (
 					metric: string,
 					actor: { id: string; name: string } | null,
-					companyId: string,
+					companyId: string | null,
 				) => {
 					const key = JSON.stringify([actor?.id ?? null, metric]);
 					const row = authors.get(key) ?? {
@@ -114,8 +114,8 @@ export class CustomerCommunicationAnalyticsService {
 					row.count += BigInt(1);
 					authors.set(key, row);
 					const customers = authorCustomers.get(row.actorId) ?? {
-						sent: new Set<string>(),
-						followups: new Set<string>(),
+						sent: new Set<string | null>(),
+						followups: new Set<string | null>(),
 					};
 					if (metric === "EMAIL_OUTBOUND") customers.sent.add(companyId);
 					else customers.followups.add(companyId);
@@ -159,10 +159,10 @@ export class CustomerCommunicationAnalyticsService {
 					});
 					for (const row of rows) {
 						count(row.occurredAt ?? row.createdAt, `FOLLOWUP_${row.type}`);
-						countAuthor(`FOLLOWUP_${row.type}`, row.createdBy, row.companyId!);
+						countAuthor(`FOLLOWUP_${row.type}`, row.createdBy, row.companyId);
 					}
 					if (rows.length < 1000) break;
-					activityCursor = rows[rows.length - 1]!.id;
+					activityCursor = rows.at(-1)?.id;
 				}
 				let messageCursor: string | undefined;
 				for (;;) {
@@ -233,11 +233,11 @@ export class CustomerCommunicationAnalyticsService {
 										row.threadId,
 									]),
 								) ?? null,
-								row.thread.companyId!,
+								row.thread.companyId,
 							);
 					}
 					if (rows.length < 1000) break;
-					messageCursor = rows[rows.length - 1]!.id;
+					messageCursor = rows.at(-1)?.id;
 				}
 				return {
 					...input,

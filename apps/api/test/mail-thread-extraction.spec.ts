@@ -16,7 +16,7 @@ test("thread extraction preserves evidence across long messages and HTML-only qu
 		{
 			id: "offer",
 			label: "Offer",
-			text: "A".repeat(51000) + " original offer",
+			text: `${"A".repeat(51000)} original offer`,
 		},
 		{ id: "confirmation", label: "Confirmation", text: original },
 	];

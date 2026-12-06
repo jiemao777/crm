@@ -34,7 +34,7 @@ export async function until<T>(
 		await sleep(350);
 	} while (Date.now() < end);
 	throw new Error(
-		"Timed out after " + timeout + "ms: " + JSON.stringify(last!).slice(-1000),
+		`Timed out after ${timeout}ms: ${JSON.stringify(last!).slice(-1000)}`,
 	);
 }
 
@@ -79,7 +79,7 @@ export async function openFixture(
 	fs.mkdirSync(evidence, { recursive: true });
 	const dir = fs.mkdtempSync(path.join(evidence, "runtime-"));
 	const secret = randomUUID();
-	const userId = "qa-" + randomUUID();
+	const userId = `qa-${randomUUID()}`;
 	const mock = Bun.serve({
 		hostname: "127.0.0.1",
 		port: 0,
@@ -92,7 +92,7 @@ export async function openFixture(
 		fetch: () => new Response(),
 	});
 	const port = free.port!;
-	const base = "http://127.0.0.1:" + port;
+	const base = `http://127.0.0.1:${port}`;
 	await free.stop(true);
 	const guard = path.join(dir, "guard.mjs");
 	fs.writeFileSync(
@@ -129,7 +129,7 @@ export async function openFixture(
 	}
 	Object.assign(env, {
 		NODE_ENV: "production",
-		NODE_OPTIONS: "--import=" + pathToFileURL(guard).href,
+		NODE_OPTIONS: `--import=${pathToFileURL(guard).href}`,
 		PORT: String(port),
 		HOST: "127.0.0.1",
 		NITRO_HOST: "127.0.0.1",
@@ -138,7 +138,7 @@ export async function openFixture(
 		WORKFLOW_LOCAL_BASE_URL: base,
 		AGENT_BRIDGE_SECRET: secret,
 		ZAI_API_KEY: "owned-mock-key",
-		ZAI_API_BASE_URL: "http://127.0.0.1:" + mock.port + "/v1",
+		ZAI_API_BASE_URL: `http://127.0.0.1:${mock.port}/v1`,
 		ZAI_MODEL: "owned-mock",
 		NEXT_TELEMETRY_DISABLED: "1",
 	});
@@ -173,10 +173,7 @@ export async function openFixture(
 	async function start(extra: { DOCKER_HOST?: string } = {}) {
 		assert(!child);
 		const dockerHost = extra.DOCKER_HOST ?? options.dockerHost;
-		const log = fs.openSync(
-			path.join(dir, "runtime-" + ++generation + ".log"),
-			"w",
-		);
+		const log = fs.openSync(path.join(dir, `runtime-${++generation}.log`), "w");
 		child = spawn(node, [entry], {
 			cwd: dir,
 			env: { ...env, ...(dockerHost ? { DOCKER_HOST: dockerHost } : {}) },
@@ -187,8 +184,8 @@ export async function openFixture(
 		await until(
 			async () => {
 				if (child?.exitCode != null)
-					throw Error("Agent exited: " + child.exitCode + " in " + dir);
-				return await fetch(base + "/eve/v1/health", {
+					throw Error(`Agent exited: ${child.exitCode} in ${dir}`);
+				return await fetch(`${base}/eve/v1/health`, {
 					signal: AbortSignal.timeout(1000),
 				})
 					.then((r) => r.status)
@@ -223,7 +220,7 @@ export async function openFixture(
 			createHmac("sha256", secret).update(signed).digest("base64url");
 		return new Client({
 			baseUrl: base,
-			headers: { authorization: "Bearer " + token },
+			headers: { authorization: `Bearer ${token}` },
 		});
 	}
 	try {
@@ -238,11 +235,11 @@ export async function openFixture(
 			},
 		});
 		await db.user.create({
-			data: { id: userId, name: "Test Rep", email: userId + "@example.test" },
+			data: { id: userId, name: "Test Rep", email: `${userId}@example.test` },
 		});
 		await db.member.create({
 			data: {
-				id: "m-" + userId,
+				id: `m-${userId}`,
 				organizationId: WORKSPACE_ID,
 				userId,
 				role: "owner",
@@ -331,7 +328,7 @@ async function verify() {
 					once: true,
 				});
 			});
-		return streamReply("simulated reply " + message);
+		return streamReply(`simulated reply ${message}`);
 	});
 	const { dir, userId } = fixture;
 	const report: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -350,9 +347,9 @@ async function verify() {
 		save("results.json", report);
 		console.log(JSON.stringify(report.at(-1)));
 	}
-	console.log("Evidence: " + dir);
-	const marker = "OwnedFirst" + randomUUID().slice(0, 8);
-	const changed = "Changed" + randomUUID().slice(0, 8);
+	console.log(`Evidence: ${dir}`);
+	const marker = `OwnedFirst${randomUUID().slice(0, 8)}`;
+	const changed = `Changed${randomUUID().slice(0, 8)}`;
 	try {
 		if (disabledOnly) {
 			const prior = await db.appSetting.findUnique({ where: { id: "app" } });
@@ -363,9 +360,9 @@ async function verify() {
 			});
 			try {
 				await check("workspace AI disabled", async () => {
-					const res = await fetch(fixture.base + "/internal/crm/dispatch", {
+					const res = await fetch(`${fixture.base}/internal/crm/dispatch`, {
 						method: "POST",
-						headers: { authorization: "Bearer " + fixture.secret },
+						headers: { authorization: `Bearer ${fixture.secret}` },
 					});
 					assert.equal(res.status, 412);
 					let response: unknown;
@@ -392,7 +389,7 @@ async function verify() {
 					);
 					assert(
 						/failed|关闭|disabled|412/i.test(JSON.stringify(response)),
-						"No explicit rejection: " + JSON.stringify(response),
+						`No explicit rejection: ${JSON.stringify(response)}`,
 					);
 					return { internal: res.status, response, modelCalls: calls.length };
 				});
@@ -548,7 +545,7 @@ async function verify() {
 			const usage = await until(
 				() =>
 					db.crmAiCall.findMany({
-						where: { userId, id: { startsWith: "chat:" + id + ":" } },
+						where: { userId, id: { startsWith: `chat:${id}:` } },
 					}),
 				(rows) => rows.length > 0,
 				4000,
@@ -609,7 +606,7 @@ async function verify() {
 			const rows = await until(
 				() =>
 					db.crmAiCall.findMany({
-						where: { userId, id: { startsWith: "chat:" + session.id + ":" } },
+						where: { userId, id: { startsWith: `chat:${session.id}:` } },
 					}),
 				(v) => v.length > 0,
 				4000,

@@ -24,7 +24,6 @@ import {
 import { FormLayout, FormSection } from "@crm/ui/components/form-layout";
 import { Icon } from "@crm/ui/components/icon";
 import { SimpleTable, SimpleTableRow } from "@crm/ui/components/simple-table";
-import { Spinner } from "@crm/ui/components/spinner";
 import { TableCell, TableRow } from "@crm/ui/components/table";
 import { formatMoney } from "@crm/ui/lib/format";
 import { cn } from "@crm/ui/lib/utils";

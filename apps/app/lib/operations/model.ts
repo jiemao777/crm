@@ -1,4 +1,4 @@
-import { grantScopes, type AccessGrant } from "@crm/db/access-policy";
+import { type AccessGrant, grantScopes } from "@crm/db/access-policy";
 
 export const views = [
 	"pending",

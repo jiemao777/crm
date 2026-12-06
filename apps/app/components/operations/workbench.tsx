@@ -11,9 +11,9 @@ import {
 	Activity,
 	ArrowRight,
 	Clock3,
-	ListFilter,
 	Globe2,
 	Inbox,
+	ListFilter,
 	Pause,
 	Play,
 	Timer,
@@ -27,7 +27,6 @@ import {
 	parseAsStringLiteral,
 	useQueryStates,
 } from "nuqs";
-import { toast } from "sonner";
 import {
 	type RefObject,
 	useCallback,
@@ -35,15 +34,12 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
+import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
-import { localizeUiText } from "@/lib/ui-text";
-import { useMailDateTime } from "@/lib/use-mail-date-time";
-import { useWorkspaceUrl } from "@/lib/use-workspace-url";
-import { useTRPC } from "@/lib/trpc/client";
 import type {
 	EventKind,
-	InquiryRow,
 	InquiryOrigin,
+	InquiryRow,
 	OperationsEvent,
 	QueueView,
 	Snapshot,
@@ -54,9 +50,13 @@ import {
 	origins,
 	views,
 } from "@/lib/operations/model";
-import { durationText, ResponseClock } from "./response-clock";
+import { useTRPC } from "@/lib/trpc/client";
+import { localizeUiText } from "@/lib/ui-text";
+import { useMailDateTime } from "@/lib/use-mail-date-time";
+import { useWorkspaceUrl } from "@/lib/use-workspace-url";
 import { readOperations, useLiveFeed } from "./live-feed";
 import { mountOrbit, type Orbit } from "./orbit-canvas";
+import { durationText, ResponseClock } from "./response-clock";
 import "./workbench.css";
 
 const tones = {
@@ -93,7 +93,7 @@ function EventMotion({
 		const root = desk.current;
 		if (!root) return;
 		const byId = (attr: string, value: string) =>
-			root.querySelector("[" + attr + '="' + CSS.escape(value) + '"]');
+			root.querySelector(`[${attr}="${CSS.escape(value)}"]`);
 		const row =
 			byId("data-inquiry", event.messageId) ??
 			root.querySelector("[data-queue]");
@@ -115,7 +115,7 @@ function EventMotion({
 		const color = tones[event.kind];
 		const highlight = to.animate(
 			[
-				{ boxShadow: "inset 0 0 0 1px " + color + ",0 0 18px " + color + "55" },
+				{ boxShadow: `inset 0 0 0 1px ${color},0 0 18px ${color}55` },
 				{ boxShadow: "inset 0 0 0 1px transparent" },
 			],
 			{ duration: 1100 },
@@ -145,9 +145,9 @@ function EventMotion({
 			ey;
 		const dot = document.createElement("span");
 		dot.className = "op-packet";
-		dot.style.offsetPath = 'path("' + path + '")';
+		dot.style.offsetPath = `path("${path}")`;
 		dot.style.background = color;
-		dot.style.boxShadow = "0 0 12px 4px " + color;
+		dot.style.boxShadow = `0 0 12px 4px ${color}`;
 		root.append(dot);
 		const flight = dot.animate(
 			[
@@ -351,7 +351,7 @@ export default function OperationsDesk({ userId }: { userId: string }) {
 		overdue: `${label("首响时限", "Reply target", "首響時限")} · ${items?.hours ?? "—"}h`,
 	};
 	const detailLink = (id: string) => {
-		const href = url("/mail/inquiries") + "?inquiry=" + encodeURIComponent(id);
+		const href = `${url("/mail/inquiries")}?inquiry=${encodeURIComponent(id)}`;
 		return {
 			href,
 			onNavigate(event: { preventDefault(): void }) {
@@ -496,7 +496,7 @@ export default function OperationsDesk({ userId }: { userId: string }) {
 							</small>
 							<strong>
 								{e.title}
-								{e.owner && " · " + e.owner}
+								{e.owner && ` · ${e.owner}`}
 							</strong>
 						</Link>
 					))
@@ -531,7 +531,7 @@ export default function OperationsDesk({ userId }: { userId: string }) {
 									<option key={v} value={v}>
 										{metricNames[v]}
 										{items && origin === "all" && !memberId && !search
-											? " · " + items.counts[v]
+											? ` · ${items.counts[v]}`
 											: ""}
 									</option>
 								))}
@@ -557,6 +557,7 @@ export default function OperationsDesk({ userId }: { userId: string }) {
 						</label>
 						{memberId && (
 							<button
+								type="button"
 								className="op-owner-chip"
 								onClick={() =>
 									void setFilters({ opsOwner: null, opsPage: null })
@@ -586,7 +587,7 @@ export default function OperationsDesk({ userId }: { userId: string }) {
 					{queue.isError ? (
 						<p role="alert" className="op-empty">
 							{label("询盘读取失败", "Could not load inquiries")}{" "}
-							<button onClick={() => queue.refetch()}>
+							<button type="button" onClick={() => queue.refetch()}>
 								{t("websiteInquiry.retry")}
 							</button>
 						</p>
@@ -632,7 +633,7 @@ export default function OperationsDesk({ userId }: { userId: string }) {
 											<td>
 												{r.status === "UNASSIGNED" ||
 												r.status === "ASSIGNED" ? (
-													<button onClick={() => choose(r)}>
+													<button type="button" onClick={() => choose(r)}>
 														{t(
 															r.status === "ASSIGNED"
 																? "websiteInquiry.reassign"
@@ -667,6 +668,7 @@ export default function OperationsDesk({ userId }: { userId: string }) {
 							</span>
 							<div>
 								<button
+									type="button"
 									disabled={visible.page <= 1}
 									onClick={() => void setFilters({ opsPage: visible.page - 1 })}
 								>
@@ -674,6 +676,7 @@ export default function OperationsDesk({ userId }: { userId: string }) {
 								</button>{" "}
 								{visible.page} / {Math.max(1, Math.ceil(visible.total / 10))}{" "}
 								<button
+									type="button"
 									disabled={visible.page * 10 >= visible.total}
 									onClick={() => void setFilters({ opsPage: visible.page + 1 })}
 								>
@@ -735,13 +738,13 @@ export default function OperationsDesk({ userId }: { userId: string }) {
 										{r.owner} · {label("超时", "Overdue", "逾時")}{" "}
 										{durationText(
 											Date.parse(items.now) -
-												Date.parse(r.assignedAt!) -
+												Date.parse(r.assignedAt ?? items.now) -
 												items.hours * 3600000,
 											language,
 										)}
 									</small>
 								</div>
-								<button onClick={() => choose(r)}>
+								<button type="button" onClick={() => choose(r)}>
 									{t("websiteInquiry.reassign")}
 								</button>
 							</div>

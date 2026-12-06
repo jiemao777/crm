@@ -653,4 +653,3 @@ function InquiryDetails({
 		</div>
 	);
 }
-

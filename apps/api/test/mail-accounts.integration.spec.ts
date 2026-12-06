@@ -31,8 +31,8 @@ import { personalMailWhere } from "../src/mail/mail-personal-state";
 import { assertMailboxAccount } from "../src/mail-accounts/mail-account-access";
 import { connectMailboxAccountInput } from "../src/mail-accounts/mail-accounts.contracts";
 import { MailAccountsService } from "../src/mail-accounts/mail-accounts.service";
-import type { ZohoMailDraft } from "../src/zoho/zoho-smtp.service";
 import { ZohoMailService } from "../src/zoho/zoho-mail.service";
+import type { ZohoMailDraft } from "../src/zoho/zoho-smtp.service";
 
 import { requireOwnedMailDatabase } from "./support/owned-mail-database";
 

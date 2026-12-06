@@ -109,9 +109,12 @@ export function shiftSalesOrderDocumentBindings(
 			const start = items.startRow;
 			const end = start + items.capacity - 1;
 			if (operation.action === "INSERT") {
-				if (operation.position <= start)
-					items.startRow = salesOrderDocumentShiftPosition(start, operation)!;
-				else if (operation.position <= end) items.capacity += operation.count;
+				if (operation.position <= start) {
+					const shifted = salesOrderDocumentShiftPosition(start, operation);
+					if (shifted === null)
+						throw new BadRequestException("插入行时无法定位明细起始行");
+					items.startRow = shifted;
+				} else if (operation.position <= end) items.capacity += operation.count;
 			} else {
 				const deletedEnd = operation.position + operation.count - 1;
 				const overlap = Math.max(

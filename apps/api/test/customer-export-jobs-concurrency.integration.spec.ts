@@ -18,7 +18,7 @@ import { verifyAuthenticatedCustomerExportDownload } from "./support/customer-ex
 import { createOwnedCustomerWorkspace } from "./support/owned-customer-workspace";
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./support/owned-mail-database";
 
-const database = new URL(process.env.DATABASE_URL ?? "");
+new URL(process.env.DATABASE_URL ?? "");
 requireOwnedCustomerDatabase();
 
 let cleanWorkspace: (() => Promise<void>) | undefined;

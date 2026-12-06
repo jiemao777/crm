@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { db, Prisma } from "@crm/db";
+import { db } from "@crm/db";
 import { RESOURCE_ACTIONS } from "@crm/db/access-policy";
 import { WORKSPACE_ID } from "@crm/db/workspace";
 import { AccessService } from "../src/access/access.service";

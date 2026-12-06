@@ -193,12 +193,27 @@ test("mailbox copy direction governs lists, search, details and counts without e
 		await check("viewer", "INBOUND", "inbox", undefined, "shared");
 		await check("viewer", "INBOUND", "inbox", receiver.id, "shared");
 		await db.mailPersonalState.create({
-			data: { userId: "viewer", messageId: message.id, isRead: true, starred: false },
+			data: {
+				userId: "viewer",
+				messageId: message.id,
+				isRead: true,
+				starred: false,
+			},
 		});
-		const viewerCounts = await run("viewer", () => service.folderCounts("viewer", "shared"));
-		expect(viewerCounts.find((row) => row.kind === "INBOX")).toMatchObject({ total: 1, unread: 0 });
-		const receiverCounts = await run("receiver", () => service.folderCounts("receiver"));
-		expect(receiverCounts.find((row) => row.kind === "INBOX")).toMatchObject({ total: 1, unread: 1 });
+		const viewerCounts = await run("viewer", () =>
+			service.folderCounts("viewer", "shared"),
+		);
+		expect(viewerCounts.find((row) => row.kind === "INBOX")).toMatchObject({
+			total: 1,
+			unread: 0,
+		});
+		const receiverCounts = await run("receiver", () =>
+			service.folderCounts("receiver"),
+		);
+		expect(receiverCounts.find((row) => row.kind === "INBOX")).toMatchObject({
+			total: 1,
+			unread: 1,
+		});
 		const restricted = await run("viewer", () => {
 			const context = currentAccess();
 			if (!context) throw Error("Scoped mail member context required");
@@ -207,7 +222,9 @@ test("mailbox copy direction governs lists, search, details and counts without e
 				() => service.folderCounts("viewer", "shared"),
 			);
 		});
-		expect(restricted.every(({ total, unread }) => total === 0 && unread === 0)).toBe(true);
+		expect(
+			restricted.every(({ total, unread }) => total === 0 && unread === 0),
+		).toBe(true);
 		for (const [actor, scope] of [
 			["receiver", "mine"],
 			["viewer", "shared"],

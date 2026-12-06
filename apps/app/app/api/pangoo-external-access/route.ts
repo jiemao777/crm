@@ -32,10 +32,13 @@ function reply(value: unknown, status = 200) {
 	});
 }
 async function remote(path: string, token?: string, body?: unknown) {
-	const url = new URL(process.env.PANGOO_ACCESS_AUTHORITY_URL!);
+	const authorityUrl = process.env.PANGOO_ACCESS_AUTHORITY_URL;
+	const caFile = process.env.PANGOO_ACCESS_AUTHORITY_CA_FILE;
+	if (!authorityUrl || !caFile) throw new Error("Invalid authority");
+	const url = new URL(authorityUrl);
 	if (url.protocol !== "https:" || url.username || url.password)
 		throw new Error("Invalid authority");
-	const ca = await readFile(process.env.PANGOO_ACCESS_AUTHORITY_CA_FILE!);
+	const ca = await readFile(caFile);
 	return new Promise<{ data: unknown; cookies: string[] }>(
 		(resolve, reject) => {
 			const req = httpsRequest(
@@ -88,7 +91,7 @@ async function remote(path: string, token?: string, body?: unknown) {
 	);
 }
 async function procedure(path: string, token: string, input?: unknown) {
-	const { data } = await remote("/api/trpc/workspace." + path, token, input);
+	const { data } = await remote(`/api/trpc/workspace.${path}`, token, input);
 	return z.object({ result: z.object({ data: z.unknown() }) }).parse(data)
 		.result.data;
 }
@@ -104,7 +107,7 @@ async function handle(req: Request) {
 			return reply({}, 403);
 		if (
 			req.method === "POST" &&
-			(req.headers.get("origin") !== "http://" + host ||
+			(req.headers.get("origin") !== `http://${host}` ||
 				!req.headers.get("content-type")?.startsWith("application/json"))
 		)
 			return reply({}, 403);
@@ -203,7 +206,7 @@ async function handle(req: Request) {
 				}),
 			);
 			const part = page.parse(
-				await procedure("members?input=" + query, session.token),
+				await procedure(`members?input=${query}`, session.token),
 			);
 			members.push(...part.rows);
 			if (members.length >= part.total || !part.rows.length) break;

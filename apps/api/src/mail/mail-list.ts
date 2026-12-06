@@ -8,7 +8,10 @@ import {
 import { BadRequestException } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
 import { currentAccess } from "../access/access-context";
-import { mailAggregateReadScopes, mailMessagePredicate } from "./mail-aggregate-where";
+import {
+	mailAggregateReadScopes,
+	mailMessagePredicate,
+} from "./mail-aggregate-where";
 import {
 	mailCopyDirectionWhere,
 	mailCopyProjection,
@@ -251,27 +254,25 @@ export async function mailListSelection(
 	}
 	if (input.q?.trim()) {
 		const text = { contains: input.q.trim(), mode: "insensitive" as const };
-		const attachmentWhere =
-			input.keywordField === "subject" || input.keywordField === "body"
-				? undefined
-				: await attachmentKeywordWhere(db, text);
-		messageFilters.push(
-			input.keywordField === "subject"
-				? { subject: text }
-				: input.keywordField === "body"
-					? { body: text }
-					: input.keywordField === "attachment"
-						? attachmentWhere!
-						: {
-								OR: [
-									{ subject: text },
-									{ fromEmail: text },
-									{ fromName: text },
-									{ body: text },
-									attachmentWhere!,
-								],
-							},
-		);
+		if (input.keywordField === "subject")
+			messageFilters.push({ subject: text });
+		else if (input.keywordField === "body") messageFilters.push({ body: text });
+		else {
+			const attachmentWhere = await attachmentKeywordWhere(db, text);
+			messageFilters.push(
+				input.keywordField === "attachment"
+					? attachmentWhere
+					: {
+							OR: [
+								{ subject: text },
+								{ fromEmail: text },
+								{ fromName: text },
+								{ body: text },
+								attachmentWhere,
+							],
+						},
+			);
+		}
 	}
 	if (input.unreadOnly) messageFilters.push(personal("unread"));
 	if (input.pinState === "pinned" || input.pinState === "unpinned")
@@ -397,6 +398,7 @@ export async function mailListSelection(
 					: []),
 		],
 	};
+	const companySearch = input.companySearch?.trim();
 	const threadFields: Prisma.EmailThreadWhereInput = {
 		...(input.aggregate !== false &&
 		(input.readState === "read" || input.starState === "unstarred")
@@ -429,7 +431,7 @@ export async function mailListSelection(
 			: {}),
 		...(input.companyId ? { companyId: input.companyId } : {}),
 		...(input.contactId ? { contactId: input.contactId } : {}),
-		...(input.companySearch?.trim()
+		...(companySearch
 			? {
 					OR: [
 						{
@@ -450,7 +452,7 @@ export async function mailListSelection(
 										"phone",
 									].map((field) => ({
 										[field]: {
-											contains: input.companySearch!.trim(),
+											contains: companySearch,
 											mode: "insensitive",
 										},
 									})),
@@ -473,7 +475,7 @@ export async function mailListSelection(
 										"phone",
 									].map((field) => ({
 										[field]: {
-											contains: input.companySearch!.trim(),
+											contains: companySearch,
 											mode: "insensitive",
 										},
 									})),
@@ -928,11 +930,20 @@ export async function countMailFolders(
 	const inboxIndex = folderList.findIndex((folder) => folder.kind === "INBOX");
 	const counts = userId
 		? await groupMailFolderCounts(
-				db, userId, scope, folderList, inboxIndex, folderContext, readableContext,
+				db,
+				userId,
+				scope,
+				folderList,
+				inboxIndex,
+				folderContext,
+				readableContext,
 			)
 		: [];
 	const totalByFolder = new Map<number, { total: number; unread: number }>();
-	const byIdentity = new Map<CorrespondenceIdentity, { total: number; unread: number }>();
+	const byIdentity = new Map<
+		CorrespondenceIdentity,
+		{ total: number; unread: number }
+	>();
 	for (const row of counts) {
 		const count = totalByFolder.get(row.folder) ?? { total: 0, unread: 0 };
 		count.total += row.total;
@@ -966,7 +977,11 @@ async function groupMailFolderCounts(
 	folderContext: MailFolderContext,
 	readableContext: MailFolderContext,
 ) {
-	const candidates = folders.map(({ kind, path }, folder) => ({ folder, kind, path }));
+	const candidates = folders.map(({ kind, path }, folder) => ({
+		folder,
+		kind,
+		path,
+	}));
 	const customPath = "custom folder path";
 	const labelPath = "label:custom folder path";
 	const correspondence = await correspondenceQuery(
@@ -975,7 +990,12 @@ async function groupMailFolderCounts(
 		Prisma.sql`JOIN matched inbox ON inbox.id = m.id AND inbox.folder = ${inboxIndex}::int`,
 	);
 	return db.$queryRaw<
-		{ folder: number; identity: CorrespondenceIdentity | null; total: number; unread: number }[]
+		{
+			folder: number;
+			identity: CorrespondenceIdentity | null;
+			total: number;
+			unread: number;
+		}[]
 	>(Prisma.sql`
 		WITH matched AS MATERIALIZED (
 			SELECT m.id, candidate.folder, NOT COALESCE(s."isRead", m."isRead") AS unread

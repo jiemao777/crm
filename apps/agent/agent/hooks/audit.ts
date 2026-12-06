@@ -16,7 +16,9 @@ export default defineHook({
 							data: {
 								v: 27,
 								data: event.data ?? {},
-								...("scope" in event && event.scope ? { scope: event.scope } : {}),
+								...("scope" in event && event.scope
+									? { scope: event.scope }
+									: {}),
 							} as object,
 							emittedAt: ctx.now,
 						},

@@ -113,7 +113,7 @@ export function shiftSalesOrderDocumentTableReferences(
 				if (begin > finish) survivors.reverse();
 				if (!survivors.length) replacement = "#REF!";
 				else {
-					const encode = (name: string) => name.replace(/[\[\]#@']/g, "'$&");
+					const encode = (name: string) => name.replace(/[[\]#@']/g, "'$&");
 					const newFirst = survivors[0] ?? "";
 					const newLast = survivors[survivors.length - 1] ?? "";
 					replacement =

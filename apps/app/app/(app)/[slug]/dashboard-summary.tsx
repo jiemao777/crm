@@ -91,8 +91,7 @@ export function DashboardSummary() {
 	const [scope] = useQueryState("scope", overviewParsers.scope);
 	const overviewHref =
 		workspaceUrl() + (scope === "everyone" ? "?scope=everyone" : "");
-	const tasksHref =
-		overviewHref + (scope === "everyone" ? "&" : "?") + "workbench=tasks";
+	const tasksHref = `${overviewHref}${scope === "everyone" ? "&" : "?"}workbench=tasks`;
 	const summaryQuery = useWorkbenchSummary(
 		uiStyle === "lark" && view !== "tasks",
 	);

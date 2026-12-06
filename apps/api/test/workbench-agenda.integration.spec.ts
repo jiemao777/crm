@@ -50,7 +50,7 @@ beforeAll(async () => {
 	});
 	for (const id of users) {
 		await db.user.create({
-			data: { id, email: id + "@example.test", name: id },
+			data: { id, email: `${id}@example.test`, name: id },
 		});
 		await db.member.create({
 			data: {
@@ -134,7 +134,7 @@ test("personal and customer-linked schedules, recurrence and participant reminde
 		...base,
 		requestId: randomUUID(),
 		title: "All day",
-		startsAt: from + "T00:00:00Z",
+		startsAt: `${from}T00:00:00Z`,
 		endsAt: new Date(Date.parse(from) + 86400000).toISOString(),
 		isAllDay: true,
 		recurrence: { unit: "DAY", interval: 1, until: null },

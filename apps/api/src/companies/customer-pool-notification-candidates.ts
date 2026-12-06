@@ -21,7 +21,7 @@ export async function customerPoolNotificationCandidates(
 		where: { id: ruleId },
 		select: { enabled: true, startsAt: true, version: true },
 	});
-	if (!rule || !rule.enabled || rule.startsAt > now)
+	if (!rule?.enabled || rule.startsAt > now)
 		return { candidates: [], nextCursor: null };
 	const horizon = new Date(
 		now.getTime() + settings.notificationLeadDays * 86_400_000,

@@ -1740,7 +1740,7 @@ const server = Bun.serve({
 				headers: { "content-type": "application/javascript" },
 			});
 		if (url.pathname === "/styles.css")
-			return new Response((await stylesheet.text()) + "\n" + componentStyles, {
+			return new Response(`${await stylesheet.text()}\n${componentStyles}`, {
 				headers: { "content-type": "text/css; charset=utf-8" },
 			});
 		if (

@@ -197,20 +197,25 @@ export async function inspectGuideImport(
 		let error: string | null = null;
 		let doc: ReturnType<typeof document> | undefined;
 		try {
-			const values = [1, 2, 3, 4].map((column) => text(row.getCell(column)));
-			title = values[0]!;
-			body = values[1]!;
+			const [rowTitle, rowBody, category, steps] = [
+				text(row.getCell(1)),
+				text(row.getCell(2)),
+				text(row.getCell(3)),
+				text(row.getCell(4)),
+			];
+			title = rowTitle;
+			body = rowBody;
 			if (!title || !body) throw new Error("话术标题和内容必填");
 			if (title.includes("这是一行示例数据"))
 				throw new Error("请删除模版中的示例行");
 			if (title.length > 120 || body.length > 20000)
 				throw new Error("标题最多 120 字，内容最多 20000 字");
-			scope = values[2] === "公司话术" ? "TEAM" : "PERSONAL";
+			scope = category === "公司话术" ? "TEAM" : "PERSONAL";
 			if (scope === "TEAM" && !admin) throw new Error("仅管理员可导入公司话术");
-			if (values[2] !== "公司话术" && values[2] !== "个人话术")
+			if (category !== "公司话术" && category !== "个人话术")
 				warnings.push("分类为空或无效，按个人话术导入");
 			for (const step of new Set(
-				values[3]!
+				steps
 					.split(",")
 					.map((item) => item.trim())
 					.filter(Boolean),
@@ -221,11 +226,12 @@ export async function inspectGuideImport(
 						`${flows.find((flow) => flow.id === link.flowId)?.name}/${link.stage}/${link.step}` ===
 							step,
 				);
-				if (matches.length !== 1)
+				const [match] = matches;
+				if (!match || matches.length !== 1)
 					throw new Error(
 						`未知或重名销售环节：${step}；重名时使用“流程/阶段/环节”，多个环节请用英文逗号分隔`,
 					);
-				links.push(matches[0]!);
+				links.push(match);
 			}
 			if (!links.length)
 				warnings.push("未关联销售环节，请导入后在话术列表中补关联");

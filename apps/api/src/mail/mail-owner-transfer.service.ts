@@ -220,7 +220,7 @@ export class MailOwnerTransferService {
 		const [job] = await this.db.$queryRaw<
 			Job[]
 		>`SELECT * FROM "mailOwnerTransferJob" WHERE id=${id}`;
-		if (!job || job.status !== "PENDING") return job?.status ?? "missing";
+		if (job?.status !== "PENDING") return job?.status ?? "missing";
 		let before: Snapshot;
 		try {
 			await new CustomerOwnerTransferService(this.db).apply(
@@ -237,7 +237,7 @@ export class MailOwnerTransferService {
 						const [current] = await tx.$queryRaw<
 							Job[]
 						>`SELECT * FROM "mailOwnerTransferJob" WHERE id=${id} FOR UPDATE`;
-						if (!current || current.status !== "PENDING")
+						if (current?.status !== "PENDING")
 							throw new ConflictException("交接任务状态已变化");
 						const role = await requireWorkspaceRole(tx as Db, job.actorId);
 						if (job.retain && role !== "owner" && role !== "admin")

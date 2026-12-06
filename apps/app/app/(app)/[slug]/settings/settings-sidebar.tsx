@@ -64,14 +64,12 @@ export function SettingsSidebar() {
 								label: t(group),
 								icon: GROUP_ICONS[group],
 								items: entries.map((item) => ({
-									id: item.href + ":" + (item.tab ?? ""),
+									id: `${item.href}:${item.tab ?? ""}`,
 									label: t(item.title),
 									node: (
 										<SettingsNavigationLink active={active(item)}>
 											<Link
-												href={
-													url(item.href) + (item.tab ? "?tab=" + item.tab : "")
-												}
+												href={`${url(item.href)}${item.tab ? `?tab=${item.tab}` : ""}`}
 												transitionTypes={["nav-lateral"]}
 											>
 												{t(item.title)}

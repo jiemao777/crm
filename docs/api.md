@@ -605,11 +605,11 @@ called, who works here, and what do we sell — and for nothing else.
   [`@crm/db/workspace`](../packages/db/src/workspace.ts) are the only readers
   and the only writer; `markOnboarded` keeps the first answer and preserves
   every other key, because the blob is the plugin's, not ours.
-- **The gate is `proxy.ts`, and it asks the server every time.** It used to
-  live in `(app)/layout.tsx`, with a second, opposing redirect on the
-  `/onboarding` page to stop the first one looping — two redirects pointing at
-  each other is not a gate, it is a latch waiting for the two reads to
-  disagree.
+- **The gate is `proxy.ts`, and it asks the server on document requests and
+  entry paths.** It used to live in `(app)/layout.tsx`, with a second, opposing
+  redirect on the `/onboarding` page to stop the first one looping — two
+  redirects pointing at each other is not a gate, it is a latch waiting for the
+  two reads to disagree.
   - **`getSessionCookie()` decides signed-in, not a session lookup.** That is
     Better Auth's documented optimistic check for proxy, and it is all a
     redirect needs; every page behind it still resolves the real session
@@ -628,6 +628,19 @@ called, who works here, and what do we sell — and for nothing else.
     — a rep who has not named the workspace is sent to `/onboarding`, not to
     the key form — but there is no reason to wait for that answer before
     starting the other read.
+  - **Only document requests and entry paths ask the two gates.**
+    `isInAppNavigation` lets signed-in Next.js client transitions and
+    prefetches (`rsc: 1`) through without querying the workspace or research
+    gate, unless the path is `/`, under `/onboarding`, or one of the unprefixed
+    legacy `SECTIONS` (`/companies`, `/contacts`, `/deals`, `/mail`,
+    `/settings`). In-app RSC navigations are already under `/<slug>/…`, so
+    skipping the gates saves two API round trips per navigation while
+    `app/(app)/[slug]/layout.tsx` still enforces the slug check. Forging the
+    `rsc` header has no security impact: the session cookie check runs before
+    it, and every page still resolves the real session server-side. The side
+    effect is that after a workspace rename, an in-app navigation via a stale
+    client-held slug link hits the layout's `notFound()`, while a full-page
+    load still redirects to the new slug.
   - **If the cost ever matters, cache it in the API**, where there is a place
     to invalidate from: `settings.setResearchProvider` and `WorkspaceService.update`
     are the only two writers, and `cache-manager` is already the documented

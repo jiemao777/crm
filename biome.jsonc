@@ -10,6 +10,7 @@
 		"includes": [
 			"**",
 			"!**/src/generated",
+			"!apps/app/components/operations/earth.json",
 			"!packages/ui/src/components",
 			"!packages/ui/src/hooks/use-mobile.ts",
 			"!**/.next",
@@ -88,6 +89,28 @@
 					"style": {
 						"useImportType": "off"
 					}
+				}
+			}
+		},
+		{
+			"includes": [
+				"**/test/**",
+				"**/*.spec.*",
+				"**/scripts/**",
+				"tools/**",
+				"deploy/**"
+			],
+			"linter": {
+				"rules": {
+					"style": { "noNonNullAssertion": "off" }
+				}
+			}
+		},
+		{
+			"includes": ["tools/**", "deploy/**", "**/scripts/**"],
+			"linter": {
+				"rules": {
+					"suspicious": { "noUndeclaredEnvVars": "off" }
 				}
 			}
 		}

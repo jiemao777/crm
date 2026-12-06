@@ -246,12 +246,13 @@ function CapacityPolicyForm({
 			};
 	const selected = policies.find((value) => value === policy);
 	const submit = async () => {
+		const fallbackUserId = selected === "ASSIGN_USER" ? member?.id : null;
 		if (
 			!manage ||
 			!editing ||
 			lock.current ||
 			!selected ||
-			(selected === "ASSIGN_USER" && !member)
+			fallbackUserId === undefined
 		)
 			return;
 		lock.current = true;
@@ -260,7 +261,7 @@ function CapacityPolicyForm({
 			await save.mutateAsync({
 				version: settings?.version ?? null,
 				overflow: selected,
-				fallbackUserId: selected === "ASSIGN_USER" ? member!.id : null,
+				fallbackUserId,
 			});
 			await client.invalidateQueries(
 				trpc.customerSettings.capacitySettings.pathFilter(),
@@ -435,7 +436,8 @@ function CapacityLimits({ read, manage }: { read: boolean; manage: boolean }) {
 	const save = useMutation(
 		trpc.customerSettings.saveCapacityLimits.mutationOptions(),
 	);
-	const rows = read && !query.error ? query.data?.rows : undefined;
+	const data = read && !query.error ? query.data : undefined;
+	const rows = data?.rows;
 	const chosen =
 		rows?.filter((member) => selected.includes(member.userId)) ?? [];
 	const valid =
@@ -509,7 +511,8 @@ function CapacityLimits({ read, manage }: { read: boolean; manage: boolean }) {
 							onClick={(event) => {
 								rememberTrigger(event.currentTarget);
 
-								const first = chosen[0]!;
+								const first = chosen[0];
+								if (!first) return;
 								const same = chosen.every(
 									(member) => member.quantity === first.quantity,
 								);
@@ -558,7 +561,7 @@ function CapacityLimits({ read, manage }: { read: boolean; manage: boolean }) {
 						</AlertDescription>
 					</Alert>
 				) : null}
-				{rows ? (
+				{data && rows ? (
 					<>
 						<SimpleTable
 							density="settings"
@@ -678,7 +681,7 @@ function CapacityLimits({ read, manage }: { read: boolean; manage: boolean }) {
 										{zh ? localizeUiText(language, "上一页") : "Previous"}
 									</Button>
 									<span>
-										{page} / {Math.max(1, Math.ceil(query.data!.total / 20))}
+										{page} / {Math.max(1, Math.ceil(data.total / 20))}
 									</span>
 									<Button
 										type="button"
@@ -687,7 +690,7 @@ function CapacityLimits({ read, manage }: { read: boolean; manage: boolean }) {
 											query.isFetching ||
 											working ||
 											open ||
-											page * 20 >= query.data!.total
+											page * 20 >= data.total
 										}
 										onClick={() => {
 											setPage((value) => value + 1);

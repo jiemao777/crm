@@ -35,9 +35,9 @@ const words = (e: Element) =>
 	all(e, "t")
 		.map((t) => t.textContent ?? "")
 		.join("");
-const numbered = (table: number) => "表 " + table;
+const numbered = (table: number) => `表 ${table}`;
 function fallback(message: string): never {
-	throw new UnprocessableEntityException(message + "，请改用 PDF");
+	throw new UnprocessableEntityException(`${message}，请改用 PDF`);
 }
 const money = (v: string) => new Prisma.Decimal(v);
 const totalPattern =
@@ -125,7 +125,7 @@ async function openWord(bytes: Buffer, manual?: Mapping) {
 						!cells.has(mapping.columns.lineTotal) &&
 						/^\d+(\.\d+)?$/.test(last[1])
 					) {
-						freight.set(sheet.name + ":" + r, utils.decode_col(last[0]));
+						freight.set(`${sheet.name}:${r}`, utils.decode_col(last[0]));
 						cells.delete(last[0]);
 						cells.set(mapping.columns.lineTotal, last[1]);
 					}
@@ -139,12 +139,12 @@ async function openWord(bytes: Buffer, manual?: Mapping) {
 		const date = rawDate
 			? new Date(
 					/^\d{4}/.test(rawDate)
-						? rawDate
+						? `${rawDate
 								.replaceAll("/", "-")
 								.split("-")
 								.map((s) => s.padStart(2, "0"))
-								.join("-") + "T00:00:00Z"
-						: rawDate + " UTC",
+								.join("-")}T00:00:00Z`
+						: `${rawDate} UTC`,
 				)
 			: null;
 		const currencyText = [
@@ -180,7 +180,7 @@ async function openWord(bytes: Buffer, manual?: Mapping) {
 				?.get(m?.columns.quantity ?? "");
 			if (!item.unit && item.cells.quantity)
 				item.unit = header?.match(/\(([^)]+)\)/)?.[1] ?? null;
-			const col = freight.get(item.sheetName + ":" + item.rowIndex);
+			const col = freight.get(`${item.sheetName}:${item.rowIndex}`);
 			if (col !== undefined)
 				item.cells.unitPrice = item.cells.lineTotal =
 					utils.encode_col(col) + item.rowIndex;
@@ -224,10 +224,10 @@ function rewrite(cell: Element, value: string) {
 	)
 		fallback("目标单元格包含合并、图片或域");
 	const paragraphs = children(cell, "p");
-	if (paragraphs.length !== 1 || children(cell, "tbl").length)
+	const [p] = paragraphs;
+	if (!p || paragraphs.length !== 1 || children(cell, "tbl").length)
 		fallback("目标单元格段落结构复杂");
-	const p = paragraphs[0]!;
-	const doc = cell.ownerDocument!;
+	const doc = cell.ownerDocument;
 	if (
 		Array.from(p.childNodes).some(
 			(n) =>
@@ -251,24 +251,26 @@ function rewrite(cell: Element, value: string) {
 }
 function alignHeaderDate(p: Element) {
 	const text = words(p);
-	const number = text.match(numberPattern),
-		date = text.match(datePattern);
+	const number = numberPattern.exec(text),
+		date = datePattern.exec(text);
 	if (
-		!number ||
+		!number?.[1] ||
 		!date ||
-		!/^ {4,}$/.test(text.slice(number.index! + number[0].length, date.index))
+		!/^ {4,}$/.test(text.slice(number.index + number[0].length, date.index))
 	)
 		return;
+	const quotationNumber = number[1];
 	const runs = children(p, "r"),
-		numberEnd = runs.findIndex((r) => words(r).includes(number[1]!));
+		numberEnd = runs.findIndex((r) => words(r).includes(quotationNumber));
 	if (numberEnd < 0) return;
 	const pads: Element[] = [];
 	for (const run of runs.slice(numberEnd + 1)) {
 		if (!/^ +$/.test(words(run))) break;
 		pads.push(run);
 	}
-	if (!pads.length) return;
-	const doc = p.ownerDocument!,
+	const [firstPad] = pads;
+	if (!firstPad) return;
+	const doc = p.ownerDocument,
 		section = doc.getElementsByTagNameNS(ns, "sectPr")[0];
 	const page = section && children(section, "pgSz")[0],
 		margin = section && children(section, "pgMar")[0];
@@ -291,16 +293,16 @@ function alignHeaderDate(p: Element) {
 	);
 	for (const run of pads)
 		for (const t of children(run, "t")) run.removeChild(t);
-	pads[0]!.appendChild(doc.createElementNS(ns, "w:tab"));
+	firstPad.appendChild(doc.createElementNS(ns, "w:tab"));
 	const separator = doc.createElementNS(ns, "w:t");
 	separator.setAttribute("xml:space", "preserve");
 	separator.appendChild(doc.createTextNode(" "));
-	pads[0]!.appendChild(separator);
+	firstPad.appendChild(separator);
 }
 function displayDate(date: string, original: string) {
 	if (!/[a-z]/i.test(original))
 		return date.replaceAll("-", original.includes("/") ? "/" : "-");
-	const day = new Date(date + "T00:00:00Z");
+	const day = new Date(`${date}T00:00:00Z`);
 	const month = day.toLocaleString("en-US", {
 		month: /[a-z]{4}/i.test(original) ? "long" : "short",
 		timeZone: "UTC",
@@ -315,9 +317,9 @@ function displayDate(date: string, original: string) {
 }
 function replaceHeading(p: Element, pattern: RegExp, value: string | null) {
 	const text = words(p),
-		match = text.match(pattern);
+		match = pattern.exec(text);
 	if (!match?.[1] || value === null || match[1] === value) return;
-	const start = match.index! + match[0].lastIndexOf(match[1]),
+	const start = match.index + match[0].lastIndexOf(match[1]),
 		end = start + match[1].length;
 	let offset = 0;
 	for (const t of all(p, "t")) {

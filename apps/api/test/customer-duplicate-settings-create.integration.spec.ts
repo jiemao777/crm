@@ -68,7 +68,7 @@ test("the saved customer matrix controls registration and preserves the lead pol
 		const companies = module.get(CompaniesService);
 		const policies = await settings.read(ownerId);
 		const customer = policies.find((policy) => policy.scenario === "CUSTOMER");
-		if (!customer || customer.version !== 0)
+		if (customer?.version !== 0)
 			throw new Error("An unconfigured test customer policy is required");
 		await db.company.create({
 			data: { name, email: `sales@${host}`, customerType: "CUSTOMER", ownerId },

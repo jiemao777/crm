@@ -1251,11 +1251,12 @@ export class CustomerSchedulesService {
 							},
 							select: { id: true, version: true },
 						});
-						if (input.companyId && input.documentIds?.length)
+						const { companyId } = input;
+						if (companyId && input.documentIds?.length)
 							await tx.customerScheduleAttachment.createMany({
 								data: input.documentIds.map((documentId) => ({
 									scheduleId: schedule.id,
-									companyId: input.companyId!,
+									companyId,
 									documentId,
 								})),
 							});

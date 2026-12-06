@@ -107,9 +107,10 @@ export function resolveGuideLinks(
 					entry.stage === link.stage &&
 					entry.step === link.step,
 		);
-		if (matches.length !== 1)
+		const [match] = matches;
+		if (matches.length !== 1 || !match)
 			throw new BadRequestException("销售环节已变更或删除，请刷新并重新选择。");
-		return matches[0]!;
+		return match;
 	});
 	return Array.from(
 		new Map(result.map((link) => [link.stepId, link])).values(),

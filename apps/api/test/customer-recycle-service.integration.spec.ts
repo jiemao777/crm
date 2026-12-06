@@ -852,7 +852,7 @@ test("real recycle service restores once and rejects receipt replay after role r
 				} as CustomerDocumentUploadService);
 				const request = Object.assign(
 					Readable.from([
-						(folderUpload
+						`${(folderUpload
 							? ["folder/first.txt", "folder/second.txt"]
 							: ["test.txt"]
 						)
@@ -860,7 +860,7 @@ test("real recycle service restores once and rejects receipt replay after role r
 								(name) =>
 									`--fixture\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: text/plain\r\n\r\ncontent\r\n`,
 							)
-							.join("") + "--fixture--\r\n",
+							.join("")}--fixture--\r\n`,
 					]),
 					{
 						headers: {

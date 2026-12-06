@@ -176,15 +176,26 @@ describe("workspace access", () => {
 			accessMember: { findUnique: assignment },
 			accessRole: { findMany: roles },
 		});
-		const session = { user: { id: "owner" }, session: { id: "session" } } as Session;
-		const sessionRead = spyOn(auth.api, "getSession").mockResolvedValue(session);
+		const session = {
+			user: { id: "owner" },
+			session: { id: "session" },
+		} as Session;
+		const sessionRead = spyOn(auth.api, "getSession").mockResolvedValue(
+			session,
+		);
 		try {
-			const middleware = new AuthMiddleware(database, new AccessService(database));
+			const middleware = new AuthMiddleware(
+				database,
+				new AccessService(database),
+			);
 			const createContext = () =>
 				new TrpcContext().create({ req: { headers: {} } } as never);
 			const invoke = (ctx: BaseTrpcContext, path: string) =>
 				middleware.use({
-					ctx, path, type: "query", next: async () => ({ ok: true, data: null }),
+					ctx,
+					path,
+					type: "query",
+					next: async () => ({ ok: true, data: null }),
 				} as never);
 			const ctx = await createContext();
 			const results = await Promise.allSettled([
@@ -193,13 +204,17 @@ describe("workspace access", () => {
 				invoke(ctx, "partnerReviews.decide"),
 			]);
 			expect(results.map(({ status }) => status)).toEqual([
-				"fulfilled", "fulfilled", "rejected",
+				"fulfilled",
+				"fulfilled",
+				"rejected",
 			]);
 			expect(sessionRead).toHaveBeenCalledTimes(2);
 			for (const read of [member, user, policy, assignment, roles])
 				expect(read).toHaveBeenCalledTimes(1);
 			disabledAt = new Date();
-			await expect(invoke(await createContext(), "partnerReviews.list")).rejects.toBeInstanceOf(ForbiddenException);
+			await expect(
+				invoke(await createContext(), "partnerReviews.list"),
+			).rejects.toBeInstanceOf(ForbiddenException);
 			expect(member).toHaveBeenCalledTimes(2);
 			expect(user).toHaveBeenCalledTimes(2);
 			expect(policy).toHaveBeenCalledTimes(1);

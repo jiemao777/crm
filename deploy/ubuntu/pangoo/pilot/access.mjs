@@ -118,8 +118,8 @@ function response(body, status, headers = {}) {
 }
 
 function onlyToken(raw = "") {
-	const found = raw.split(";").map(value => value.trim()).filter(value => value.startsWith(tokenName + "="));
-	if (found.length !== 1 || !/^[A-Za-z0-9._%+=\/-]{1,2048}$/.test(found[0].slice(tokenName.length + 1))) return null;
+	const found = raw.split(";").map(value => value.trim()).filter(value => value.startsWith(`${tokenName}=`));
+	if (found.length !== 1 || !/^[A-Za-z0-9._%+=/-]{1,2048}$/.test(found[0].slice(tokenName.length + 1))) return null;
 	return found[0];
 }
 
@@ -147,7 +147,7 @@ function check(token) {
 }
 
 async function verifySession(token) {
-	const result = await fetch(api + "/get-session?disableCookieCache=true&disableRefresh=true", {
+	const result = await fetch(`${api}/get-session?disableCookieCache=true&disableRefresh=true`, {
 		headers: { cookie: token }, redirect: "error", signal: AbortSignal.timeout(7000),
 	});
 	if (result.status === 429) throw new VerificationBusy(result.headers);
@@ -190,7 +190,7 @@ Bun.serve({
 				if (!email || !data.get("password")) return response("邮箱或密码无效", 403);
 				const userId = await eligibleId(email);
 				if (!userId) return response("邮箱或密码无效", 403);
-				const result = await fetch(api + "/sign-in/email", {
+				const result = await fetch(`${api}/sign-in/email`, {
 					method: "POST", headers: { "content-type": "application/json", origin: internalOrigin },
 					body: JSON.stringify({ email, password: data.get("password") }), redirect: "error", signal: AbortSignal.timeout(12000),
 				});
@@ -199,10 +199,10 @@ Bun.serve({
 				if (!result.ok) return response("登录失败，请检查邮箱和密码", 403);
 				const user = (await result.json()).user;
 				if (user?.id !== userId || user.email?.toLowerCase() !== email || user.emailVerified !== true) return response("Forbidden", 403);
-				const cookie = result.headers.getSetCookie().find(value => value.startsWith(tokenName + "="));
+				const cookie = result.headers.getSetCookie().find(value => value.startsWith(`${tokenName}=`));
 				const token = cookie && onlyToken(cookie.split(";")[0]);
 				if (!token || !await check(token)) return response("Forbidden", 403);
-				return response(null, 303, { location: "/pangoo", "set-cookie": token + "; Path=/; HttpOnly; Secure; SameSite=Lax" });
+				return response(null, 303, { location: "/pangoo", "set-cookie": `${token}; Path=/; HttpOnly; Secure; SameSite=Lax` });
 			}
 			if (path !== "/check" || req.method !== "GET") return response("Not found", 404);
 			const method = req.headers.get("x-forwarded-method");
@@ -213,7 +213,7 @@ Bun.serve({
 			return response("Unauthorized", 401);
 		} catch (error) {
 			if (error instanceof VerificationBusy)
-				return response("登录核验繁忙，请在 " + error.seconds + " 秒后重试。", 429, { "retry-after": String(error.seconds), "content-type": "text/plain; charset=utf-8" });
+				return response(`登录核验繁忙，请在 ${error.seconds} 秒后重试。`, 429, { "retry-after": String(error.seconds), "content-type": "text/plain; charset=utf-8" });
 			return response("登录服务暂不可用", 503);
 		}
 	},

@@ -65,8 +65,9 @@ export function validateCustomerMonitorOutput(
 						: [null];
 		if (!subgroups.includes(signal.subgroup))
 			throw new Error("Monitor subgroup does not match category");
+		const { dueAt } = signal;
 		if (
-			signal.dueAt &&
+			dueAt &&
 			!facts.facts
 				.filter((row) => signal.evidenceIds.includes(row.id))
 				.some((row) =>
@@ -74,7 +75,7 @@ export function validateCustomerMonitorOutput(
 						(value) =>
 							typeof value === "string" &&
 							/^\d{4}-\d\d-\d\dT/.test(value) &&
-							Date.parse(value) === Date.parse(signal.dueAt!),
+							Date.parse(value) === Date.parse(dueAt),
 					),
 				)
 		)

@@ -16,7 +16,7 @@ import { CustomerSchedulesService } from "../../src/companies/customer-schedules
 import { requireOwnedMailDatabase as requireOwnedCustomerDatabase } from "./owned-mail-database";
 
 export async function verifyCustomerScheduleAttachmentStorage(actor: string) {
-	const database = new URL(process.env.DATABASE_URL ?? "");
+	new URL(process.env.DATABASE_URL ?? "");
 	requireOwnedCustomerDatabase();
 	await verifyAttachmentParentDeletion(actor, "PENDING");
 	await verifyAttachmentParentDeletion(actor, "READY");

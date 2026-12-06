@@ -17,7 +17,7 @@ const rel =
 	"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const xml = new XMLSerializer();
 function unsupported(reason: string): never {
-	throw new UnprocessableEntityException(reason + "，请改用 PDF 或正文报价表");
+	throw new UnprocessableEntityException(`${reason}，请改用 PDF 或正文报价表`);
 }
 type ExportItem = Omit<ExcelItem, "sheetName" | "rowIndex"> & {
 	location: { sheetName: string; rowIndex: number } | null;
@@ -46,7 +46,9 @@ async function objects(zip: JSZip) {
 		.sort();
 	return Promise.all(
 		parts.map(async (n) => {
-			const bytes = await zip.file(n)!.async("nodebuffer");
+			const entry = zip.file(n);
+			if (!entry) unsupported("工作簿结构不受支持");
+			const bytes = await entry.async("nodebuffer");
 			if (
 				n.startsWith("xl/drawings/") &&
 				(/\.vml$/i.test(n) ||
@@ -55,7 +57,7 @@ async function objects(zip: JSZip) {
 					))
 			)
 				unsupported("模板含文本框、图表或其他不支持回填的绘图对象");
-			return n + ":" + createHash("sha256").update(bytes).digest("hex");
+			return `${n}:${createHash("sha256").update(bytes).digest("hex")}`;
 		}),
 	);
 }
@@ -105,9 +107,12 @@ export async function exportExcelQuotation(
 	const links = await part(zip, "xl/_rels/workbook.xml.rels");
 	const perRow = new Map(
 		quote.items
-			.filter((x) => x.location)
+			.filter(
+				(x): x is typeof x & { location: NonNullable<typeof x.location> } =>
+					Boolean(x.location),
+			)
 			.map((x) => [
-				JSON.stringify([x.location!.sheetName, x.location!.rowIndex]),
+				JSON.stringify([x.location.sheetName, x.location.rowIndex]),
 				x,
 			]),
 	);
@@ -220,8 +225,8 @@ export async function exportExcelQuotation(
 						?.textContent?.replace(/[\s$]/g, "")
 						.toUpperCase();
 					const direct = [
-						old.cells.quantity + "*" + old.cells.unitPrice,
-						old.cells.unitPrice + "*" + old.cells.quantity,
+						`${old.cells.quantity}*${old.cells.unitPrice}`,
+						`${old.cells.unitPrice}*${old.cells.quantity}`,
 					].includes(f ?? "");
 					reset(cell, doc, direct ? amount.toString() : null, true, true);
 				} else reset(cell, doc, next, isNumber);
@@ -282,7 +287,7 @@ export async function exportExcelQuotation(
 						const expr = f.textContent?.replace(/\s/g, "").toUpperCase();
 						if (
 							col !== columns.lineTotal ||
-							(expr !== qty + "*" + price && expr !== price + "*" + qty)
+							(expr !== `${qty}*${price}` && expr !== `${price}*${qty}`)
 						)
 							unsupported("新增行中包含无法重定位的公式");
 						f.textContent =

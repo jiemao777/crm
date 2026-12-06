@@ -119,8 +119,14 @@ export default function GuideImportPage() {
 										const contentBase64 = await new Promise<string>(
 											(resolve, reject) => {
 												const reader = new FileReader();
-												reader.onload = () =>
-													resolve(String(reader.result).split(",")[1]!);
+												reader.onload = () => {
+													const encoded = String(reader.result).split(",")[1];
+													if (encoded === undefined) {
+														reject(new Error("读取文件失败"));
+														return;
+													}
+													resolve(encoded);
+												};
 												reader.onerror = () =>
 													reject(new Error("读取文件失败"));
 												reader.readAsDataURL(file);

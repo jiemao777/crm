@@ -179,13 +179,17 @@ export class QuotationsService {
 			items.map((item) => item.quotation),
 			new Date(),
 		);
-		return items.map((item, i) => ({
-			id: item.id,
-			...editableItem(item),
-			sourceLocation:
-				quotationLocation.safeParse(item.sourceLocation).data ?? null,
-			quotation: summaries[i]!,
-		}));
+		return items.map((item, i) => {
+			const quotation = summaries[i];
+			if (!quotation) throw new Error("报价明细缺少对应的报价摘要");
+			return {
+				id: item.id,
+				...editableItem(item),
+				sourceLocation:
+					quotationLocation.safeParse(item.sourceLocation).data ?? null,
+				quotation,
+			};
+		});
 	}
 
 	async detail(id: string, userId: string) {

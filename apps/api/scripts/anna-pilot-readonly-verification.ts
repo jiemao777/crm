@@ -56,7 +56,7 @@ try {
 	};
 	writeFileSync(
 		`${path}/anna-access-readonly-verification.json`,
-		JSON.stringify(result, null, 2) + "\n",
+		`${JSON.stringify(result, null, 2)}\n`,
 	);
 	console.log(JSON.stringify(result));
 } finally {

@@ -108,7 +108,7 @@ export async function readArchivableMailAttachment(
 		);
 	if (row.content.byteLength > limit)
 		throw new BadRequestException(
-			"邮件附件超过" + limit / 1024 / 1024 + " MiB 限制",
+			`邮件附件超过${limit / 1024 / 1024} MiB 限制`,
 		);
 	const name = customerDocumentName.safeParse(row.filename);
 	if (!name.success)

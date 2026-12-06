@@ -154,11 +154,9 @@ export function scopedDatabase(
 											? constrained(effectiveScopes[name], readScope)
 											: readScope;
 								const guarded = selection(model, args, effectiveScopes);
-								if (reading && effectiveScopes[model])
-									guarded.where = constrained(
-										guarded.where,
-										effectiveScopes[model]!,
-									);
+								const readScope = reading && effectiveScopes[model];
+								if (readScope)
+									guarded.where = constrained(guarded.where, readScope);
 								if (
 									["create", "createMany", "createManyAndReturn"].includes(
 										operation,

@@ -345,7 +345,7 @@ function ScheduleForm({
 						: allDay
 							? `${start}T00:00:00Z`
 							: shanghaiTime
-								? start + "+08:00"
+								? `${start}+08:00`
 								: start,
 				);
 				const endsAt = new Date(
@@ -354,7 +354,7 @@ function ScheduleForm({
 						: allDay
 							? `${end}T00:00:00Z`
 							: shanghaiTime
-								? end + "+08:00"
+								? `${end}+08:00`
 								: end,
 				);
 				if (allDay) endsAt.setUTCDate(endsAt.getUTCDate() + 1);
@@ -745,7 +745,7 @@ function ScheduleForm({
 									/>
 								) : (
 									<SearchableSelect
-										id={id + "-company"}
+										id={`${id}-company`}
 										label={zh ? "关联客户" : "Linked customer"}
 										value={selectedCompany?.id ?? ""}
 										selectedLabel={selectedCompany?.name}

@@ -7,7 +7,7 @@ export async function readOperations<T>(
 	params: URLSearchParams,
 	signal: AbortSignal,
 ): Promise<T> {
-	const response = await fetch("/api/pangoo-operations?" + params, {
+	const response = await fetch(`/api/pangoo-operations?${params}`, {
 		signal,
 		cache: "no-store",
 	});

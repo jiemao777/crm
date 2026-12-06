@@ -854,20 +854,18 @@ function HeaderExchangeRates() {
 					{usdValue !== null ? (
 						<span>
 							USD{" "}
-							<strong className="font-semibold">
-								{formatFx(usdValue)}
-							</strong>
+							<strong className="font-semibold">{formatFx(usdValue)}</strong>
 						</span>
 					) : null}
 					{usdValue !== null && eurValue !== null ? (
-						<span className="text-muted-foreground" aria-hidden="true">|</span>
+						<span className="text-muted-foreground" aria-hidden="true">
+							|
+						</span>
 					) : null}
 					{eurValue !== null ? (
 						<span>
 							EUR{" "}
-							<strong className="font-semibold">
-								{formatFx(eurValue)}
-							</strong>
+							<strong className="font-semibold">{formatFx(eurValue)}</strong>
 						</span>
 					) : null}
 				</Link>

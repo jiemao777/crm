@@ -15,7 +15,6 @@ import { customerTaskIsActive } from "@crm/db/customer-task-lifecycle";
 import { paymentPlanInstallments } from "@crm/db/payment-plan-values";
 import { quoteLineTotal } from "@crm/db/quotation-pricing";
 import { isTransactionWriteConflict } from "@crm/db/transaction-conflict";
-import { syncLegacySampleRevision } from "../samples/sample-legacy";
 import {
 	BadRequestException,
 	ConflictException,
@@ -66,6 +65,7 @@ import {
 	guardOrderSampleCreditsForChange,
 	listOrderSampleCreditRequests,
 } from "../receipts/order-sample-credits";
+import { syncLegacySampleRevision } from "../samples/sample-legacy";
 import { shipmentReadWhere } from "../shipments/shipments.scope";
 import {
 	countsByKey,

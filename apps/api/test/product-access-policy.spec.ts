@@ -32,14 +32,27 @@ test("product edit grants do not confer either code edit capability", () => {
 		).toBe(true);
 });
 
-test("every default role ships the full product capability", () => {
+test.each([
+	"access-shared",
+	"access-sales",
+	"access-manager",
+	"access-readonly",
+	"access-legacy",
+])("%s ships the full product capability", (id) => {
 	const expected: AccessGrant[] = RESOURCE_ACTIONS.product.map((action) => ({
 		resource: "product" as const,
 		action,
 		scope: "all" as const,
 	}));
-	for (const role of DEFAULT_ACCESS_ROLES)
-		expect(productGrantsOf(role.grants)).toEqual(expected);
+	const role = DEFAULT_ACCESS_ROLES.find((role) => role.id === id);
+	expect(role && productGrantsOf(role.grants)).toEqual(expected);
+});
+
+test("inquiry operations has no product grants", () => {
+	const role = DEFAULT_ACCESS_ROLES.find(
+		(role) => role.id === "access-inquiry-operations",
+	);
+	expect(role && productGrantsOf(role.grants)).toEqual([]);
 });
 
 test("product catalogue grants reject unsupported record scopes and mail actions", () => {

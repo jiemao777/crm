@@ -132,7 +132,7 @@ describe("authenticated full Nest mail HTTP chain", () => {
 			const response = await fetch(
 				`${fixture.url}/${encodeURIComponent(workspace.result.data.slug)}/mail`,
 				{
-					headers: { cookie: cookie() + "; crm-language=en" },
+					headers: { cookie: `${cookie()}; crm-language=en` },
 					redirect: "manual",
 					signal: AbortSignal.timeout(90000),
 				},

@@ -1,14 +1,14 @@
-import { Prisma, type Db } from "@crm/db";
+import { type Db, Prisma } from "@crm/db";
 import { WORKSPACE_ID } from "@crm/db/workspace";
-import { assignmentBacklogHours, dueSoonHours } from "./model";
 import type {
 	EventPage,
-	InquiryRow,
 	InquiryOrigin,
+	InquiryRow,
 	OperationsEvent,
 	QueueView,
 	Snapshot,
 } from "./model";
+import { assignmentBacklogHours, dueSoonHours } from "./model";
 
 type Tx = Prisma.TransactionClient;
 const pageSize = 10;
@@ -25,10 +25,12 @@ async function dataWindow(tx: Tx) {
 		>`SELECT timezone('UTC',transaction_timestamp()) AS now,
  timezone('UTC',date_trunc('day', timezone('Asia/Shanghai',transaction_timestamp())) AT TIME ZONE 'Asia/Shanghai') AS midnight`,
 	]);
+	const clock = time[0];
+	if (!clock) throw new Error("Missing database clock");
 	return {
 		hours: settings?.overdueHours ?? 24,
 		revision: settings?.reminderRevision ?? 0,
-		...time[0]!,
+		...clock,
 	};
 }
 export async function readQueue(
@@ -56,7 +58,7 @@ export async function readQueue(
 				overdue: Prisma.sql`i.status='ASSIGNED' AND i."assignedAt"<=${overdueCutoff}`,
 				today: Prisma.sql`i."receivedAt">=${midnight} AND i."receivedAt"<${new Date(+midnight + 86400000)}`,
 			};
-			const term = "%" + search.replace(/[\\%_]/g, "\\$&") + "%";
+			const term = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
 			const textMatch = search
 				? Prisma.sql`AND (i."companyName" ILIKE ${term} OR i."customerName" ILIKE ${term} OR i."customerEmail" ILIKE ${term} OR i.request ILIKE ${term} OR m.subject ILIKE ${term})`
 				: Prisma.empty;

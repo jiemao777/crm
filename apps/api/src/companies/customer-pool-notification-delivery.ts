@@ -76,7 +76,7 @@ export async function deliverCustomerPoolNotification(
 		const task = await tx.customerPoolNotification.findUnique({
 			where: { id },
 		});
-		if (!task || task.status !== "PENDING") return null;
+		if (task?.status !== "PENDING") return null;
 		if (!(await eligible(tx, task, now))) {
 			const updated = await tx.customerPoolNotification.updateMany({
 				where: { id, version: task.version, status: "PENDING" },

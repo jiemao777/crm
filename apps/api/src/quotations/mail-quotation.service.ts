@@ -102,7 +102,7 @@ export class MailQuotationService {
 		if (!first) throw new BadRequestException("邮件正文为空");
 		const text =
 			input.scope === "thread"
-				? messages.map((m) => m.label + "\n" + m.text).join("\n\n")
+				? messages.map((m) => `${m.label}\n${m.text}`).join("\n\n")
 				: first.text;
 		return { subject: row.subject, text, messages };
 	}
@@ -178,7 +178,7 @@ export class MailQuotationService {
 				});
 				if (existing)
 					throw new ConflictException(
-						"该邮件正文已导入：" + existing.quoteNumber,
+						`该邮件正文已导入：${existing.quoteNumber}`,
 					);
 				const items = input.items.map(({ excerpt, ...row }, sortOrder) => {
 					const message = locateMailExcerpt(source.messages, excerpt);
@@ -211,9 +211,7 @@ export class MailQuotationService {
 							throw new BadRequestException(
 								"条款引用与当前邮件正文不一致，请重新核对",
 							);
-						return (
-							term.description + "\n" + message.label + " · " + term.excerpt
-						);
+						return `${term.description}\n${message.label} · ${term.excerpt}`;
 					})
 					.join("\n\n");
 				const id = randomUUID();

@@ -156,7 +156,7 @@ export async function persistUploadedCustomerDocumentFolder(
 			companyId,
 			uploadedById,
 			folderId: null,
-			name: manifest.files[index]!.name,
+			name: manifest.files[index]?.name,
 			contentType: file.contentType,
 			byteSize: file.byteSize,
 			sha256: file.sha256,
@@ -178,8 +178,10 @@ export async function persistUploadedCustomerDocumentFolder(
 		relativePath: string;
 	}> = [];
 	for (const [index, directory] of directories.entries()) {
+		const upload = uploads[index];
+		if (!upload) throw new Error("Document folder upload is missing");
 		const document = await persistUploadedCustomerDocument(tx, {
-			...uploads[index]!,
+			...upload,
 			folderId: directory.folderId,
 		});
 		created.push({ ...document, relativePath: directory.relativePath });

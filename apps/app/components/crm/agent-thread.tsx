@@ -265,16 +265,22 @@ function AgentThread({
 	const messages = toTranscript(agent.messages);
 	const inputs = pendingInputs(agent.messages);
 	const question = inputs[0]?.request;
-	const canSkipFacts = inputs.length > 0 && inputs.every(({ request, toolName }) =>
-		toolName === "record_fact" && request.request.kind === "approval" &&
-		request.request.options?.some((option) => option.id === "deny"),
-	);
+	const canSkipFacts =
+		inputs.length > 0 &&
+		inputs.every(
+			({ request, toolName }) =>
+				toolName === "record_fact" &&
+				request.request.kind === "approval" &&
+				request.request.options?.some((option) => option.id === "deny"),
+		);
 	const { locked: threadLocked, ended } = composerState(thread, busy);
 	const needsChoice = Boolean(question && !question.request.allowFreeform);
 	const locked = threadLocked || aiDisabled || (needsChoice && !canSkipFacts);
 
 	const running = busy || thread?.status === "working";
-	const [pauseRequestedFor, setPauseRequestedFor] = useState<string | null>(null);
+	const [pauseRequestedFor, setPauseRequestedFor] = useState<string | null>(
+		null,
+	);
 	const openTurn = activeTurn(agent.view) ?? null;
 	const sessionId = agent.session?.sessionId;
 	const cancelling = Boolean(openTurn && pauseRequestedFor === openTurn.turnId);
@@ -294,9 +300,16 @@ function AgentThread({
 	};
 
 	const ask = (message: string, skipOnly = false) => {
-		if (locked || offline || (skipOnly ? !canSkipFacts : !message.trim())) return;
+		if (locked || offline || (skipOnly ? !canSkipFacts : !message.trim()))
+			return;
 		if (question && !canSkipFacts && files.length) {
-			toast.info(localizeUiText(language, "请先移除附件，再回答助手的问题。", "Remove attachments before answering this question."));
+			toast.info(
+				localizeUiText(
+					language,
+					"请先移除附件，再回答助手的问题。",
+					"Remove attachments before answering this question.",
+				),
+			);
 			return;
 		}
 		const sentFiles = skipOnly ? [] : files;
@@ -333,16 +346,15 @@ function AgentThread({
 			}
 			if (!skipOnly) await agent.send(content);
 		};
-		void submit()
-			.catch((error) => {
-				if (!skipOnly) {
-					setDraft(message);
-					onFilesChange(sentFiles);
-				}
-				toast.error(
-					error instanceof Error ? error.message : t("chat.sendFailed"),
-				);
-			});
+		void submit().catch((error) => {
+			if (!skipOnly) {
+				setDraft(message);
+				onFilesChange(sentFiles);
+			}
+			toast.error(
+				error instanceof Error ? error.message : t("chat.sendFailed"),
+			);
+		});
 	};
 
 	const pickTask = (id: AssistantTaskId, prompt: string) => {
@@ -483,16 +495,35 @@ function AgentThread({
 			{canSkipFacts && !ended ? (
 				<div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-2">
 					<p role="status" className="text-muted-foreground text-xs">
-						{localizeUiText(language, "正在等待写入联系人资料。直接发送新问题会跳过待确认的写入。", "Sending another question skips the pending contact updates.")}
+						{localizeUiText(
+							language,
+							"正在等待写入联系人资料。直接发送新问题会跳过待确认的写入。",
+							"Sending another question skips the pending contact updates.",
+						)}
 					</p>
-					<Button variant="outline" size="sm" disabled={locked || offline} onClick={() => ask("", true)}>
-						{localizeUiText(language, "跳过写入，继续对话", "Skip updates and continue")}
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={locked || offline}
+						onClick={() => ask("", true)}
+					>
+						{localizeUiText(
+							language,
+							"跳过写入，继续对话",
+							"Skip updates and continue",
+						)}
 					</Button>
 				</div>
 			) : (ended || needsChoice) && onNewThread ? (
 				<div className="flex items-center justify-between gap-3 border-t px-5 py-2">
 					<p role="status" className="text-muted-foreground text-xs">
-						{ended ? t("chat.ended") : localizeUiText(language, "助手正在等待你选择上方的选项。", "Choose an option above to continue.")}
+						{ended
+							? t("chat.ended")
+							: localizeUiText(
+									language,
+									"助手正在等待你选择上方的选项。",
+									"Choose an option above to continue.",
+								)}
 					</p>
 					<Button variant="outline" size="sm" onClick={onNewThread}>
 						{t("chat.startNew")}
@@ -526,7 +557,15 @@ function AgentThread({
 								event.preventDefault();
 							}
 						}}
-						placeholder={paused ? localizeUiText(language, "已暂停，可继续或输入新问题", "Paused. Continue or ask a new question.") : copy.placeholder}
+						placeholder={
+							paused
+								? localizeUiText(
+										language,
+										"已暂停，可继续或输入新问题",
+										"Paused. Continue or ask a new question.",
+									)
+								: copy.placeholder
+						}
 						disabled={locked}
 					/>
 					{running ? (
@@ -547,7 +586,15 @@ function AgentThread({
 							size="sm"
 							variant="outline"
 							disabled={locked || offline}
-							onClick={() => ask(localizeUiText(language, "继续刚才的任务。", "Continue the previous task."))}
+							onClick={() =>
+								ask(
+									localizeUiText(
+										language,
+										"继续刚才的任务。",
+										"Continue the previous task.",
+									),
+								)
+							}
 						>
 							{localizeUiText(language, "继续", "Continue")}
 						</Button>

@@ -4,8 +4,8 @@ import JSZip from "jszip";
 import { quotationMailWorkbook } from "../src/google/quotation-mail-document";
 
 test("quotation workbook preserves long Unicode details as text without formulas or external links", async () => {
-	const notes = "中文长备注".repeat(100) + '=HYPERLINK("https://example.test")';
-	const specification = "完整规格".repeat(30) + "😀";
+	const notes = `${"中文长备注".repeat(100)}=HYPERLINK("https://example.test")`;
+	const specification = `${"完整规格".repeat(30)}😀`;
 	const content = await quotationMailWorkbook({
 		quoteNumber: "报价编号".repeat(20),
 		version: 2,

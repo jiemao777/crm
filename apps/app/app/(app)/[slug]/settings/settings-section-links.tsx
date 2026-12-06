@@ -22,7 +22,7 @@ export function SettingsSectionLinks({
 		if (page !== "general") return;
 		function redirectPasswordBookmark() {
 			if (window.location.hash === "#settings-password") {
-				router.replace(url(personalSettingsHome) + "#settings-password");
+				router.replace(`${url(personalSettingsHome)}#settings-password`);
 			}
 		}
 		redirectPasswordBookmark();

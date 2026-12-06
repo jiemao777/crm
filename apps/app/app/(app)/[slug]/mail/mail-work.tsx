@@ -141,47 +141,48 @@ export function MailWorkQueue({
 					{txt("此队列没有事项", "No items in this queue")}
 				</FieldDescription>
 			) : null}
-			{rows.map((row) => (
-				<div key={row.threadId} className="flex flex-wrap items-center gap-2">
-					<Button
-						variant="ghost"
-						onClick={() =>
-							onSelect(
-								row.threadId,
-								focus === "reply" ? row.messageId : undefined,
-							)
-						}
-					>
-						{row.subject || txt("无主题", "No subject")}
-					</Button>
-					<MailStateBadge
-						tone={
-							row.status === "NEEDS_REPLY"
-								? "reply"
-								: row.status === "DONE"
-									? "done"
-									: "waiting"
-						}
-					>
-						{row.status === "NEEDS_REPLY"
-							? txt("待回复", "Needs reply")
-							: row.status === "WAITING"
-								? txt("等待客户", "Waiting")
-								: txt("已完成", "Done")}
-					</MailStateBadge>
-					<span>{row.owner?.name ?? txt("未分配", "Unassigned")}</span>
-					{row.due ? (
-						<MailStateBadge tone="due">
-							{txt("跟进到期", "Follow-up due")}
+			{rows.map((row) => {
+				const reminderAt = row.snoozedUntil || row.followUpAt;
+				return (
+					<div key={row.threadId} className="flex flex-wrap items-center gap-2">
+						<Button
+							variant="ghost"
+							onClick={() =>
+								onSelect(
+									row.threadId,
+									focus === "reply" ? row.messageId : undefined,
+								)
+							}
+						>
+							{row.subject || txt("无主题", "No subject")}
+						</Button>
+						<MailStateBadge
+							tone={
+								row.status === "NEEDS_REPLY"
+									? "reply"
+									: row.status === "DONE"
+										? "done"
+										: "waiting"
+							}
+						>
+							{row.status === "NEEDS_REPLY"
+								? txt("待回复", "Needs reply")
+								: row.status === "WAITING"
+									? txt("等待客户", "Waiting")
+									: txt("已完成", "Done")}
 						</MailStateBadge>
-					) : null}
-					{row.snoozedUntil || row.followUpAt ? (
-						<span>
-							{new Date(row.snoozedUntil ?? row.followUpAt!).toLocaleString()}
-						</span>
-					) : null}
-				</div>
-			))}
+						<span>{row.owner?.name ?? txt("未分配", "Unassigned")}</span>
+						{row.due ? (
+							<MailStateBadge tone="due">
+								{txt("跟进到期", "Follow-up due")}
+							</MailStateBadge>
+						) : null}
+						{reminderAt ? (
+							<span>{new Date(reminderAt).toLocaleString()}</span>
+						) : null}
+					</div>
+				);
+			})}
 			{list.hasNextPage ? (
 				<Button
 					variant="outline"

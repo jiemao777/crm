@@ -49,7 +49,7 @@ export function MailReview({
 		incoterm: d?.incoterm ?? null,
 		items: d?.items.length
 			? d.items.map((i, index) => ({
-					rowKey: "source-" + index,
+					rowKey: `source-${index}`,
 					...i,
 					quantity: i.quantity ?? "",
 					unitPrice: i.unitPrice ?? "",
@@ -129,10 +129,10 @@ export function MailReview({
 						["exchangeRate", "汇率"],
 					] as const
 				).map(([key, label]) => (
-					<label key={key} htmlFor={messageId + "-" + key}>
+					<label key={key} htmlFor={`${messageId}-${key}`}>
 						{label}
 						<Input
-							id={messageId + "-" + key}
+							id={`${messageId}-${key}`}
 							type={
 								key === "quotationDate" || key === "validUntil"
 									? "date"
@@ -186,10 +186,10 @@ export function MailReview({
 							["excerpt", "原文引文"],
 						] as const
 					).map(([k, label]) => (
-						<label key={k} htmlFor={messageId + "-" + row.rowKey + "-" + k}>
+						<label key={k} htmlFor={`${messageId}-${row.rowKey}-${k}`}>
 							{label}
 							<Input
-								id={messageId + "-" + row.rowKey + "-" + k}
+								id={`${messageId}-${row.rowKey}-${k}`}
 								value={row[k] ?? ""}
 								onChange={(e) =>
 									set({
@@ -226,7 +226,7 @@ export function MailReview({
 							...form,
 							items: [
 								...form.items,
-								{ ...blank, rowKey: "added-" + ++nextRow.current },
+								{ ...blank, rowKey: `added-${++nextRow.current}` },
 							],
 						})
 					}

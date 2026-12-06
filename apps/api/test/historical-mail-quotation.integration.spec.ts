@@ -42,7 +42,7 @@ for (const workspace of ["ingcho", "pangoo"].filter(
 			mailboxOwner = randomUUID(),
 			companyId = randomUUID(),
 			recipient = "buyer@example.invalid",
-			email = actor + "@example.invalid";
+			email = `${actor}@example.invalid`;
 		const store = process.env.CUSTOMER_DOCUMENT_STORAGE_DIR;
 		const root = keep
 			? store!
@@ -70,7 +70,7 @@ for (const workspace of ["ingcho", "pangoo"].filter(
 			await db.user.create({
 				data: {
 					id: actor,
-					name: "M4 " + workspace,
+					name: `M4 ${workspace}`,
 					email,
 					emailVerified: true,
 				},
@@ -115,7 +115,7 @@ for (const workspace of ["ingcho", "pangoo"].filter(
 			await db.company.create({
 				data: {
 					id: companyId,
-					name: workspace + " acceptance " + actor.slice(0, 5),
+					name: `${workspace} acceptance ${actor.slice(0, 5)}`,
 					poolState: "PRIVATE",
 					ownerId: actor,
 				},
@@ -133,14 +133,14 @@ for (const workspace of ["ingcho", "pangoo"].filter(
 				data: {
 					rootMessageId: randomUUID(),
 					companyId,
-					subject: workspace + " sample quotation",
+					subject: `${workspace} sample quotation`,
 					firstMessageAt: new Date(),
 					lastMessageAt: new Date(),
 				},
 			});
 			const message = await db.emailMessage.create({
 				data: {
-					rfcMessageId: randomUUID() + "@example.invalid",
+					rfcMessageId: `${randomUUID()}@example.invalid`,
 					threadId: thread.id,
 					syncedByUserId: actor,
 					fromEmail: recipient,
@@ -163,10 +163,10 @@ for (const workspace of ["ingcho", "pangoo"].filter(
 					},
 				},
 			});
-			const name = workspace + "-quotation." + (word ? "docx" : "xlsx");
+			const name = `${workspace}-quotation.${word ? "docx" : "xlsx"}`;
 			const bytes = await readFile(
 				new URL(
-					"../../../docs/plan/historical-quotation-samples/" + name,
+					`../../../docs/plan/historical-quotation-samples/${name}`,
 					import.meta.url,
 				),
 			);
@@ -181,7 +181,7 @@ for (const workspace of ["ingcho", "pangoo"].filter(
 			const missing = await db.emailAttachment.create({
 				data: {
 					messageId: message.id,
-					filename: "missing-" + name,
+					filename: `missing-${name}`,
 					size: bytes.length,
 				},
 			});
@@ -209,7 +209,7 @@ for (const workspace of ["ingcho", "pangoo"].filter(
 			await db.user.create({
 				data: {
 					id: mailboxOwner,
-					email: mailboxOwner + "@example.invalid",
+					email: `${mailboxOwner}@example.invalid`,
 					name: "Shared mailbox owner",
 				},
 			});
@@ -226,7 +226,7 @@ for (const workspace of ["ingcho", "pangoo"].filter(
 				data: {
 					userId: mailboxOwner,
 					provider: "IMAP",
-					email: mailboxOwner + "@example.invalid",
+					email: `${mailboxOwner}@example.invalid`,
 					grants: {
 						create: { recipientId: actor, canRead: true, canDownload: false },
 					},

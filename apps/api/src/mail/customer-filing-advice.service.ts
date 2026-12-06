@@ -178,17 +178,22 @@ export class CustomerFilingAdviceService {
 				},
 			});
 			return {
-				rows: rows.map(({ sourceMessage, ...row }) => ({
-					...row,
-					user: members.find((member) => member.id === row.userId)!,
-					isOwn: row.userId === userId,
-					canReview: row.userId === userId,
-					lastMail: sourceMessage,
-					lastContactAt: row.lastContactAt.toISOString(),
-					reviewedAt: row.reviewedAt?.toISOString() ?? null,
-					createdAt: row.createdAt.toISOString(),
-					updatedAt: row.updatedAt.toISOString(),
-				})),
+				rows: rows.map(({ sourceMessage, ...row }) => {
+					const user = members.find((member) => member.id === row.userId);
+					if (!user)
+						throw new ForbiddenException("没有查看该跟进人建档建议的权限");
+					return {
+						...row,
+						user,
+						isOwn: row.userId === userId,
+						canReview: row.userId === userId,
+						lastMail: sourceMessage,
+						lastContactAt: row.lastContactAt.toISOString(),
+						reviewedAt: row.reviewedAt?.toISOString() ?? null,
+						createdAt: row.createdAt.toISOString(),
+						updatedAt: row.updatedAt.toISOString(),
+					};
+				}),
 				total: verified.length,
 			};
 		});

@@ -13,7 +13,7 @@ export async function requestQuotationExtraction<T>(
 		const response = await fetch(agent.url("/internal/crm/extract-quotation"), {
 			method: "POST",
 			headers: {
-				authorization: "Bearer " + agent.secret,
+				authorization: `Bearer ${agent.secret}`,
 				"content-type": "application/json",
 			},
 			body: JSON.stringify({ mode, text, usageUserId: userId }),
