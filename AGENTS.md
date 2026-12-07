@@ -1,42 +1,11 @@
-# Strict rules - Always review before starting any work
+# AIcrm
 
-You should always check and see if there are any relevant skill files you should review before starting a task e.g. if you're working on better-auth, always review the better auth best practice skill - if you're working on prisma, review your prisma-database-setup skill.
+Before you finish, run `bun run check:rules`, then `check-types` and `test:unit` for every package you touched (`bun run --filter=<api|app|agent|db> check-types`). These encode the mechanical repo rules; fix whatever they report.
 
-Please check below, if you're working on anything related review the rules and let the user know you've read them:
+- Intelligence (model calls, research, enrichment, scoring, identity matching) lives in `apps/agent`. The API only records that something happened, as an `AgentTask` row. Read `apps/agent/node_modules/eve/docs` before writing eve code.
+- Optional configuration removes a capability when it is missing; it never throws (pattern: `apps/agent/agent/lib/capabilities.ts`). Every new env var goes in the root `.env.example` with a note on what it does.
+- Authorization is rechecked server-side, inside the write transaction, against current grants. Mail is private per message (`@crm/db/mail-access`); workspace admins have no mailbox bypass.
+- New UI text is Simplified Chinese. Style through `packages/ui` components and variants, not call-site overrides; never show a status by colour alone.
+- Never add a `Co-Authored-By` trailer to a commit.
 
-## Code Comments
-Do not add code comments to the code you write, ever.
-
-## Design
-Read @docs/design.md
-
-## API:
-Read @docs/api.md
-
-## The research agent (`apps/agent`):
-Read @docs/agent.md
-
-Every piece of intelligence in this repo lives there, not in the API. The
-complete eve documentation ships in `apps/agent/node_modules/eve/docs` and
-matches the installed version — read the relevant guide before writing eve code
-rather than working from memory of the API.
-
-ABSOLUTELY, no coauthoring commits.
-
-## Environment / configuration:
-Read @docs/environment.md
-
-Pangoo Ubuntu replacement, deployment of local changes, or cutover verification: read [the deployment runbook](deploy/ubuntu/pangoo/部署操作手册.md).
-For office Pangoo releases and diagnostics, use noninteractive SSH and the installed passwordless commands. Check the required permissions before a build or database backup. If a command needs a password, report the missing permission without opening a password window or requesting credentials.
-For a new company with empty business data, use [the fresh installation](deploy/ubuntu/new-company/README.md).
-
-On this Windows machine, “Pangoo” means `http://localhost:3300/pangoo` (API 3301) and “Ingcho” means `http://localhost:3201/ingcho` (API 3001). Use these defaults when a workspace is named without an explicit target. The separate Pangoo instance on 3310 has its own database.
-
-There is **one `.env`, at the root of the repo**, and `.env.example` is its
-documentation. If you add a variable, add it to `.env.example` with a note on
-what it does — and if the API reads it, declare it in
-`apps/api/src/config/env.validation.ts` too. Never add a per-package `.env`.
-
-Anything a self-hoster might not have is optional, and the code must work
-without it: a missing key removes a capability, it never throws. See
-`apps/agent/agent/lib/capabilities.ts` for the pattern.
+On this Windows machine "Pangoo" is `http://localhost:3300/pangoo` (API 3301) and "Ingcho" is `http://localhost:3201/ingcho` (API 3001); the Pangoo on 3310 has its own database. Leave mail sending, send queue, auto-sync and background-Agent flags as configured unless the user explicitly authorizes a change. Office Pangoo releases: [deployment runbook](deploy/ubuntu/pangoo/部署操作手册.md), noninteractive SSH only; if a command needs a password, report the missing permission instead of asking for credentials. New company: [fresh installation](deploy/ubuntu/new-company/README.md).

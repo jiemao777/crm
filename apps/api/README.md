@@ -22,8 +22,7 @@ install that signs in through its own identity provider on **Settings → SSO**
 needs neither. With them, register
 `http://localhost:3001/api/auth/callback/google` as an authorised redirect URI.
 `src/config/env.validation.ts` is the full list of what this process reads;
-[`docs/environment.md`](../../docs/environment.md) explains where the file is
-found.
+root `.env.example` documents every variable.
 
 Bun is the runtime, not just the package manager: `@crm/db` and `@crm/auth`
 ship TypeScript sources, so `tsc`/`node` cannot run this app directly. `tsc` is

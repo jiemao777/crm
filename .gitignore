@@ -57,3 +57,6 @@ docker-compose.override.yml
 NUL
 /apps/api/.task-c-sales-ui-fixture*/
 /apps/app/.admin-step1-retained/
+
+__pycache__/
+generated-images/

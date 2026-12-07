@@ -58,8 +58,8 @@ request-response: close the browser and it keeps going.
 The API deliberately has no intelligence in it at all. NestJS reports that *something
 happened* — a thread was ingested, a company was created, an attendee is unknown — by
 writing a row to a queue. The agent leases that row and decides what it means. A Nest
-service that calls an enrichment API is treated as a bug, and
-[`docs/api.md`](./docs/api.md) explains the outage that made that a rule.
+service that calls an enrichment API is treated as a bug and rejected by
+`bun run check:rules`.
 
 The rule the agent itself never breaks: **nothing about a person is guessed.** No tool
 accepts a confidence score, because a model asked to grade its own certainty will, and
@@ -177,8 +177,6 @@ being bolted onto the front of your message. Set `AGENT_BRIDGE_SECRET` to the sa
 value in both processes to turn it on. Without it the tab reports that it is not
 configured, and the agent carries on running its own schedule.
 
-[`docs/agent.md`](./docs/agent.md) is the full write-up.
-
 ## The stack
 
 A [Turborepo](https://turborepo.dev) monorepo on [Bun](https://bun.com), deployed on
@@ -217,10 +215,10 @@ reproduces the view.
 
 Written up where the work happens, not in a style guide:
 
-- **Intelligence never lives in the API** ([docs/api.md](./docs/api.md)). Nest reports
+- **Intelligence never lives in the API.** Nest reports
   that something happened; the agent decides what it means. Two copies of an identity
   matcher once drifted until one matched every employer on earth.
-- **`packages/ui` is the only source of UI** ([docs/design.md](./docs/design.md)). No
+- **`packages/ui` is the only source of UI.** No
   overriding styles at the call site.
 - **One workspace is not a multi-tenant security boundary.** Workspace/member
   records use a fixed workspace ID. Membership, roles and resource checks exist,

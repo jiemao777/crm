@@ -67,8 +67,7 @@ openssl rand -base64 32   # -> BETTER_AUTH_SECRET
 This package is a library and never loads an env file of its own; it reads
 whatever `process.env` its host process has, and `src/env.ts` imports
 `@crm/env/load` so the repo-root `.env` is picked up even when the Better Auth
-CLI loads `auth.ts` directly. See
-[`docs/environment.md`](../../docs/environment.md).
+CLI loads `auth.ts` directly.
 
 Create an OAuth client in the Google Cloud console and add
 `<API_URL>/api/auth/callback/google` — `http://localhost:3001/api/auth/callback/google`

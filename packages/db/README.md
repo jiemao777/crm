@@ -26,8 +26,8 @@ bun run db:generate        # generate Prisma Client
 bun run db:deploy          # apply the migrations
 ```
 
-`DATABASE_URL` comes from the **repo-root `.env`**, loaded by `@crm/env` — see
-[`docs/environment.md`](../../docs/environment.md). `src/client.ts` imports
+`DATABASE_URL` comes from the **repo-root `.env`**, loaded by `@crm/env`.
+`src/client.ts` imports
 `@crm/env/load` before reading it, and `prisma.config.ts` does the same so the
 CLI works without any app running.
 

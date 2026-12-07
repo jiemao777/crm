@@ -9,8 +9,6 @@ Slack. If we're aligned on the change, we're happy to burn our tokens on the imp
 Please don't have AI expand a one-paragraph idea into a formal proposal. The paragraph was the
 useful part.
 
-Submit changes as a PR adding a `.txt` or `.md` file to the [`adrs/`](./adrs/) folder.
-
 If you'd rather just send the code, that's fine too — but lead with why, and keep the diff small
 enough that a person can hold it in their head.
 
@@ -93,11 +91,8 @@ wait on a run in another workflow.
 The repo has opinions, and they're written down where the work happens rather than in a style
 guide:
 
-- [`AGENTS.md`](./AGENTS.md) — the rules that apply to everything, and where the others live.
-- [`docs/design.md`](./docs/design.md) — UI. Short version: `packages/ui` is the only place
-  components come from, and you don't override its styles at the call site.
-- [`docs/api.md`](./docs/api.md) — logging, tRPC, caching, and why intelligence never lives in the
-  API.
+- [`AGENTS.md`](./AGENTS.md) — the core repository rules.
+- [`tools/quality/repo-rules.mjs`](./tools/quality/repo-rules.mjs) — mechanical checks enforced by `bun run check:rules` (and `bun run lint`).
 
 Two that are worth stating here because they explain most review comments:
 
