@@ -14,7 +14,10 @@ import {
 } from "@crm/ui/components/list-workspace";
 import { SimpleTable, SimpleTableRow } from "@crm/ui/components/simple-table";
 import { TableCell } from "@crm/ui/components/table";
-import { TablePagination } from "@crm/ui/components/table-pagination";
+import {
+	TablePagination,
+	type TablePaginationLabels,
+} from "@crm/ui/components/table-pagination";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -50,7 +53,7 @@ export const supplierPaginationLabels = {
 	jump: "跳至",
 	total: (total: string) => `共 ${total} 条`,
 	perPage: (size: number) => `${size} 条/页`,
-};
+} satisfies TablePaginationLabels;
 
 export function SupplierList() {
 	const trpc = useTRPC();
@@ -66,7 +69,7 @@ export function SupplierList() {
 		dir: "desc",
 	});
 	const [page, setPage] = useState(1);
-	const [pageSize, setPageSize] = useState(20);
+	const [pageSize, setPageSize] = useState(50);
 	const [create, setCreate] = useState(false);
 	const [exporting, setExporting] = useState(false);
 	const input = {
@@ -240,8 +243,10 @@ export function SupplierList() {
 						))}
 					</SimpleTable>
 					<TablePagination
+						variant="pages"
 						page={page}
 						pageSize={pageSize}
+						pageSizes={[10, 20, 30, 40, 50, 100]}
 						total={total}
 						totalPages={Math.max(1, Math.ceil(total / pageSize))}
 						onPageChange={setPage}
