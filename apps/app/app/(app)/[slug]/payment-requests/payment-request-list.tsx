@@ -38,6 +38,8 @@ import { PurchaseSelect } from "../purchase-orders/purchase-ui";
 
 type Source = "current" | "fumeng" | "all";
 
+const pageSizes = [10, 20, 30, 40, 50, 100];
+
 export function PaymentRequestList() {
 	const trpc = useTRPC();
 	const url = useWorkspaceUrl();
@@ -48,7 +50,7 @@ export function PaymentRequestList() {
 	const [status, setStatus] = useState<PaymentRequestStatus | "all">("all");
 	const [kind, setKind] = useState<PaymentRequestKind | "all">("all");
 	const [page, setPage] = useState(1);
-	const [pageSize, setPageSize] = useState(20);
+	const [pageSize, setPageSize] = useState(50);
 	const list = useQuery({
 		...trpc.paymentRequests.list.queryOptions({
 			q,
@@ -245,8 +247,10 @@ export function PaymentRequestList() {
 						))}
 					</SimpleTable>
 					<TablePagination
+						variant="pages"
 						page={page}
 						pageSize={pageSize}
+						pageSizes={pageSizes}
 						total={list.data.total}
 						totalPages={Math.max(1, Math.ceil(list.data.total / pageSize))}
 						onPageChange={setPage}
