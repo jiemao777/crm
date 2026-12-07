@@ -41,7 +41,7 @@ export function LogisticsList() {
 	const [source, setSource] = useState<Source>("current");
 	const [q, setQ] = useState("");
 	const [page, setPage] = useState(1);
-	const [pageSize, setPageSize] = useState(20);
+	const [pageSize, setPageSize] = useState(50);
 	const list = useQuery({
 		...trpc.shipments.logisticsList.queryOptions({
 			source,
@@ -135,8 +135,10 @@ export function LogisticsList() {
 						))}
 					</SimpleTable>
 					<TablePagination
+						variant="pages"
 						page={page}
 						pageSize={pageSize}
+						pageSizes={[10, 20, 30, 40, 50, 100]}
 						total={list.data.total}
 						totalPages={Math.max(1, Math.ceil(list.data.total / pageSize))}
 						onPageChange={setPage}
