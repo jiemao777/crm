@@ -164,49 +164,15 @@ export function dealsNavigation(
 	];
 }
 
-export type SupplierNavigationAccess = {
-	suppliers?: boolean;
-	purchaseOrders?: boolean;
-	shipments?: boolean;
-	paymentRequests?: boolean;
-	payables?: boolean;
-	logistics?: boolean;
-};
-
-export function supplierNavigation(
-	access: SupplierNavigationAccess = {},
-): RailMenuEntry[] {
-	const supplierList = {
-		href: "/suppliers",
-		title: "nav.supplierList",
-	} as const;
-	const entries: Array<RailMenuEntry & { visible?: boolean }> = [
-		{
-			...supplierList,
-			visible: access.suppliers,
-		},
-		{
-			href: "/purchase-orders",
-			title: "nav.purchaseOrders",
-			visible: access.purchaseOrders,
-		},
-		{ href: "/shipments", title: "nav.shipments", visible: access.shipments },
-		{
-			href: "/payment-requests",
-			title: "nav.paymentRequests",
-			visible: access.paymentRequests,
-		},
-		{
-			href: "/finance/payables",
-			title: "nav.payables",
-			visible: access.payables,
-		},
-		{ href: "/logistics", title: "nav.logistics", visible: access.logistics },
+export function supplierNavigation(): RailMenuEntry[] {
+	return [
+		{ href: "/suppliers", title: "nav.supplierList" },
+		{ href: "/purchase-orders", title: "nav.purchaseOrders" },
+		{ href: "/shipments", title: "nav.shipments" },
+		{ href: "/payment-requests", title: "nav.paymentRequests" },
+		{ href: "/finance/payables", title: "nav.payables" },
+		{ href: "/logistics", title: "nav.logistics" },
 	];
-	const visibleEntries = entries
-		.filter((entry) => entry.visible)
-		.map(({ visible, ...entry }) => entry);
-	return visibleEntries.length ? visibleEntries : [supplierList];
 }
 
 export const administrationGroups = [

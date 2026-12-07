@@ -93,7 +93,13 @@ async function handler(request: Request): Promise<Response> {
 	if (
 		request.method === "GET" &&
 		upstream.status === 200 &&
-		/^\/api\/mail\/attachments\/[^/]+$/.test(url.pathname) &&
+		(/^\/api\/mail\/attachments\/[^/]+$/.test(url.pathname) ||
+			/^\/api\/(payment-request|supplier)-documents\/[^/]+\/[^/]+$/.test(
+				url.pathname,
+			) ||
+			/^\/api\/customer-documents\/(private|public)\/[^/]+\/[^/]+$/.test(
+				url.pathname,
+			)) &&
 		url.searchParams.get("preview") === "1" &&
 		url.searchParams.get("format") === "base64" &&
 		responseHeaders.get("content-type")?.toLowerCase() === "application/pdf"

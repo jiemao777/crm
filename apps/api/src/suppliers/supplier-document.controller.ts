@@ -57,7 +57,7 @@ export class SupplierDocumentController {
 					setMailFileHeaders(
 						{ filename: document.name, mimeType: document.mimeType, size },
 						response,
-						false,
+						request.query.preview === "1",
 					);
 					await pipeline(stream, response);
 				},

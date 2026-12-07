@@ -233,7 +233,7 @@ export class PaymentRequestsService {
 						where: { voidedAt: null },
 						select: { amount: true },
 					},
-					_count: { select: { orders: true } },
+					_count: { select: { orders: true, documents: true } },
 				},
 				orderBy: resolveOrderBy<
 					Prisma.PaymentRequestOrderByWithRelationInput[]
@@ -269,6 +269,7 @@ export class PaymentRequestsService {
 					dueDate: day(row.dueDate),
 					reason: row.reason,
 					orderCount: row._count.orders,
+					documentCount: row._count.documents,
 					owner:
 						owners.get(row.ownerId ?? "") ??
 						(row.legacySource

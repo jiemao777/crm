@@ -17,6 +17,7 @@ import { TablePagination } from "@crm/ui/components/table-pagination";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import { AttachmentCount } from "@/components/attachment-count";
 import { useTablePaginationLabels } from "@/components/data-table/localized-data-table";
 import {
 	type PaymentRequestKind,
@@ -221,6 +222,7 @@ export function PaymentRequestList() {
 											)}
 										>
 											{row.legacyNumber ?? row.requestNumber}
+											<AttachmentCount count={row.documentCount} />
 										</Link>
 									</Button>
 								</TableCell>

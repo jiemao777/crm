@@ -79,23 +79,8 @@ describe("primary rail", () => {
 		]);
 	});
 
-	test("moves supplier-side work into its own entry under read grants", () => {
-		expect(supplierNavigation()).toEqual([
-			{ href: "/suppliers", title: "nav.supplierList" },
-		]);
-		expect(supplierNavigation({ purchaseOrders: true })).toEqual([
-			{ href: "/purchase-orders", title: "nav.purchaseOrders" },
-		]);
-		expect(
-			supplierNavigation({
-				suppliers: true,
-				purchaseOrders: true,
-				shipments: true,
-				paymentRequests: true,
-				payables: true,
-				logistics: true,
-			}).map(({ href }) => href),
-		).toEqual([
+	test("shows every supplier-side entry; pages enforce their own read grants", () => {
+		expect(supplierNavigation().map(({ href }) => href)).toEqual([
 			"/suppliers",
 			"/purchase-orders",
 			"/shipments",

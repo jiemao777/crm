@@ -20,6 +20,10 @@ import Link from "next/link";
 import { type ReactNode, useDeferredValue, useId, useState } from "react";
 import { toast } from "sonner";
 import {
+	AttachmentPreview,
+	type AttachmentPreviewItem,
+} from "@/components/attachment-preview";
+import {
 	paymentRequestActionLabels,
 	paymentRequestKindLabels,
 	purchaseStatusLabels,
@@ -384,34 +388,44 @@ function DocumentsCard({ request }: { request: Detail }) {
 						{ header: "操作" },
 					]}
 				>
-					{request.documents.map((document) => (
-						<SimpleTableRow key={document.id}>
-							<TableCell>
-								<a
-									className="break-all text-primary underline-offset-4 hover:underline"
-									href={`/api/payment-request-documents/${encodeURIComponent(request.id)}/${encodeURIComponent(document.id)}`}
-								>
-									{document.name}
-								</a>
-							</TableCell>
-							<TableCell>{fileSize(document.byteSize)}</TableCell>
-							<TableCell>{document.createdBy?.name ?? "—"}</TableCell>
-							<TableCell>
-								{document.createdAt.slice(0, 16).replace("T", " ")}
-							</TableCell>
-							<TableCell>
-								{request.canManageDocuments ? (
-									<Button
-										variant="link"
-										size="sm"
-										onClick={() => setConfirm(document.id)}
-									>
-										删除
-									</Button>
-								) : null}
-							</TableCell>
-						</SimpleTableRow>
-					))}
+					{(() => {
+						const previewItems: AttachmentPreviewItem[] = request.documents.map(
+							(item) => ({
+								filename: item.name,
+								mimeType: item.mimeType,
+								url: `/api/payment-request-documents/${encodeURIComponent(request.id)}/${encodeURIComponent(item.id)}`,
+							}),
+						);
+						return request.documents.map((document, index) => (
+							<SimpleTableRow key={document.id}>
+								<TableCell>
+									<AttachmentPreview
+										filename={document.name}
+										mimeType={document.mimeType}
+										url={`/api/payment-request-documents/${encodeURIComponent(request.id)}/${encodeURIComponent(document.id)}`}
+										items={previewItems}
+										initialIndex={index}
+									/>
+								</TableCell>
+								<TableCell>{fileSize(document.byteSize)}</TableCell>
+								<TableCell>{document.createdBy?.name ?? "—"}</TableCell>
+								<TableCell>
+									{document.createdAt.slice(0, 16).replace("T", " ")}
+								</TableCell>
+								<TableCell>
+									{request.canManageDocuments ? (
+										<Button
+											variant="link"
+											size="sm"
+											onClick={() => setConfirm(document.id)}
+										>
+											删除
+										</Button>
+									) : null}
+								</TableCell>
+							</SimpleTableRow>
+						));
+					})()}
 				</SimpleTable>
 			) : (
 				<ListEmpty title="还没有附件" />

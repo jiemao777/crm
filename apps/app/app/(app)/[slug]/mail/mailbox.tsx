@@ -131,6 +131,10 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
+import {
+	AttachmentPreview,
+	type AttachmentPreviewItem,
+} from "@/components/attachment-preview";
 import { CustomerDocumentMailArchive } from "@/components/crm/customer-document-mail-archive";
 import {
 	MailQuotationPanel,
@@ -163,7 +167,6 @@ import { useWorkspaceSlug, useWorkspaceUrl } from "@/lib/use-workspace-url";
 import { CreateCompanySheet } from "../companies/create-company-sheet";
 import type { ComposeDraft, ComposeHandle } from "./compose-dialog";
 import { InquiryMailBar } from "./inquiries/inquiry-mail-bar";
-import { MailAttachmentPreview } from "./mail-attachment-preview";
 import { MailAutomationDialog } from "./mail-automation-dialog";
 import { MailContactCard } from "./mail-contact-card";
 import { MailCustomerCreate } from "./mail-customer-create";
@@ -248,6 +251,11 @@ function MailMessageAttachments({
 		message.attachments ?? [],
 	);
 	if (!files.length) return null;
+	const previewItems: AttachmentPreviewItem[] = files.map((item) => ({
+		filename: item.filename,
+		mimeType: item.mimeType,
+		url: `/api/mail/attachments/${encodeURIComponent(item.id)}`,
+	}));
 	return (
 		<section data-slot="mail-message-attachments">
 			<h3>
@@ -258,13 +266,15 @@ function MailMessageAttachments({
 				)}
 			</h3>
 			<div data-slot="mail-attachment-list">
-				{files.map((attachment) => (
+				{files.map((attachment, index) => (
 					<MailAttachment
 						key={attachment.id}
 						attachment={attachment}
 						onImport={onImport}
 						canDownload={canDownload}
 						company={company}
+						previewItems={previewItems}
+						index={index}
 					/>
 				))}
 			</div>
@@ -277,10 +287,14 @@ function MailAttachment({
 	canDownload = true,
 	company,
 	onImport,
+	previewItems,
+	index,
 }: {
 	canDownload?: boolean;
 	onImport?: (id: string, filename: string) => void;
 	company?: { id: string; poolState: "PRIVATE" | "PUBLIC" } | null;
+	previewItems: readonly AttachmentPreviewItem[];
+	index: number;
 	attachment: {
 		id: string;
 		filename: string;
@@ -312,10 +326,12 @@ function MailAttachment({
 					纳入报价库
 				</Button>
 			)}
-			<MailAttachmentPreview
+			<AttachmentPreview
 				filename={attachment.filename}
 				mimeType={attachment.mimeType}
 				url={url}
+				items={previewItems}
+				initialIndex={index}
 				className="max-w-56 hover:text-foreground"
 			/>
 			{attachment.size ? (

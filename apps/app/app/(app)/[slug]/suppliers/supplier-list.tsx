@@ -19,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AttachmentCount } from "@/components/attachment-count";
 import { PartnerReviewList } from "@/components/partner-review-list";
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
 import { useAccess } from "@/lib/use-access";
@@ -215,7 +216,10 @@ export function SupplierList() {
 								<TableCell>{row.code}</TableCell>
 								<TableCell>
 									<Button variant="link" asChild>
-										<Link href={url(`/suppliers/${row.id}`)}>{row.name}</Link>
+										<Link href={url(`/suppliers/${row.id}`)}>
+											{row.name}
+											<AttachmentCount count={row.documentCount} />
+										</Link>
 									</Button>
 								</TableCell>
 								<TableCell>{supplierStatusLabel(row.status)}</TableCell>

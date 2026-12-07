@@ -81,7 +81,7 @@ function PdfPage({
 	);
 }
 
-export function MailPdfPreview({
+export function PdfPreview({
 	url,
 	filename,
 }: {

@@ -2,11 +2,15 @@ import { expect, test } from "bun:test";
 import type { Db } from "@crm/db";
 import type { AccessGrant } from "@crm/db/access-policy";
 import { AccessService } from "../src/access/access.service";
+import { supplierListInput } from "../src/suppliers/suppliers.contracts";
+import { SuppliersService } from "../src/suppliers/suppliers.service";
 
-function fixture(
+function fixtureDb(
 	grants: Array<{ resource: string; action: string; scope: string }>,
+	models: Record<string, unknown> = {},
 ) {
 	const known: Record<string, unknown> = {
+		...models,
 		$queryRaw: async () => [{ available: false }],
 		member: { findUnique: async () => ({ role: "member" }) },
 		user: { findUnique: async () => ({ disabledAt: null }) },
@@ -32,8 +36,11 @@ function fixture(
 	known.$transaction = async (
 		callback: (value: typeof tx) => Promise<unknown>,
 	) => callback(tx);
-	const db = tx as unknown as Db;
-	return new AccessService(db);
+	return tx as unknown as Db;
+}
+
+function fixture(grants: AccessGrant[]) {
+	return new AccessService(fixtureDb(grants));
 }
 
 const supplierMaintainer: AccessGrant[] = [
@@ -46,6 +53,40 @@ const supplierMaintainer: AccessGrant[] = [
 	{ resource: "payment_request", action: "read", scope: "own" },
 	{ resource: "payment_request", action: "update", scope: "own" },
 ];
+
+test.each([false, true])(
+	"supplier lists select attachment counts only with document read access (%s)",
+	async (canReadDocuments) => {
+		const grants = [...supplierMaintainer];
+		if (canReadDocuments)
+			grants.push({
+				resource: "supplier_document",
+				action: "read",
+				scope: "all",
+			});
+		const suppliers = new SuppliersService(
+			fixtureDb(grants, {
+				supplier: {
+					findMany: async ({ select }: { select: { _count: unknown } }) => {
+						expect(select._count).toEqual(
+							canReadDocuments ? { select: { documents: true } } : false,
+						);
+						return [{ id: "supplier", _count: { documents: 3 } }];
+					},
+					count: async () => 1,
+					groupBy: async () => [],
+				},
+			}),
+		);
+		const result = await suppliers.list("actor", supplierListInput.parse({}));
+		expect(result.rows).toHaveLength(1);
+		expect(result.rows[0]?.documentCount).toBe(canReadDocuments ? 3 : null);
+		expect(result.rows[0]).not.toHaveProperty("_count");
+		await expect(
+			suppliers.document("actor", "supplier", "doc"),
+		).rejects.toThrow("没有读取供应商附件的权限");
+	},
+);
 
 test("workspace supplier directory access adds only the supplier read grant", async () => {
 	const previous = process.env.SUPPLIER_DIRECTORY_READ_FOR_MEMBERS;

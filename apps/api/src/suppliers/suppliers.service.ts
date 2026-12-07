@@ -104,6 +104,7 @@ const documentFields = {
 	title: true,
 	name: true,
 	documentType: true,
+	mimeType: true,
 	byteSize: true,
 	legacySource: true,
 } satisfies Prisma.SupplierDocumentSelect;
@@ -227,14 +228,18 @@ export class SuppliersService {
 	constructor(@InjectDatabase() private readonly db: Db) {}
 
 	async list(userId: string, input: ListInput) {
-		await authorize(this.db, userId, "supplier", "read");
+		const grants = await authorize(this.db, userId, "supplier", "read");
+		const canReadDocuments = has(grants, "supplier_document", "read");
 		const where = supplierWhere(input);
 		const [rows, total, statuses, sources] = await Promise.all([
 			this.db.supplier.findMany({
 				where,
 				orderBy: supplierOrder(input),
 				...paginate(input),
-				select: supplierListFields,
+				select: {
+					...supplierListFields,
+					_count: canReadDocuments && { select: { documents: true } },
+				},
 			}),
 			this.db.supplier.count({ where }),
 			this.db.supplier.groupBy({
@@ -249,7 +254,10 @@ export class SuppliersService {
 			}),
 		]);
 		return {
-			rows,
+			rows: rows.map(({ _count, ...row }) => ({
+				...row,
+				documentCount: canReadDocuments ? _count.documents : null,
+			})),
 			total,
 			facetCounts: {
 				status: countsByKey(statuses, "status"),

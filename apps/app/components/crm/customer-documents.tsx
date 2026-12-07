@@ -27,6 +27,10 @@ import { SimpleTable, SimpleTableRow } from "@crm/ui/components/simple-table";
 import { TableCell } from "@crm/ui/components/table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import {
+	AttachmentPreview,
+	type AttachmentPreviewItem,
+} from "@/components/attachment-preview";
 import { useLanguage } from "@/lib/i18n";
 import { localeFor } from "@/lib/i18n-core";
 import { useTRPC } from "@/lib/trpc/client";
@@ -835,7 +839,20 @@ function CustomerDocumentList({
 									{ header: zh ? localizeUiText(language, "操作") : "Actions" },
 								]}
 							>
-								{data.rows.map((document) => (
+								{(() => {
+									const canPreviewDocuments =
+										data.storageAvailable &&
+										canDownload &&
+										(publicPool || recordAccess.can("download"));
+									const previewItems: AttachmentPreviewItem[] =
+										canPreviewDocuments
+											? data.rows.map((item) => ({
+													filename: item.name,
+													mimeType: item.contentType,
+													url: `/api/customer-documents/${publicPool ? "public" : "private"}/${encodeURIComponent(companyId)}/${encodeURIComponent(item.id)}`,
+												}))
+											: [];
+									return data.rows.map((document, index) => (
 									<SimpleTableRow key={document.id}>
 										<TableCell>
 											<Checkbox
@@ -879,7 +896,20 @@ function CustomerDocumentList({
 											/>
 										</TableCell>
 										<TableCell>
-											<DocumentFileName name={document.name} />
+											{canPreviewDocuments ? (
+												<AttachmentPreview
+													filename={document.name}
+													mimeType={document.contentType}
+													url={`/api/customer-documents/${publicPool ? "public" : "private"}/${encodeURIComponent(companyId)}/${encodeURIComponent(document.id)}`}
+													items={previewItems}
+													initialIndex={index}
+													triggerContent={
+														<DocumentFileName name={document.name} />
+													}
+												/>
+											) : (
+												<DocumentFileName name={document.name} />
+											)}
 										</TableCell>
 										<TableCell>
 											{document.folder ? (
@@ -939,7 +969,8 @@ function CustomerDocumentList({
 											)}
 										</TableCell>
 									</SimpleTableRow>
-								))}
+									));
+								})()}
 							</SimpleTable>
 							{!data.rows.length ? (
 								<p>

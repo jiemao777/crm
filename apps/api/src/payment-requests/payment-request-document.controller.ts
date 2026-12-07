@@ -9,6 +9,7 @@ import {
 	NotFoundException,
 	Param,
 	Post,
+	Query,
 	Req,
 	Res,
 	ServiceUnavailableException,
@@ -101,6 +102,7 @@ export class PaymentRequestDocumentController {
 	@Get(":id/:documentId")
 	async download(
 		@Param() params: unknown,
+		@Query("preview") preview: unknown,
 		@Res() response: Response,
 		@Session() session: UserSession<typeof auth> | null,
 	) {
@@ -125,7 +127,7 @@ export class PaymentRequestDocumentController {
 					setMailFileHeaders(
 						{ filename: document.name, mimeType: document.mimeType, size },
 						response,
-						false,
+						preview === "1",
 					);
 					await pipeline(stream, response);
 				},

@@ -185,15 +185,10 @@ function useNavigationModel() {
 			access.can("product", "read"),
 			access.can("company", "read") || access.can("customer_pool", "read"),
 		).map((entry) => ({ href: entry.href, label: t(entry.title) })),
-		"nav.suppliers": supplierNavigation({
-			suppliers: access.can("supplier", "read"),
-			purchaseOrders: readable("purchase_order"),
-			shipments: readable("shipment"),
-			paymentRequests:
-				readable("payment_request") || readable("supplier_payment"),
-			payables: readable("finance_report"),
-			logistics: readable("logistics"),
-		}).map((entry) => ({ href: entry.href, label: t(entry.title) })),
+		"nav.suppliers": supplierNavigation().map((entry) => ({
+			href: entry.href,
+			label: t(entry.title),
+		})),
 		"nav.administration": administrationNavigation(access.can, isAdmin).map(
 			(entry) => ({
 				href: entry.href,

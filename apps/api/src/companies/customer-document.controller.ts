@@ -11,6 +11,7 @@ import {
 	HttpCode,
 	Param,
 	Post,
+	Query,
 	Res,
 	ServiceUnavailableException,
 	UnauthorizedException,
@@ -196,8 +197,16 @@ export class CustomerDocumentController {
 		@Param("documentId") documentId: string,
 		@Session() session: UserSession<typeof auth> | null,
 		@Res() response: Response,
+		@Query("preview") preview?: unknown,
 	) {
-		return this.download(companyId, documentId, session, response, false);
+		return this.download(
+			companyId,
+			documentId,
+			preview === "1",
+			session,
+			response,
+			false,
+		);
 	}
 
 	@Get("public/:companyId/:documentId")
@@ -207,13 +216,22 @@ export class CustomerDocumentController {
 		@Param("documentId") documentId: string,
 		@Session() session: UserSession<typeof auth> | null,
 		@Res() response: Response,
+		@Query("preview") preview?: unknown,
 	) {
-		return this.download(companyId, documentId, session, response, true);
+		return this.download(
+			companyId,
+			documentId,
+			preview === "1",
+			session,
+			response,
+			true,
+		);
 	}
 
 	private async download(
 		companyId: string,
 		documentId: string,
+		preview: boolean,
 		session: UserSession<typeof auth> | null,
 		response: Response,
 		publicPool: boolean,
@@ -266,7 +284,7 @@ export class CustomerDocumentController {
 							size,
 						},
 						response,
-						false,
+						preview,
 					);
 					await pipeline(stream, response, { signal: cancellation.signal });
 				},

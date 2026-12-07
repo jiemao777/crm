@@ -32,6 +32,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import {
+	AttachmentPreview,
+	type AttachmentPreviewItem,
+} from "@/components/attachment-preview";
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
 import { useAccess } from "@/lib/use-access";
 import { useWorkspaceUrl } from "@/lib/use-workspace-url";
@@ -53,6 +57,55 @@ type Editor =
 	| { kind: "contact"; row?: Contact }
 	| { kind: "bank"; row?: Bank };
 type Deletion = { name: string; run: () => Promise<void> };
+
+function SupplierDocumentRow({
+	document,
+	supplierId,
+	canDownload,
+	previewItems,
+	index,
+}: {
+	document: SupplierDetailRow["documents"][number];
+	supplierId: string;
+	canDownload: boolean;
+	previewItems: readonly AttachmentPreviewItem[];
+	index: number;
+}) {
+	const label = document.title || document.name;
+	const url = `/api/supplier-documents/${encodeURIComponent(supplierId)}/${encodeURIComponent(document.id)}`;
+	return (
+		<SimpleTableRow>
+			<TableCell>
+				{canDownload ? (
+					<AttachmentPreview
+						label={label}
+						filename={document.name}
+						mimeType={document.mimeType}
+						url={url}
+						items={previewItems}
+						initialIndex={index}
+					/>
+				) : (
+					label
+				)}
+			</TableCell>
+			<TableCell>
+				{document.documentType === "business_license" ? "营业执照" : "其他附件"}
+			</TableCell>
+			<TableCell>
+				{canDownload ? (
+					<Button variant="outline" size="sm" asChild>
+						<a href={url} download={document.name}>
+							下载附件
+						</a>
+					</Button>
+				) : (
+					"—"
+				)}
+			</TableCell>
+		</SimpleTableRow>
+	);
+}
 
 const contactFields = [
 	["name", "姓名", "text", true],
@@ -500,29 +553,28 @@ export function SupplierDetail({ id }: { id: string }) {
 												{ header: "操作" },
 											]}
 										>
-											{supplier.documents.map((row) => (
-												<SimpleTableRow key={row.id}>
-													<TableCell>{row.title || row.name}</TableCell>
-													<TableCell>
-														{row.documentType === "business_license"
-															? "营业执照"
-															: "其他附件"}
-													</TableCell>
-													<TableCell>
-														{access.can("supplier_document", "download") ? (
-															<Button variant="outline" size="sm" asChild>
-																<a
-																	href={`/api/supplier-documents/${encodeURIComponent(id)}/${encodeURIComponent(row.id)}`}
-																>
-																	下载附件
-																</a>
-															</Button>
-														) : (
-															"—"
-														)}
-													</TableCell>
-												</SimpleTableRow>
-											))}
+										{(() => {
+											const previewItems: AttachmentPreviewItem[] =
+												supplier.documents.map((item) => ({
+													label: item.title || item.name,
+													filename: item.name,
+													mimeType: item.mimeType,
+													url: `/api/supplier-documents/${encodeURIComponent(id)}/${encodeURIComponent(item.id)}`,
+												}));
+											return supplier.documents.map((row, index) => (
+												<SupplierDocumentRow
+													key={row.id}
+													document={row}
+													supplierId={id}
+													canDownload={access.can(
+														"supplier_document",
+														"download",
+													)}
+													previewItems={previewItems}
+													index={index}
+												/>
+											));
+										})()}
 										</SimpleTable>
 									)}
 								</TabsContent>
