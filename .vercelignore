@@ -8,7 +8,7 @@
 # reader's own machine.
 #
 # Vercel's own environment variables are the only source of configuration for a
-# deployment. See docs/environment.md.
+# deployment.
 .env
 .env.*
 
@@ -29,4 +29,3 @@ dist
 
 # Nothing here affects the build.
 docs/images
-adrs

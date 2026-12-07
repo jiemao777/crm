@@ -6,7 +6,8 @@
 	"scripts": {
 		"build": "turbo run build",
 		"dev": "turbo run dev",
-		"lint": "turbo run lint",
+		"lint": "turbo run lint && bun run check:rules",
+		"check:rules": "node tools/quality/repo-rules.mjs",
 		"format": "biome format --write .",
 		"check-types": "turbo run check-types",
 		"test": "bun run test:unit && bun run test:integration",

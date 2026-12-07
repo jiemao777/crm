@@ -52,6 +52,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -81,6 +83,8 @@ jobs:
       - run: bun run check-types
 
       - run: bun run lint
+        env:
+          REPO_RULES_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
       - run: bun run test:unit
 

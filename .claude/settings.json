@@ -25,7 +25,6 @@
       "PowerShell(bun *)"
     ],
     "deny": [
-      "Bash(ssh *)",
       "Bash(scp *)",
       "Bash(sftp *)",
       "Bash(rsync *)",

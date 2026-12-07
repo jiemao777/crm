@@ -19,6 +19,7 @@ const workspaces = {
 	"packages/env": ["src", "test"],
 	"packages/ui": ["src", "test"],
 	"tools/local-runtime": ["."],
+	"tools/quality": ["."],
 };
 
 export function testFiles(integration) {

@@ -55,17 +55,20 @@ def cache_fonts(src, dst):
     cache = dst / ".frontend-fonts"
     cache.mkdir(exist_ok=True)
     faces = {}
-    for css in sorted((assets / "css").glob("*.css")):
+    stylesheets = [*assets.glob("css/*.css"), *assets.glob("chunks/*.css")]
+    for css in sorted(stylesheets, key=lambda path: path.name):
         for face in re.findall(r"@font-face\s*\{[^}]+\}", css.read_text(encoding="utf-8")):
-            if not re.search(r"""font-family:\s*["']?Geist Mono["']?\s*;""", face):
+            if not re.search(r"""font-family:\s*(["']?)Geist Mono\1\s*[;}]""", face):
                 continue
-            match = re.search(r"url\(/_next/static/media/([A-Za-z0-9.-]+\.woff2)\)", face)
+            match = re.search(r"""url\((["']?)(?:/_next/static/media/|\.\./media/)([A-Za-z0-9._-]+\.woff2)\1\)""", face)
             require(match, "Expected a locally served Geist Mono font")
-            filename = match[1]
+            filename = match[2]
+            require(".." not in filename, "Invalid Geist Mono font filename")
             font = cache / filename
             shutil.copyfile(assets / "media" / filename, font)
             subset = "latin" if ".p." in filename else "other"
-            face = face.replace(match[0], f"url({font})").replace("src:url(", "\nsrc: url(")
+            face = face.replace(match[0], f"url({font.as_posix()})").replace(")format(", ") format(")
+            face = face.replace("src:url(", "\nsrc: url(")
             faces[filename] = f"/* {subset} */\n{face}"
     require(any(".p." in name for name in faces), "Preloaded Geist Mono font missing")
     url = "https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap"
@@ -121,7 +124,8 @@ def build(dst):
     subprocess.run([*cmd, "build", "--webpack"], cwd=app, env=env, check=True)
     version = build_id(dst)
     routes = json.loads((app / DIST / "server/app-paths-manifest.json").read_text())
-    require("/api/pangoo-operations/route" in routes and any(k.startswith("/api/mail-pending/") for k in routes), "Office routes missing")
+    pending = (app / "app/api/mail-pending").is_dir()
+    require("/api/pangoo-operations/route" in routes and (not pending or any(k.startswith("/api/mail-pending/") for k in routes)), "Office routes missing")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
