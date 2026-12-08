@@ -77,12 +77,44 @@ export const formatTrpcError: TRPCErrorFormatter<object, CrmErrorShape> = ({
 	path,
 }) => {
 	if (path?.startsWith("pdfTools.")) {
+		if (
+			path === "pdfTools.startOcr" &&
+			error.code === "BAD_REQUEST" &&
+			issuesIn(error.cause)?.some(
+				(issue) =>
+					Array.isArray(issue.path) && ["start", "end"].includes(issue.path[0]),
+			)
+		) {
+			const { stack, ...data } = shape.data;
+			return { ...shape, message: "OCR_PAGE_LIMIT", data };
+		}
+		if (
+			error.code === "BAD_REQUEST" &&
+			issuesIn(error.cause) &&
+			(path === "pdfTools.organize" || path === "pdfTools.split")
+		) {
+			const { stack, ...data } = shape.data;
+			return { ...shape, message: "PAGE_PLAN_INVALID", data };
+		}
+		const invalidField =
+			path === "pdfTools.saveEdits" &&
+			issuesIn(error.cause)?.some(
+				(issue) =>
+					Array.isArray(issue.path) &&
+					issue.path[0] === "edits" &&
+					issue.path[1] === "formValues",
+			);
 		const message =
 			PDF_TOOL_ERROR_CODES.find((code) => code === shape.message) ??
 			(error.code === "UNAUTHORIZED" || error.code === "FORBIDDEN"
 				? "SOURCE_FORBIDDEN"
 				: error.code === "BAD_REQUEST"
-					? "PDF_DAMAGED"
+					? invalidField
+						? "FORM_VALUE_INVALID"
+						: path === "pdfTools.signatures.create" ||
+								path === "pdfTools.seals.create"
+							? "IMAGE_INVALID"
+							: "PDF_DAMAGED"
 					: "PDF_TOOL_DISABLED");
 		const { stack, ...data } = shape.data;
 		if (

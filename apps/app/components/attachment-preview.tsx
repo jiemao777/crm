@@ -15,12 +15,12 @@ import Image from "next/image";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { localizeUiText } from "@/lib/ui-text";
-import type { PdfToolAttachmentKind } from "@crm/db/pdf-tools-contracts";
+import type { PdfToolSendKind } from "@crm/db/pdf-tools-contracts";
 import { SendToPdfTools } from "./pdf-editor/send-to-pdf-tools";
 import { PdfPreview } from "./pdf-preview";
 
 export type AttachmentPreviewItem = {
-	pdfSource?: { kind: PdfToolAttachmentKind; documentId: string };
+	pdfSource?: { kind: PdfToolSendKind; documentId: string };
 	filename: string;
 	label?: string;
 	mimeType: string | null;

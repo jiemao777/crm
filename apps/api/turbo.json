@@ -11,7 +11,7 @@
 		},
 		"trpc:generate": {
 			"dependsOn": ["^build"],
-			"inputs": ["src/**/*.ts"],
+			"inputs": ["src/**/*.ts", "scripts/generate-trpc.mjs"],
 			"outputs": ["src/generated/**"]
 		},
 		"dev": {

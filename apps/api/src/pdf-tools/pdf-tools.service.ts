@@ -1,5 +1,18 @@
+import {
+	PdfToolSeals,
+	activeSeal,
+	requireSealAccess,
+	sealAccess,
+	sealRoot,
+} from "./pdf-tool-seals";
 import type { Db, Prisma } from "@crm/db";
 import {
+	PDF_TOOL_MAX_SIGNATURES,
+	PDF_OCR_KIND,
+	PDF_OCR_MAX_PAGES,
+	PDF_TOOL_ERROR_CODES,
+	pdfOcrInput,
+	type PdfOcrResult,
 	PDF_EDIT_MAX_IMAGE_BYTES,
 	PDF_EDIT_MAX_TOTAL_IMAGE_BYTES,
 	pdfEditDocument,
@@ -11,17 +24,31 @@ import {
 	type pdfToolSendInput,
 } from "@crm/db/pdf-tools-contracts";
 import { isTransactionWriteConflict } from "@crm/db/transaction-conflict";
+import { readWorkspaceAiEnabled } from "@crm/db/settings";
+import { addOcrLayer } from "./engine/ocr";
+import { ocrAgentAvailable, dispatchOcr } from "./pdf-ocr-bridge";
 import { WORKSPACE_ID } from "@crm/db/workspace";
 import { Inject, Injectable } from "@nestjs/common";
 import type { z } from "zod";
 import {
 	customerDocumentStorageRoot,
 	deleteCustomerDocumentStorage,
+	writeCustomerDocument,
 } from "../companies/customer-document-storage";
 import { requireWorkspaceRole } from "../crm/access";
 import { InjectDatabase } from "../database/database.constants";
 import { PDF_ENGINE, type PdfEngine } from "./pdf-engine.port";
-import { pdfSource, savePdfAttachment } from "./pdf-tool-sources";
+import {
+	signatureImage,
+	signatureMetadata,
+	signatureOwner,
+	signatureRoot,
+} from "./pdf-tool-signatures";
+import {
+	mailPdfSource,
+	pdfSource,
+	savePdfAttachment,
+} from "./pdf-tool-sources";
 import {
 	externalFailure,
 	PDF_TOOL_MAX_BYTES,
@@ -98,34 +125,56 @@ export class PdfToolsService {
 		@InjectDatabase() private readonly db: Db,
 		@Inject(PDF_ENGINE) private readonly engine: PdfEngine,
 	) {}
-	async capabilities() {
+	readonly seals = new PdfToolSeals((userId, run) =>
+		this.transaction(userId, run),
+	);
+
+	async capabilities(userId?: string) {
 		const enabled = !!pdfStorageRoot();
 		const editingEnabled =
 			enabled && !!(await this.engine.loadCjkFont().catch(() => null));
 		return {
+			...(enabled && userId
+				? await this.transaction(userId, (tx) => sealAccess(tx, userId))
+				: { seals: false, manageSeals: false }),
 			enabled,
 			editingEnabled,
+			ocr: editingEnabled && (await ocrAgentAvailable()),
 			organize: enabled,
+			signatures: enabled,
+			forms: enabled,
+			removeImage: enabled,
 			redaction: editingEnabled && (await this.engine.redactionAvailable()),
 			retentionDays: retentionDays(),
 			maxBytes: PDF_TOOL_MAX_BYTES,
 			maxPages: PDF_TOOL_MAX_PAGES,
 		};
 	}
-	private async transaction<T>(userId: string, run: (tx: Tx) => Promise<T>) {
+	private async transaction<T>(
+		userId: string,
+		run: (
+			tx: Tx,
+			onRollback: (cleanup: () => Promise<unknown>) => void,
+		) => Promise<T>,
+		timeout?: number,
+	) {
 		requirePdfStorage();
 		for (let attempt = 1; ; attempt++) {
+			let rollback: (() => Promise<unknown>) | undefined;
 			try {
 				return await this.db.$transaction(
 					async (tx) => {
 						await requireWorkspaceRole(tx, userId).catch((error) => {
 							throw externalFailure(error, "SOURCE_FORBIDDEN");
 						});
-						return run(tx);
+						return run(tx, (cleanup) => {
+							rollback = cleanup;
+						});
 					},
-					{ isolationLevel: "Serializable" },
+					{ isolationLevel: "Serializable", timeout },
 				);
 			} catch (error) {
+				await rollback?.();
 				if (attempt >= 4 || !isTransactionWriteConflict(error)) throw error;
 			}
 		}
@@ -144,6 +193,179 @@ export class PdfToolsService {
 		if (!Number.isInteger(inspection.pageCount) || inspection.pageCount < 1)
 			throw new PdfToolFailure("PDF_DAMAGED");
 		return inspection;
+	}
+	async startOcr(userId: string, input: z.output<typeof pdfOcrInput>) {
+		if (!(await this.capabilities()).ocr)
+			throw new PdfToolFailure("OCR_UNAVAILABLE");
+		const resolve = (tx: Tx) =>
+			checkedSource(tx, userId, {
+				fileId: input.fileId,
+				sha256: input.baseSha256,
+			});
+		const base = await this.transaction(userId, resolve);
+		const end = input.end ?? base.pageCount - 1;
+		if (
+			end < input.start ||
+			end >= base.pageCount ||
+			end - input.start + 1 > PDF_OCR_MAX_PAGES
+		)
+			throw new PdfToolFailure("OCR_PAGE_LIMIT");
+		const bytes = await readPdf(requirePdfStorage(), base, "FILE_NOT_FOUND");
+		if ((await this.inspect(bytes)).signed && !input.acknowledgeSignatureLoss)
+			throw new PdfToolFailure("PDF_SIGNED");
+		const task = await this.transaction(userId, async (tx) => {
+			await resolve(tx);
+			if (!(await readWorkspaceAiEnabled(tx)))
+				throw new PdfToolFailure("OCR_UNAVAILABLE");
+			await touch(tx, userId, base.id);
+			const where = {
+				userId,
+				pdfFileId: base.id,
+				kind: PDF_OCR_KIND,
+				finishedAt: null,
+			};
+			const pending = await tx.agentTask.findFirst({
+				where,
+				select: { id: true },
+			});
+			if (pending) return pending;
+			return tx.agentTask.create({
+				data: {
+					...where,
+					reason: "PDF 文字识别",
+					dueAt: new Date(),
+					ocrRequest: { ...input, end },
+				},
+				select: { id: true },
+			});
+		});
+		void dispatchOcr().catch(() => {});
+		return task;
+	}
+	async ocrStatus(userId: string, fileId: string) {
+		return this.transaction(userId, async (tx) => {
+			await fileFor(tx, userId, fileId);
+			const task = await tx.agentTask.findFirst({
+				where: { userId, pdfFileId: fileId, kind: PDF_OCR_KIND },
+				orderBy: { createdAt: "desc" },
+			});
+			if (!task) return null;
+			const request = pdfOcrInput.parse(task.ocrRequest);
+			const state = task.finishedAt
+				? task.outcome === "completed"
+					? "completed"
+					: task.outcome === "cancelled"
+						? "cancelled"
+						: "failed"
+				: task.startedAt
+					? "processing"
+					: "queued";
+			return {
+				id: task.id,
+				start: request.start,
+				end: request.end!,
+				force: request.force,
+				state,
+				current: Math.max(
+					1,
+					(task.ocrPage ?? request.start) - request.start + 1,
+				),
+				total: request.end! - request.start + 1,
+				error:
+					PDF_TOOL_ERROR_CODES.find((code) => code === task.outcome) ??
+					"OCR_FAILED",
+			};
+		});
+	}
+	async cancelOcr(userId: string, taskId: string) {
+		return this.transaction(userId, async (tx) => {
+			const where = { id: taskId, userId, kind: PDF_OCR_KIND };
+			const task = await tx.agentTask.findFirst({ where });
+			if (!task?.pdfFileId) throw new PdfToolFailure("FILE_NOT_FOUND");
+			await fileFor(tx, userId, task.pdfFileId);
+			await tx.agentTask.updateMany({
+				where: { ...where, finishedAt: null },
+				data: { finishedAt: new Date(), outcome: "cancelled" },
+			});
+			return { id: taskId };
+		});
+	}
+	private async activeOcr(tx: Tx, userId: string, id: string, attempt: number) {
+		const task = await tx.agentTask.findFirst({
+			where: {
+				id,
+				kind: PDF_OCR_KIND,
+				userId,
+				attempts: attempt,
+				startedAt: { not: null },
+				leasedUntil: { gt: new Date() },
+				finishedAt: null,
+			},
+		});
+		if (!task?.pdfFileId) throw new PdfToolFailure("FILE_NOT_FOUND");
+		if (!(await readWorkspaceAiEnabled(tx)))
+			throw new PdfToolFailure("OCR_UNAVAILABLE");
+		const request = pdfOcrInput.parse(task.ocrRequest);
+		const file = await checkedSource(tx, userId, {
+			fileId: task.pdfFileId,
+			sha256: request.baseSha256,
+		});
+		return { file, request };
+	}
+	async ocrSource(id: string, attempt: number) {
+		const task = await this.db.agentTask.findFirst({
+			where: { id, kind: PDF_OCR_KIND },
+			select: { userId: true },
+		});
+		if (!task?.userId) throw new PdfToolFailure("FILE_NOT_FOUND");
+		const userId = task.userId;
+		const { file, request } = await this.transaction(userId, (tx) =>
+			this.activeOcr(tx, userId, id, attempt),
+		);
+		return {
+			bytes: await readPdf(requirePdfStorage(), file, "FILE_NOT_FOUND"),
+			request,
+			userId,
+		};
+	}
+	async finishOcr(id: string, attempt: number, result: PdfOcrResult) {
+		const { bytes, request, userId } = await this.ocrSource(id, attempt);
+		if (
+			result.length !== request.end! - request.start + 1 ||
+			result.some((p, i) => p.page !== request.start + i)
+		)
+			throw new PdfToolFailure("OCR_INVALID_RESULT");
+		const font = await this.engine.loadCjkFont();
+		if (!font) throw new PdfToolFailure("OCR_UNAVAILABLE");
+		const output = await addOcrLayer(bytes, result, font).catch((error) => {
+			throw externalFailure(error, "OCR_FAILED");
+		});
+		return storePdf(requirePdfStorage(), output, (blob) =>
+			this.transaction(userId, async (tx) => {
+				const { file } = await this.activeOcr(tx, userId, id, attempt);
+				await tx.agentTask.update({
+					where: { id, finishedAt: null, attempts: attempt },
+					data: { finishedAt: new Date(), outcome: "completed" },
+				});
+				await touch(tx, userId, file.id);
+				return tx.pdfToolFile.create({
+					data: {
+						...owned(userId),
+						...blob,
+						name: file.name.replace(/\.pdf$/i, "") + "（文字识别）.pdf",
+						sourceKind: "ocr",
+						parentId: file.id,
+						pageCount: file.pageCount,
+						contentType: "application/pdf",
+						attachmentKind: file.attachmentKind,
+						sourceDocumentId: file.sourceDocumentId,
+						sourceSha256: file.sourceSha256,
+						sourceLabel: file.sourceLabel,
+					},
+					select: { id: true },
+				});
+			}),
+		);
 	}
 	async upload(userId: string, file: StoredPdf & { name: string }) {
 		const root = requirePdfStorage();
@@ -183,11 +405,23 @@ export class PdfToolsService {
 					...owned(userId),
 					id: input.cursor ? { lt: input.cursor } : undefined,
 				},
-				select: metadata,
+				select: {
+					...metadata,
+					ocrTasks: {
+						where: { userId, kind: PDF_OCR_KIND, finishedAt: null },
+						take: 1,
+						select: { id: true },
+					},
+				},
 				orderBy: { id: "desc" },
 				take: input.limit + 1,
 			});
-			const items = rows.slice(0, input.limit).map(present);
+			const items = rows
+				.slice(0, input.limit)
+				.map(({ ocrTasks, ...row }) => ({
+					...present(row),
+					ocrPending: ocrTasks.length > 0,
+				}));
 			return {
 				items,
 				nextCursor:
@@ -238,6 +472,85 @@ export class PdfToolsService {
 		});
 		return { bytes, name: current.name };
 	}
+	async pageImages(userId: string, id: string) {
+		const { bytes } = await this.download(userId, id);
+		return this.engine.pageImages(bytes).catch((error) => {
+			throw externalFailure(error, "PDF_DAMAGED");
+		});
+	}
+	async formFields(userId: string, id: string) {
+		const { bytes } = await this.download(userId, id);
+		return this.engine.formFields(bytes).catch((error) => {
+			throw externalFailure(error, "PDF_DAMAGED");
+		});
+	}
+	async listSignatures(userId: string) {
+		return this.transaction(userId, (tx) =>
+			tx.pdfToolSignature.findMany({
+				where: { ...signatureOwner(userId), deletedAt: null },
+				select: signatureMetadata,
+				orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+			}),
+		);
+	}
+	async createSignature(
+		userId: string,
+		input: { name: string; dataUrl: string },
+	) {
+		const root = signatureRoot();
+		const { bytes, ...image } = signatureImage(input);
+		return storePdf(root, bytes, (file) =>
+			this.transaction(userId, async (tx) => {
+				const owner = signatureOwner(userId);
+				if (
+					(await tx.pdfToolSignature.count({
+						where: { ...owner, deletedAt: null },
+					})) >= PDF_TOOL_MAX_SIGNATURES
+				)
+					throw new PdfToolFailure("SIGNATURE_LIMIT");
+				return tx.pdfToolSignature.create({
+					data: { ...owner, ...file, ...image },
+					select: signatureMetadata,
+				});
+			}),
+		);
+	}
+	async signaturePng(userId: string, id: string) {
+		const root = signatureRoot();
+		const row = await this.transaction(userId, async (tx) => {
+			const where = { id, ...signatureOwner(userId), deletedAt: null };
+			const updated = await tx.pdfToolSignature.updateMany({
+				where,
+				data: { lastUsedAt: new Date() },
+			});
+			if (!updated.count) throw new PdfToolFailure("FILE_NOT_FOUND");
+			return tx.pdfToolSignature.findFirstOrThrow({ where });
+		});
+		return {
+			bytes: await readPdf(root, row, "FILE_NOT_FOUND"),
+			name: row.name + ".png",
+		};
+	}
+	async deleteSignature(userId: string, id: string) {
+		const root = signatureRoot(),
+			where = { id, ...signatureOwner(userId) };
+		const row = await this.transaction(userId, async (tx) => {
+			const found = await tx.pdfToolSignature.findFirst({ where });
+			if (!found) throw new PdfToolFailure("FILE_NOT_FOUND");
+			await tx.pdfToolSignature.update({
+				where,
+				data: { deletedAt: new Date() },
+			});
+			return found;
+		});
+		await deleteCustomerDocumentStorage(root, row.storageKey);
+		await this.transaction(userId, (tx) =>
+			tx.pdfToolSignature.deleteMany({
+				where: { ...where, deletedAt: { not: null } },
+			}),
+		);
+		return { id };
+	}
 	async getEditSession(userId: string, id: string) {
 		return this.transaction(userId, async (tx) => {
 			await touch(tx, userId, id);
@@ -247,13 +560,21 @@ export class PdfToolsService {
 			});
 			if (file.sourceKind !== "edit")
 				return { fileId: id, sha256: file.sha256, elements: [] };
+			const edits = pdfEditDocument.parse(file.edits);
+			if (
+				edits.elements.some((el) => el.kind === "seal") &&
+				!(await sealAccess(tx, userId)).seals
+			)
+				return { fileId: id, sha256: file.sha256, elements: [] };
 			if (!file.parentId) throw new PdfToolFailure("FILE_NOT_FOUND");
 			await touch(tx, userId, file.parentId);
 			const parent = await fileFor(tx, userId, file.parentId);
 			return {
 				fileId: parent.id,
 				sha256: parent.sha256,
-				elements: pdfEditDocument.parse(file.edits).elements,
+				elements: edits.elements,
+				...(edits.formValues && { formValues: edits.formValues }),
+				...(edits.flattenForm && { flattenForm: true }),
 			};
 		});
 	}
@@ -262,17 +583,24 @@ export class PdfToolsService {
 		input: z.output<typeof pdfToolSendInput>,
 	) {
 		const root = requirePdfStorage();
-		const resolve = (tx: Tx) =>
-			pdfSource(tx, userId, input.kind, input.documentId);
+		const resolve = async (tx: Tx) =>
+			input.kind === "emailAttachment"
+				? mailPdfSource(tx, userId, input.documentId)
+				: pdfSource(tx, userId, input.kind, input.documentId);
 		const source = await this.transaction(userId, resolve);
-		const bytes = await readPdf(attachmentRoot(), source, "SOURCE_GONE");
+		const bytes =
+			source.kind === "emailAttachment"
+				? source.bytes
+				: await readPdf(attachmentRoot(), source, "SOURCE_GONE");
 		const { pageCount } = await this.inspect(bytes);
 		return storePdf(root, bytes, (file) =>
 			this.transaction(userId, async (tx) => {
 				const current = await resolve(tx);
 				if (
 					current.sha256 !== file.sha256 ||
-					current.storageKey !== source.storageKey
+					(current.kind !== "emailAttachment" &&
+						source.kind !== "emailAttachment" &&
+						current.storageKey !== source.storageKey)
 				)
 					throw new PdfToolFailure("FILE_CHANGED");
 				return present(
@@ -300,16 +628,22 @@ export class PdfToolsService {
 		input: z.output<typeof pdfToolSaveEditsInput>,
 	) {
 		const root = requirePdfStorage();
-		const base = await this.transaction(userId, (tx) =>
-			fileFor(tx, userId, input.fileId),
-		);
+		const placements = input.edits.elements.filter((el) => el.kind === "seal");
+		const base = await this.transaction(userId, async (tx) => {
+			if (placements.length) await requireSealAccess(tx, userId, "seals");
+			return fileFor(tx, userId, input.fileId);
+		});
 		if (base.sha256 !== input.baseSha256)
 			throw new PdfToolFailure("FILE_CHANGED");
 		const bytes = await readPdf(root, base, "FILE_NOT_FOUND");
 		let imageBytes = 0;
 		for (const element of input.edits.elements) {
 			if (element.page >= base.pageCount)
-				throw new PdfToolFailure("ELEMENT_OUT_OF_PAGE");
+				throw new PdfToolFailure(
+					element.kind === "removeImage"
+						? "IMAGE_NOT_FOUND"
+						: "ELEMENT_OUT_OF_PAGE",
+				);
 			if (element.kind === "image") {
 				const data = element.dataUrl.slice(element.dataUrl.indexOf(",") + 1);
 				const size = Buffer.from(data, "base64").length;
@@ -330,43 +664,102 @@ export class PdfToolsService {
 		const fontBytes = await this.engine.loadCjkFont().catch((error) => {
 			throw externalFailure(error, "PDF_EDITING_UNAVAILABLE");
 		});
-		if (!fontBytes) throw new PdfToolFailure("PDF_EDITING_UNAVAILABLE");
-		const edited = await this.engine
-			.applyPdfEdits(bytes, input.edits, {
-				fontBytes,
-				redactDpi: input.redactDpi,
-				acknowledgeSignatureLoss: input.acknowledgeSignatureLoss,
-				maxPages: PDF_TOOL_MAX_PAGES,
-			})
-			.catch((error) => {
-				throw externalFailure(error, "PDF_DAMAGED");
-			});
-		return storePdf(root, edited, (file) =>
-			this.transaction(userId, async (tx) => {
-				const current = await fileFor(tx, userId, input.fileId);
-				if (current.sha256 !== input.baseSha256)
-					throw new PdfToolFailure("FILE_CHANGED");
-				await touch(tx, userId, current.id);
-				return present(
-					await tx.pdfToolFile.create({
-						data: {
-							...owned(userId),
-							...file,
-							sourceKind: "edit",
-							parentId: current.id,
-							attachmentKind: current.attachmentKind,
-							sourceDocumentId: current.sourceDocumentId,
-							sourceLabel: current.sourceLabel,
-							sourceSha256: current.sourceSha256,
-							pageCount: current.pageCount,
-							contentType: "application/pdf",
-							edits: input.edits,
-							name: current.name.replace(/\.pdf$/i, "") + "（已编辑）.pdf",
-						},
-						select: metadata,
-					}),
+		if (
+			!fontBytes &&
+			input.edits.elements.some((e) => e.kind !== "removeImage")
+		)
+			throw new PdfToolFailure("PDF_EDITING_UNAVAILABLE");
+		const render = (sealImages?: ReadonlyMap<string, Uint8Array>) =>
+			this.engine
+				.applyPdfEdits(bytes, input.edits, {
+					fontBytes,
+					sealImages,
+					redactDpi: input.redactDpi,
+					acknowledgeSignatureLoss: input.acknowledgeSignatureLoss,
+					maxPages: PDF_TOOL_MAX_PAGES,
+				})
+				.catch((error) => {
+					throw externalFailure(error, "PDF_DAMAGED");
+				});
+		const saveOutput = async (tx: Tx, file: StoredPdf) => {
+			const current = await fileFor(tx, userId, input.fileId);
+			if (current.sha256 !== input.baseSha256)
+				throw new PdfToolFailure("FILE_CHANGED");
+			await touch(tx, userId, current.id);
+			return present(
+				await tx.pdfToolFile.create({
+					data: {
+						...owned(userId),
+						...file,
+						sourceKind: "edit",
+						parentId: current.id,
+						attachmentKind: current.attachmentKind,
+						sourceDocumentId: current.sourceDocumentId,
+						sourceLabel: current.sourceLabel,
+						sourceSha256: current.sourceSha256,
+						pageCount: current.pageCount,
+						contentType: "application/pdf",
+						edits: input.edits,
+						name: current.name.replace(/\.pdf$/i, "") + "（已编辑）.pdf",
+					},
+					select: metadata,
+				}),
+			);
+		};
+		if (!placements.length) {
+			return storePdf(root, await render(), (file) =>
+				this.transaction(userId, (tx) => saveOutput(tx, file)),
+			);
+		}
+		return this.transaction(
+			userId,
+			async (tx, onRollback) => {
+				await requireSealAccess(tx, userId, "seals");
+				const images = new Map<string, Uint8Array>();
+				const names = new Map<string, string>();
+				for (const id of new Set(placements.map((el) => el.sealId))) {
+					const row = await activeSeal(tx, id);
+					images.set(id, await readPdf(sealRoot(), row, "SEAL_NOT_FOUND"));
+					names.set(id, row.name);
+				}
+				const rendered = await render(images);
+				if (rendered.byteLength > PDF_TOOL_MAX_BYTES)
+					throw new PdfToolFailure("PDF_TOO_LARGE");
+				await checkedSource(tx, userId, {
+					fileId: input.fileId,
+					sha256: input.baseSha256,
+				});
+				const staged = writeCustomerDocument(
+					root,
+					rendered,
+					PDF_TOOL_MAX_BYTES,
 				);
-			}),
+				onRollback(async () => {
+					const file = await staged;
+					await deleteCustomerDocumentStorage(root, file.storageKey);
+				});
+				const output = await saveOutput(tx, await staged);
+				const actor = await tx.user.findUniqueOrThrow({
+					where: { id: userId },
+					select: { name: true },
+				});
+				await tx.pdfToolSealLog.createMany({
+					data: placements.map((el) => ({
+						organizationId: WORKSPACE_ID,
+						actorId: userId,
+						actorName: actor.name,
+						sealId: el.sealId,
+						sealName: names.get(el.sealId)!,
+						sourceFileId: base.id,
+						sourceFileName: output.parent!.name,
+						outputFileId: output.id,
+						outputFileName: output.name,
+						pageNumber: el.page + 1,
+					})),
+				});
+				return output;
+			},
+			120000,
 		);
 	}
 	private async deriveFiles(
@@ -475,6 +868,8 @@ export class PdfToolsService {
 		const item = await this.transaction(userId, (tx) =>
 			fileFor(tx, userId, id),
 		);
+		if (item.attachmentKind === "emailAttachment")
+			throw new PdfToolFailure("SOURCE_FORBIDDEN");
 		const kind = pdfToolAttachmentKind.safeParse(item.attachmentKind);
 		const sourceId = item.sourceDocumentId;
 		if (!sourceId || !kind.success) throw new PdfToolFailure("SOURCE_GONE");

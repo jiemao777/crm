@@ -50,6 +50,16 @@ export const pdfEditImage = z.object({
 		.regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/),
 });
 
+const sealId = z.string().trim().min(1).max(100);
+
+export const pdfEditSeal = z.strictObject({
+	...box,
+	kind: z.literal("seal"),
+	sealId,
+	rotation: z.number().min(-180).max(180).default(0),
+	opacity: opacity.default(1),
+});
+
 export const pdfEditWhiteout = z.object({
 	...box,
 	kind: z.literal("whiteout"),
@@ -92,21 +102,51 @@ export const PDF_REDACT_DPI_DEFAULT = 200;
 export const PDF_REDACT_DPI_MIN = 100;
 export const PDF_REDACT_DPI_MAX = 300;
 
+export const pdfEditRemoveImage = z.object({
+	...box,
+	kind: z.literal("removeImage"),
+	imageId: z.string().trim().min(1).max(200),
+});
+
 export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditText,
 	pdfEditMark,
 	pdfEditImage,
+	pdfEditSeal,
 	pdfEditWhiteout,
 	pdfEditHighlight,
 	pdfEditRectangle,
 	pdfEditLine,
 	pdfEditRedact,
+	pdfEditRemoveImage,
 ]);
 
-export const pdfEditDocument = z.object({
-	version: z.literal(PDF_EDIT_SCHEMA_VERSION),
-	elements: z.array(pdfEditElement).min(1).max(PDF_EDIT_MAX_ELEMENTS),
-});
+export const PDF_FORM_MAX_FIELDS = 1000;
+export const PDF_FORM_MAX_VALUE_LENGTH = 4000;
+
+export const pdfFormValue = z.union([
+	z.string().max(PDF_FORM_MAX_VALUE_LENGTH),
+	z.boolean(),
+	z.array(z.string().max(PDF_FORM_MAX_VALUE_LENGTH)).max(200),
+]);
+
+export const pdfEditDocument = z
+	.object({
+		version: z.literal(PDF_EDIT_SCHEMA_VERSION),
+		elements: z.array(pdfEditElement).max(PDF_EDIT_MAX_ELEMENTS).default([]),
+		formValues: z
+			.record(z.string().min(1).max(500), pdfFormValue)
+			.refine((v) => Object.keys(v).length <= PDF_FORM_MAX_FIELDS)
+			.optional(),
+		flattenForm: z.boolean().default(false),
+	})
+	.refine(
+		(d) =>
+			d.elements.length > 0 ||
+			Object.keys(d.formValues ?? {}).length > 0 ||
+			d.flattenForm,
+		"没有任何修改",
+	);
 
 export type PdfEditElement = z.infer<typeof pdfEditElement>;
 export type PdfEditElementInput = z.input<typeof pdfEditElement>;
@@ -120,7 +160,9 @@ export const PDF_TOOL_SOURCE_KINDS = [
 	"paymentRequestDocument",
 	"edit",
 	"organize",
+	"ocr",
 	"split",
+	"emailAttachment",
 ] as const;
 export type PdfToolSourceKind = (typeof PDF_TOOL_SOURCE_KINDS)[number];
 
@@ -134,10 +176,60 @@ export type PdfToolAttachmentKind = z.infer<typeof pdfToolAttachmentKind>;
 const fileId = z.string().trim().min(1).max(100);
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
+export const pdfToolSendKind = z.enum([
+	"customerDocument",
+	"supplierDocument",
+	"paymentRequestDocument",
+	"emailAttachment",
+]);
+export type PdfToolSendKind = z.infer<typeof pdfToolSendKind>;
+
 export const pdfToolSendInput = z.object({
-	kind: pdfToolAttachmentKind,
+	kind: pdfToolSendKind,
 	documentId: fileId,
 });
+
+export const PDF_TOOL_MAX_SIGNATURES = 10;
+export const PDF_TOOL_MAX_SIGNATURE_BYTES = 512 * 1024;
+
+export const pdfToolSignatureCreateInput = z.object({
+	name: z.string().trim().min(1).max(50),
+	dataUrl: z
+		.string()
+		.max(Math.ceil((PDF_TOOL_MAX_SIGNATURE_BYTES * 4) / 3) + 64)
+		.regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/),
+});
+
+export const pdfToolSignatureInput = z.object({
+	signatureId: z.string().trim().min(1).max(100),
+});
+
+export const PDF_TOOL_MAX_SEALS = 20;
+export const PDF_TOOL_MAX_SEAL_BYTES = 512 * 1024;
+export const PDF_TOOL_MAX_SEAL_DIMENSION = 2000;
+const sealName = z.string().trim().min(1).max(50);
+export const pdfToolSealInput = z.object({ sealId });
+export const pdfToolSealRenameInput = pdfToolSealInput.extend({
+	name: sealName,
+});
+export const pdfToolSealCreateInput = z.object({
+	name: sealName,
+	dataUrl: z
+		.string()
+		.max(Math.ceil((PDF_TOOL_MAX_SEAL_BYTES * 4) / 3) + 64)
+		.regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/),
+});
+
+export const PDF_FORM_FIELD_TYPES = [
+	"text",
+	"checkbox",
+	"radio",
+	"dropdown",
+	"list",
+	"button",
+	"signature",
+] as const;
+export type PdfFormFieldType = (typeof PDF_FORM_FIELD_TYPES)[number];
 
 export const pdfToolSaveEditsInput = z.object({
 	fileId,
@@ -244,12 +336,50 @@ export const pdfToolRenameInput = z.object({
 
 export const pdfToolFileInput = z.object({ fileId });
 
+export const PDF_OCR_KIND = "pdf-ocr";
+export const PDF_OCR_MAX_PAGES = 20;
+export const PDF_OCR_PAGE_TIMEOUT_MS = 60_000;
+export const PDF_OCR_CONCURRENCY = 2;
+export const pdfOcrInput = z.object({
+	fileId,
+	baseSha256: sha256,
+	start: pageIndex.default(0),
+	end: pageIndex.optional(),
+	force: z.boolean().default(false),
+	acknowledgeSignatureLoss: z.boolean().default(false),
+});
+export const pdfOcrTaskInput = z.object({ taskId: fileId });
+export const pdfOcrLine = z.object({
+	text: z
+		.string()
+		.trim()
+		.min(1)
+		.max(1000)
+		.regex(/^[^\r\n\u0000]+$/),
+	x: coordinate.nonnegative(),
+	y: coordinate.nonnegative(),
+	width: length,
+	height: length,
+});
+export const pdfOcrLines = z.object({ lines: z.array(pdfOcrLine).max(400) });
+export const pdfOcrResult = z
+	.array(pdfOcrLines.extend({ page: pageIndex }))
+	.min(1)
+	.max(PDF_OCR_MAX_PAGES);
+export type PdfOcrRequest = z.output<typeof pdfOcrInput> & { end: number };
+export type PdfOcrResult = z.infer<typeof pdfOcrResult>;
+
 export const pdfToolListInput = z.object({
 	cursor: z.string().max(200).optional(),
 	limit: z.number().int().min(1).max(100).default(50),
 });
 
 export const PDF_TOOL_ERROR_CODES = [
+	"OCR_UNAVAILABLE",
+	"OCR_FAILED",
+	"OCR_PAGE_LIMIT",
+	"OCR_TIMEOUT",
+	"OCR_INVALID_RESULT",
 	"PDF_TOOL_DISABLED",
 	"PDF_EDITING_UNAVAILABLE",
 	"FILE_NOT_FOUND",
@@ -267,5 +397,13 @@ export const PDF_TOOL_ERROR_CODES = [
 	"PAGE_PLAN_INVALID",
 	"REDACTION_UNAVAILABLE",
 	"REDACTION_SHARED_CONTENT",
+	"IMAGE_NOT_FOUND",
+	"IMAGE_SHARED_CONTENT",
+	"FORM_UNSUPPORTED",
+	"FORM_VALUE_INVALID",
+	"SIGNATURE_LIMIT",
+	"SEAL_LIMIT",
+	"SEAL_FORBIDDEN",
+	"SEAL_NOT_FOUND",
 ] as const;
 export type PdfToolErrorCode = (typeof PDF_TOOL_ERROR_CODES)[number];

@@ -14,6 +14,11 @@ import {
 export const PDF_TOOL_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_TOOL_MAX_PAGES = 2000;
 const status: Record<PdfToolErrorCode, number> = {
+	OCR_UNAVAILABLE: 503,
+	OCR_FAILED: 422,
+	OCR_PAGE_LIMIT: 400,
+	OCR_TIMEOUT: 504,
+	OCR_INVALID_RESULT: 422,
 	PDF_TOOL_DISABLED: 503,
 	PAGE_PLAN_INVALID: 400,
 	REDACTION_UNAVAILABLE: 503,
@@ -29,6 +34,14 @@ const status: Record<PdfToolErrorCode, number> = {
 	TOO_MANY_PAGES: 400,
 	ELEMENT_OUT_OF_PAGE: 400,
 	IMAGE_INVALID: 400,
+	IMAGE_NOT_FOUND: 409,
+	IMAGE_SHARED_CONTENT: 409,
+	FORM_UNSUPPORTED: 400,
+	FORM_VALUE_INVALID: 400,
+	SIGNATURE_LIMIT: 409,
+	SEAL_LIMIT: 409,
+	SEAL_FORBIDDEN: 403,
+	SEAL_NOT_FOUND: 404,
 	SOURCE_FORBIDDEN: 403,
 	SOURCE_GONE: 404,
 };
@@ -63,7 +76,7 @@ export type StoredPdf = Awaited<ReturnType<typeof writeCustomerDocument>>;
 export async function readPdf(
 	root: string,
 	row: { storageKey: string; byteSize: bigint; sha256: string },
-	missing: "FILE_NOT_FOUND" | "SOURCE_GONE",
+	missing: "FILE_NOT_FOUND" | "SOURCE_GONE" | "SEAL_NOT_FOUND",
 ) {
 	if (row.byteSize > BigInt(PDF_TOOL_MAX_BYTES))
 		throw new PdfToolFailure("PDF_TOO_LARGE");

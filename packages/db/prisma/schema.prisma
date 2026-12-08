@@ -13,6 +13,7 @@ generator client {
 }
 
 model User {
+  pdfToolSignatures PdfToolSignature[]
   pdfToolFiles PdfToolFile[]
   customerAnalysisReports CustomerAnalysisReport[]
   websiteInquiryReminderReads WebsiteInquiryReminderRead[]
@@ -929,6 +930,62 @@ enum CustomerDocumentSource {
   SALES_ORDER
 }
 
+model PdfToolSeal {
+  id             String @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  width          Int
+  height         Int
+  storageKey     String @unique
+  byteSize       BigInt
+  sha256         String
+  createdAt      DateTime @default(now())
+  deletedAt      DateTime?
+
+  @@index([organizationId, deletedAt])
+  @@map("pdfToolSeal")
+}
+
+model PdfToolSealLog {
+  id             String @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorId        String
+  actorName      String
+  sealId         String
+  sealName       String
+  sourceFileId   String
+  sourceFileName String
+  outputFileId   String
+  outputFileName String
+  pageNumber     Int
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt, id])
+  @@map("pdfToolSealLog")
+}
+
+model PdfToolSignature {
+  id             String   @id @default(cuid())
+  organizationId String
+  ownerId        String
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  name           String
+  width          Int
+  height         Int
+  storageKey     String   @unique
+  byteSize       BigInt
+  sha256         String
+  createdAt      DateTime @default(now())
+  lastUsedAt     DateTime @default(now())
+
+  deletedAt      DateTime?
+
+  @@index([organizationId, ownerId, createdAt])
+  @@map("pdfToolSignature")
+}
+
 model PdfToolFile {
   id               String       @id @default(cuid())
   organizationId   String
@@ -948,6 +1005,7 @@ model PdfToolFile {
   parentId         String?
   parent           PdfToolFile? @relation("PdfToolEdits", fields: [parentId], references: [id], onDelete: SetNull)
   results          PdfToolFile[] @relation("PdfToolEdits")
+  ocrTasks         AgentTask[]
   edits            Json?
   lastUsedAt       DateTime     @default(now())
   createdAt        DateTime     @default(now())
@@ -1448,6 +1506,10 @@ model ContactBrief {
 }
 
 model AgentTask {
+  pdfFileId       String?
+  pdfFile         PdfToolFile? @relation(fields: [pdfFileId], references: [id], onDelete: Cascade)
+  ocrRequest      Json?
+  ocrPage         Int?
   id              String       @id @default(cuid())
   contactId       String?
   companyId       String?
@@ -1478,6 +1540,7 @@ model AgentTask {
   createdAt DateTime @default(now())
 
   @@index([dueAt, leasedUntil])
+  @@index([pdfFileId, createdAt])
   @@index([contactId])
   @@index([dealId])
   @@index([emailThreadId])
@@ -4215,6 +4278,8 @@ model AgentModelProvider {
 }
 
 model Organization {
+  pdfToolSeals PdfToolSeal[]
+  pdfToolSealLogs PdfToolSealLog[]
   partnerReviewPolicy PartnerReviewPolicy?
   productCategoryCatalog     ProductCategoryCatalog?
   products                   ProductCatalogEntry[]

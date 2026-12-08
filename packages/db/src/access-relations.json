@@ -124,6 +124,11 @@
 		}
 	},
 	"AgentTask": {
+		"pdfFile": {
+			"model": "PdfToolFile",
+			"list": false,
+			"optional": true
+		},
 		"deal": {
 			"model": "Deal",
 			"list": false,
@@ -2040,6 +2045,16 @@
 		}
 	},
 	"Organization": {
+		"pdfToolSeals": {
+			"model": "PdfToolSeal",
+			"list": true,
+			"optional": false
+		},
+		"pdfToolSealLogs": {
+			"model": "PdfToolSealLog",
+			"list": true,
+			"optional": false
+		},
 		"partnerReviewPolicy": {
 			"model": "PartnerReviewPolicy",
 			"list": false,
@@ -2222,6 +2237,32 @@
 		"results": {
 			"model": "PdfToolFile",
 			"list": true,
+			"optional": false
+		},
+		"ocrTasks": {
+			"model": "AgentTask",
+			"list": true,
+			"optional": false
+		}
+	},
+	"PdfToolSeal": {
+		"organization": {
+			"model": "Organization",
+			"list": false,
+			"optional": false
+		}
+	},
+	"PdfToolSealLog": {
+		"organization": {
+			"model": "Organization",
+			"list": false,
+			"optional": false
+		}
+	},
+	"PdfToolSignature": {
+		"owner": {
+			"model": "User",
+			"list": false,
 			"optional": false
 		}
 	},
@@ -3174,6 +3215,11 @@
 		}
 	},
 	"User": {
+		"pdfToolSignatures": {
+			"model": "PdfToolSignature",
+			"list": true,
+			"optional": false
+		},
 		"pdfToolFiles": {
 			"model": "PdfToolFile",
 			"list": true,

@@ -1,5 +1,12 @@
 import {
 	pdfToolListInput,
+	pdfToolSealInput,
+	pdfToolSealCreateInput,
+	pdfToolSealRenameInput,
+	pdfOcrInput,
+	pdfOcrTaskInput,
+	pdfToolSignatureInput,
+	pdfToolSignatureCreateInput,
 	pdfToolPagePlanInput,
 	pdfToolSplitInput,
 	pdfToolRenameInput,
@@ -20,18 +27,100 @@ import type { z } from "zod";
 import type { AuthedTrpcContext } from "../trpc/context.types";
 import { AuthMiddleware } from "../trpc/middlewares/auth.middleware";
 import { PdfToolsService } from "./pdf-tools.service";
-function invalidPlan(): never {
-	throw new Error("PAGE_PLAN_INVALID");
-}
 @Router({ alias: "pdfTools" })
 @UseMiddlewares(AuthMiddleware)
 export class PdfToolsRouter {
 	constructor(
 		@Inject(PdfToolsService) private readonly service: PdfToolsService,
 	) {}
+	@Mutation({ input: pdfOcrInput })
+	startOcr(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfOcrInput>,
+	) {
+		return this.service.startOcr(ctx.user.id, input);
+	}
+	@Query({ input: pdfToolFileInput })
+	ocrStatus(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.ocrStatus(ctx.user.id, input.fileId);
+	}
+	@Mutation({ input: pdfOcrTaskInput })
+	cancelOcr(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfOcrTaskInput>,
+	) {
+		return this.service.cancelOcr(ctx.user.id, input.taskId);
+	}
 	@Query()
-	capabilities() {
-		return this.service.capabilities();
+	capabilities(@Ctx() ctx: AuthedTrpcContext) {
+		return this.service.capabilities(ctx.user.id);
+	}
+	@Query({ input: pdfToolFileInput })
+	pageImages(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.pageImages(ctx.user.id, input.fileId);
+	}
+	@Query({ input: pdfToolFileInput })
+	formFields(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.formFields(ctx.user.id, input.fileId);
+	}
+	@Query()
+	"seals.list"(@Ctx() ctx: AuthedTrpcContext) {
+		return this.service.seals.list(ctx.user.id);
+	}
+	@Mutation({ input: pdfToolSealCreateInput })
+	"seals.create"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSealCreateInput>,
+	) {
+		return this.service.seals.create(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfToolSealRenameInput })
+	"seals.rename"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSealRenameInput>,
+	) {
+		return this.service.seals.rename(ctx.user.id, input.sealId, input.name);
+	}
+	@Mutation({ input: pdfToolSealInput })
+	"seals.delete"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSealInput>,
+	) {
+		return this.service.seals.remove(ctx.user.id, input.sealId);
+	}
+	@Query({ input: pdfToolListInput })
+	"seals.logs"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolListInput>,
+	) {
+		return this.service.seals.logs(ctx.user.id, input);
+	}
+	@Query()
+	"signatures.list"(@Ctx() ctx: AuthedTrpcContext) {
+		return this.service.listSignatures(ctx.user.id);
+	}
+	@Mutation({ input: pdfToolSignatureCreateInput })
+	"signatures.create"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSignatureCreateInput>,
+	) {
+		return this.service.createSignature(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfToolSignatureInput })
+	"signatures.delete"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSignatureInput>,
+	) {
+		return this.service.deleteSignature(ctx.user.id, input.signatureId);
 	}
 	@Query({ input: pdfToolListInput })
 	list(
@@ -75,14 +164,14 @@ export class PdfToolsRouter {
 	) {
 		return this.service.saveEdits(ctx.user.id, input);
 	}
-	@Mutation({ input: pdfToolPagePlanInput.catch(invalidPlan) })
+	@Mutation({ input: pdfToolPagePlanInput })
 	organize(
 		@Ctx() ctx: AuthedTrpcContext,
 		@Input() input: z.infer<typeof pdfToolPagePlanInput>,
 	) {
 		return this.service.organize(ctx.user.id, input);
 	}
-	@Mutation({ input: pdfToolSplitInput.catch(invalidPlan) })
+	@Mutation({ input: pdfToolSplitInput })
 	split(
 		@Ctx() ctx: AuthedTrpcContext,
 		@Input() input: z.infer<typeof pdfToolSplitInput>,

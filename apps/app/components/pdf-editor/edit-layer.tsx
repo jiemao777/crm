@@ -4,11 +4,13 @@ import {
 	RedactionSurface,
 	RedactionOutline,
 } from "@crm/ui/components/pdf-page-grid";
+import { PdfRemovalMark } from "@crm/ui/components/pdf-field-frame";
 import type { PDFPageProxy } from "pdfjs-dist";
 import {
 	useRef,
 	useState,
 	type CSSProperties,
+	type ReactNode,
 	type KeyboardEvent,
 	type PointerEvent,
 } from "react";
@@ -25,6 +27,7 @@ import {
 	type Point,
 	type Size,
 } from "./geometry";
+import { sealUrl } from "./seal-library";
 import { PageCanvas } from "./pdf-pages";
 
 type Grip = Exclude<Handle, "move">;
@@ -73,6 +76,22 @@ function Content({ element }: { element: PdfEditElement }) {
 				>
 					{element.text}
 				</span>
+			);
+		case "seal":
+			return (
+				<img
+					src={sealUrl(element.sealId)}
+					alt={t("pdfEditor.seal")}
+					draggable={false}
+					width={element.width}
+					height={element.height}
+					style={{
+						width: element.width,
+						height: element.height,
+						opacity: element.opacity,
+						transform: `rotate(${element.rotation}deg)`,
+					}}
+				/>
 			);
 		case "image":
 			return (
@@ -180,7 +199,9 @@ export function EditLayer({
 	onPlace,
 	onReplace,
 	onEditText,
+	children,
 }: {
+	children?: ReactNode;
 	page: PDFPageProxy;
 	size: Size;
 	scale: number;
@@ -202,7 +223,9 @@ export function EditLayer({
 	const skipClick = useRef(false);
 	const ordered = [
 		...elements.filter((el) => el.kind === "redact"),
-		...elements.filter((el) => el.kind !== "redact"),
+		...elements.filter(
+			(el) => el.kind !== "redact" && el.kind !== "removeImage",
+		),
 	];
 	const displayed = ordered.map((el) => (preview?.id === el.id ? preview : el));
 	const active = displayed.find((el) => el.id === selected);
@@ -303,6 +326,17 @@ export function EditLayer({
 					transform: `scale(${scale})`,
 				}}
 			>
+				{tool !== "removeImage" &&
+					elements
+						.filter((el) => el.kind === "removeImage")
+						.map((el) => (
+							<PdfRemovalMark
+								key={el.id}
+								box={el}
+								label={t("pdfEditor.pendingRemoval")}
+							/>
+						))}
+				{children}
 				{displayed.map((el) => {
 					const b = elementBox(el);
 					const style: CSSProperties = {

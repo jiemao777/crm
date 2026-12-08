@@ -19,8 +19,8 @@ import {
 } from "@crm/ui/components/card";
 import { SimpleTable, SimpleTableRow } from "@crm/ui/components/simple-table";
 import { TableCell } from "@crm/ui/components/table";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useMemo, useRef, useState } from "react";
 import { AttachmentPreview } from "@/components/attachment-preview";
 import {
 	PageShell,
@@ -28,6 +28,7 @@ import {
 	PageShellTitle,
 } from "@/components/page-shell";
 import { useCrmCache } from "@/lib/trpc/cache";
+import { SealLibraryManager } from "@/components/pdf-editor/seal-library";
 import { PdfEditor } from "@/components/pdf-editor/pdf-editor";
 import {
 	downloadPdf,
@@ -36,14 +37,24 @@ import {
 	usePdfCapabilities,
 } from "@/components/pdf-editor/pdf-tool-client";
 import { pdfToolErrorMessage } from "@/components/pdf-editor/pdf-tool-errors";
+import { OcrDialog } from "@/components/pdf-editor/ocr-dialog";
+import { OcrAction } from "@/components/pdf-editor/ocr-action";
 import { PdfUpload } from "@/components/pdf-editor/pdf-upload";
+import { useAccess } from "@/lib/use-access";
 import { useLanguage } from "@/lib/i18n";
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
+
+import {
+	phaseFourClient,
+	type FormValues,
+} from "@/components/pdf-editor/phase-four-client";
 
 type EditSession = {
 	fileId: string;
 	sha256: string;
 	elements: PdfEditElement[];
+	formValues?: FormValues;
+	flattenForm?: boolean;
 	name: string;
 	draftKey: string;
 };
@@ -51,8 +62,12 @@ type EditSession = {
 export default function PdfToolsPage() {
 	const { t, language, locale } = useLanguage();
 	const capabilities = usePdfCapabilities();
+	const access = useAccess();
 	const trpc = useTRPC();
-	const api = useTRPCClient().pdfTools;
+	const client = useTRPCClient();
+	const api = client.pdfTools;
+	const phaseFour = useMemo(() => phaseFourClient(client), [client]);
+	const features = capabilities.data;
 	const operations = pageOperations(api, () =>
 		window.confirm(pdfToolErrorMessage("PDF_SIGNED", language)),
 	);
@@ -62,6 +77,12 @@ export default function PdfToolsPage() {
 			{ limit: 50 },
 			{
 				enabled: !!capabilities.data?.enabled,
+				refetchInterval: (query) =>
+					query.state.data?.pages.some((page) =>
+						page.items.some((file) => file.ocrPending),
+					)
+						? 3000
+						: false,
 				getNextPageParam: (page) => page.nextCursor ?? undefined,
 			},
 		),
@@ -70,7 +91,20 @@ export default function PdfToolsPage() {
 		await downloadPdf(id, name);
 		await refresh();
 	}
+	const [ocrFile, setOcrFile] = useState<SourceFile | null>(null);
+	const [ocrOpen, setOcrOpen] = useState(false);
 	const [session, setSession] = useState<EditSession | null>(null);
+	const fileId = session?.fileId;
+	const images = useQuery({
+		queryKey: ["pdf-tools", fileId, "images"],
+		enabled: !!fileId && features?.removeImage,
+		queryFn: () => phaseFour.pageImages(fileId!),
+	});
+	const fields = useQuery({
+		queryKey: ["pdf-tools", fileId, "fields"],
+		enabled: !!fileId && features?.forms,
+		queryFn: () => phaseFour.formFields(fileId!),
+	});
 	const [workspace, setWorkspace] = useState<{
 		files: SourceFile[];
 		split: boolean;
@@ -123,7 +157,10 @@ export default function PdfToolsPage() {
 				setEditingUnavailable(true);
 				void capabilities.refetch();
 			}
-			if (cause instanceof Error && cause.message === "REDACTION_UNAVAILABLE")
+			if (
+				cause instanceof Error &&
+				["REDACTION_UNAVAILABLE", "SEAL_FORBIDDEN"].includes(cause.message)
+			)
 				void capabilities.refetch();
 			throw cause;
 		}
@@ -141,11 +178,24 @@ export default function PdfToolsPage() {
 	if (session)
 		return (
 			<PdfEditor
+				sealsAvailable={
+					available.seals && access.can("settings", "use_company_seal")
+				}
 				redactionAvailable={available.redaction}
 				fileName={session.name}
 				pdfUrl={fileUrl(session.fileId) + "?preview=1"}
 				draftKey={session.draftKey}
 				initialElements={session.elements}
+				initialFormValues={session.formValues}
+				initialFlattenForm={session.flattenForm}
+				removeImageAvailable={features?.removeImage}
+				images={features?.removeImage ? images.data : undefined}
+				imageLoadError={images.isError}
+				refreshImages={() => void images.refetch()}
+				form={features?.forms ? fields.data : undefined}
+				formLoadError={features?.forms && fields.isError}
+				refreshForm={() => void fields.refetch()}
+				library={features?.signatures ? phaseFour.signatures : undefined}
 				onSave={save}
 				onClose={() => {
 					void refresh();
@@ -207,6 +257,19 @@ export default function PdfToolsPage() {
 			<PageShellHeader>
 				<PageShellTitle>{t("nav.pdfTools")}</PageShellTitle>
 			</PageShellHeader>
+			{available.manageSeals &&
+				["admin", "owner"].includes(access.permission?.systemRole ?? "") && (
+					<SealLibraryManager />
+				)}
+			{ocrFile && (
+				<OcrDialog
+					key={ocrFile.id}
+					file={ocrFile}
+					open={ocrOpen}
+					onClose={() => setOcrOpen(false)}
+					refresh={refresh}
+				/>
+			)}
 			<PdfUpload maxBytes={capabilities.data.maxBytes} onUploaded={refresh} />
 			<Card>
 				<CardHeader>
@@ -262,8 +325,12 @@ export default function PdfToolsPage() {
 							]}
 						>
 							{rows.map((file) => {
-								const source =
-									file.attachmentKind === "customerDocument"
+								const email =
+									file.sourceKind === "emailAttachment" ||
+									file.attachmentKind === "emailAttachment";
+								const source = email
+									? t("pdfEditor.email")
+									: file.attachmentKind === "customerDocument"
 										? t("pdfTools.customer")
 										: file.attachmentKind === "supplierDocument"
 											? t("pdfTools.supplier")
@@ -296,7 +363,8 @@ export default function PdfToolsPage() {
 										<TableCell>{file.name}</TableCell>
 										<TableCell>
 											{source}
-											{file.attachmentKind &&
+											{(file.attachmentKind || email) &&
+												(file.sourceLabel || file.sourceDocumentId) &&
 												" · " + (file.sourceLabel ?? file.sourceDocumentId)}
 										</TableCell>
 										<TableCell>{file.pageCount}</TableCell>
@@ -330,6 +398,18 @@ export default function PdfToolsPage() {
 														{t(`pdfPlan.${key}`)}
 													</Button>
 												))}
+											<OcrAction
+												available={available.ocr || file.ocrPending}
+												label={t(
+													file.ocrPending
+														? "pdfOcr.viewStatus"
+														: "pdfOcr.title",
+												)}
+												onOpen={() => {
+													setOcrFile(file);
+													setOcrOpen(true);
+												}}
+											/>
 											{capabilities.data.editingEnabled &&
 												!editingUnavailable && (
 													<Button
@@ -344,7 +424,11 @@ export default function PdfToolsPage() {
 																setSession({
 																	...base,
 																	name: file.name,
-																	draftKey: file.id,
+																	draftKey:
+																		file.sourceKind === "edit" &&
+																		base.fileId === file.id
+																			? file.id + ":output"
+																			: file.id,
 																});
 															})
 														}
@@ -426,29 +510,31 @@ export default function PdfToolsPage() {
 											>
 												{t("common.delete")}
 											</Button>
-											{file.attachmentKind && file.sourceDocumentId && (
-												<Button
-													size="sm"
-													variant="outline"
-													disabled={busy}
-													onClick={() =>
-														void run(async () => {
-															const result = await api.saveBack.mutate({
-																fileId: file.id,
-															});
-															setMessage(
-																t("pdfTools.returned", { name: result.name }),
-															);
-															await Promise.all([
-																refresh(),
-																pdfSourceAttachments(),
-															]);
-														})
-													}
-												>
-													{t("pdfTools.return")}
-												</Button>
-											)}
+											{!email &&
+												file.attachmentKind &&
+												file.sourceDocumentId && (
+													<Button
+														size="sm"
+														variant="outline"
+														disabled={busy}
+														onClick={() =>
+															void run(async () => {
+																const result = await api.saveBack.mutate({
+																	fileId: file.id,
+																});
+																setMessage(
+																	t("pdfTools.returned", { name: result.name }),
+																);
+																await Promise.all([
+																	refresh(),
+																	pdfSourceAttachments(),
+																]);
+															})
+														}
+													>
+														{t("pdfTools.return")}
+													</Button>
+												)}
 										</TableCell>
 									</SimpleTableRow>
 								);

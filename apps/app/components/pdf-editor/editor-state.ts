@@ -4,10 +4,12 @@ import {
 	PDF_EDIT_MAX_TOTAL_IMAGE_BYTES,
 	pdfEditDocument,
 	type PdfEditElement,
+	type PdfEditDocumentInput,
 } from "@crm/db/pdf-tools-contracts";
 import { fitBox, type Point, type Size } from "./geometry";
 
 export type Tool = PdfEditElement["kind"] | "select" | "date" | "signature";
+export type SealAsset = Size & { id: string; name: string };
 export type ImageAsset = Size & { dataUrl: string };
 export type EditorAction =
 	| { type: "add" | "replace"; element: PdfEditElement }
@@ -100,9 +102,12 @@ export function imagesFit(elements: PdfEditElement[]) {
 	return true;
 }
 
-export function serializeEdits(elements: PdfEditElement[]) {
+export function serializeEdits(
+	elements: PdfEditElement[],
+	form: Pick<PdfEditDocumentInput, "formValues" | "flattenForm"> = {},
+) {
 	if (!imagesFit(elements)) return null;
-	const result = pdfEditDocument.safeParse({ version: 1, elements });
+	const result = pdfEditDocument.safeParse({ version: 1, elements, ...form });
 	return result.success ? result.data : null;
 }
 
@@ -125,6 +130,12 @@ export function dateText(date: Date, iso: boolean) {
 		: `${year}年${month}月${day}日`;
 }
 
+export function elementId() {
+	return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+		byte.toString(16).padStart(2, "0"),
+	).join("");
+}
+
 export function createElement(
 	tool: Exclude<Tool, "select">,
 	page: number,
@@ -132,10 +143,9 @@ export function createElement(
 	size: Size,
 	text: string,
 	asset?: ImageAsset,
+	seal?: SealAsset,
 ): PdfEditElement | null {
-	const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-		byte.toString(16).padStart(2, "0"),
-	).join("");
+	const id = elementId();
 	const color = "#171717";
 	const stroke = { color, strokeWidth: 1.5 };
 	const box = (width: number, height: number) => ({
@@ -144,6 +154,23 @@ export function createElement(
 		...fitBox(position, { width, height }, size),
 	});
 	switch (tool) {
+		case "seal": {
+			if (!seal) return null;
+			const scale = Math.min(
+				120 / Math.max(seal.width, seal.height),
+				size.width / seal.width,
+				size.height / seal.height,
+			);
+			return {
+				...box(seal.width * scale, seal.height * scale),
+				kind: "seal",
+				sealId: seal.id,
+				rotation: 0,
+				opacity: 1,
+			};
+		}
+		case "removeImage":
+			return null;
 		case "text":
 		case "date":
 			return {
