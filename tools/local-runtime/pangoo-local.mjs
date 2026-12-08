@@ -21,7 +21,8 @@ const database = new URL(values.DATABASE_URL);
 if (database.hostname !== "127.0.0.1" || database.port !== "55440") throw new Error("Only the existing local database server is allowed");
 database.pathname = `/${settings.database}`;
 const environment = { ...process.env, ...values, DATABASE_URL: database.href, API_URL: "http://localhost:3301", NEXT_PUBLIC_API_URL: "http://localhost:3301", BETTER_AUTH_URL: "http://localhost:3301", APP_URL: "http://localhost:3300,http://127.0.0.1:3300", AUTH_COOKIE_PREFIX: settings.cookiePrefix, AUTH_COOKIE_DOMAIN: "", BETTER_AUTH_SECRET: settings.authSecret, AGENT_URL: "http://127.0.0.1:9", AGENT_BRIDGE_SECRET: "", AGENT_BACKGROUND_TASKS_ENABLED: "false", MAIL_SENDING_ENABLED: "false", MAIL_SEND_QUEUE_ENABLED: "false", MAIL_AUTO_SYNC_ENABLED: "false", CUSTOMER_EXPORT_QUEUE_ENABLED: "false", CUSTOMER_NOTIFICATION_SMTP_HOST: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", BLOB_READ_WRITE_TOKEN: "", REDIS_URL: "", APP_BUILD_DIR: settings.buildDirectory, NEXT_TELEMETRY_DISABLED: "1", NODE_OPTIONS: "--max-old-space-size=4096" };
-for (const [key, folder] of Object.entries({ MAIL_IMPORT_STORAGE_DIR: "mail-imports", CUSTOMER_DOCUMENT_STORAGE_DIR: "customer-documents", CUSTOMER_EXPORT_STORAGE_DIR: "customer-exports" })) {
+environment.PDF_EDITOR_CJK_FONT_PATH = path.join(directory, "fonts", "NotoSansSC[wght].ttf");
+for (const [key, folder] of Object.entries({ MAIL_IMPORT_STORAGE_DIR: "mail-imports", CUSTOMER_DOCUMENT_STORAGE_DIR: "customer-documents", CUSTOMER_EXPORT_STORAGE_DIR: "customer-exports", PDF_TOOL_STORAGE_DIR: "pdf-tools" })) {
   environment[key] = path.join(directory, folder);
   fs.mkdirSync(environment[key], { recursive: true });
 }
