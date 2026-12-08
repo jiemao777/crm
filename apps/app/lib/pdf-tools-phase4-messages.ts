@@ -1,4 +1,52 @@
 export const pdfToolsPhase4Messages = {
+	"pdfEditor.selectionCount": {
+		zh: "已选 {count} 个对象。",
+		en: "{count} objects selected.",
+	},
+	"pdfEditor.moveHint": {
+		zh: "拖动原图可移动，拖动右下角可缩放。",
+		en: "Drag to move or use the bottom-right handle to resize.",
+	},
+	"pdfEditor.OCR_BUSY": {
+		zh: "此文件已有文字识别任务，请稍后重试。",
+		en: "There is already a recognition task for this file.",
+	},
+	"pdfEditor.prefill": {
+		zh: "识别本页并预填",
+		en: "Recognize page to prefill",
+	},
+	"pdfEditor.useRecognition": { zh: "填入识别文字", en: "Use recognized text" },
+	"pdfEditor.noRecognition": {
+		zh: "此区域没有识别到文字，可手动输入。",
+		en: "No text recognized here. Enter text manually.",
+	},
+	"pdfEditor.originalImage": { zh: "原图", en: "Original image" },
+	"pdfEditor.originalText": { zh: "原文字", en: "Original text" },
+	"pdfEditor.scanLine": { zh: "扫描文字", en: "Scanned text" },
+	"pdfEditor.overlay": { zh: "叠加元素", en: "Overlay" },
+	"pdfEditor.resizeImage": { zh: "缩放原图", en: "Resize image" },
+	"pdfEditor.batchImages": {
+		zh: "其他 {count} 页同一位置也有相同图片，是否一起删除？",
+		en: "The same image appears in the same position on {count} other pages. Remove these too?",
+	},
+	"pdfEditor.onlySelection": { zh: "仅删除所选", en: "Remove selected only" },
+	"pdfEditor.removeAll": { zh: "全部删除", en: "Remove all" },
+	"pdfEditor.editBlock": { zh: "修改文字", en: "Edit text" },
+	"pdfEditor.fallback": {
+		zh: "这段文字与其他绘制指令关联。删除时会安全涂抹所选区域，本页原有文字将转为图片。",
+		en: "Removing this text requires redacting the region and rasterizing the page.",
+	},
+	"pdfEditor.OBJECT_CHANGED": {
+		zh: "对象已变化，请重新打开文件后选择。",
+		en: "Reopen the file and select the object again.",
+	},
+	"pdfEditor.OBJECT_LIMIT": {
+		zh: "页面超过对象分析上限。",
+		en: "Page exceeds the object analysis limit.",
+	},
+	"pdfEditor.removeText": { zh: "删除原文字", en: "Remove original text" },
+	"pdfEditor.moveImage": { zh: "调整原图", en: "Transform original image" },
+	"pdfEditor.eraseRegion": { zh: "擦除扫描文字", en: "Erase scanned text" },
 	"pdfEditor.seal": { zh: "公司印章", en: "Company seal" },
 	"pdfEditor.SEAL_LIMIT": {
 		zh: "工作区印章数量已达上限，请先删除不用的印章。",

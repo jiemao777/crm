@@ -24,6 +24,7 @@ import type {
 
 const image: PageImage = {
 	imageId: "logo",
+	fingerprint: null,
 	x: 20,
 	y: 40,
 	width: 90,

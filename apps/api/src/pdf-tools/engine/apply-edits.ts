@@ -1,4 +1,5 @@
 import {
+	isSourceEdit,
 	type PdfEditDocumentInput,
 	type PdfEditElement,
 	pdfEditDocument,
@@ -18,7 +19,8 @@ import { embedTextFont } from "./font";
 import { intersectsPage, pageGeometry } from "./geometry";
 import { embedImage } from "./images";
 import { redactPages } from "./redact";
-import { removeImages } from "./page-images";
+import { removeTextBlocks } from "./text-blocks";
+import { editSourceImages } from "./page-images";
 import { fillForm } from "./forms";
 import { openPdf } from "./inspect";
 
@@ -65,6 +67,42 @@ function drawText(
 	{ font, ascent }: TextFont,
 ) {
 	const { fontSize, align } = element;
+	if (element.baseline) {
+		const { x, y, angle } = element.baseline;
+		page.pushOperators(
+			pushGraphicsState(),
+			concatTransformationMatrix(
+				1,
+				0,
+				0,
+				1,
+				element.x + x,
+				height - element.y - y,
+			),
+		);
+		const rad = (-angle * Math.PI) / 180;
+		page.pushOperators(
+			concatTransformationMatrix(
+				Math.cos(rad),
+				Math.sin(rad),
+				-Math.sin(rad),
+				Math.cos(rad),
+				0,
+				0,
+			),
+		);
+		for (const [i, line] of printableText(element.text).split("\n").entries())
+			if (line)
+				page.drawText(line, {
+					x: 0,
+					y: -i * fontSize * element.lineHeight,
+					size: fontSize,
+					font,
+					color: color(element.color),
+				});
+		page.pushOperators(popGraphicsState());
+		return;
+	}
 	let y = height - element.y - ascent * fontSize;
 	for (const line of printableText(element.text).split("\n")) {
 		if (line) {
@@ -89,7 +127,16 @@ function drawShape(
 	height: number,
 	element: Exclude<
 		PdfEditElement,
-		{ kind: "text" | "image" | "removeImage" | "seal" }
+		{
+			kind:
+				| "text"
+				| "image"
+				| "removeText"
+				| "eraseRegion"
+				| "moveImage"
+				| "removeImage"
+				| "seal";
+		}
 	>,
 ) {
 	const ink = color(element.color);
@@ -169,13 +216,17 @@ export async function applyPdfEdits(
 		throw new PdfToolError("TOO_MANY_PAGES");
 	if (inspection.signed && !options.acknowledgeSignatureLoss)
 		throw new PdfToolError("PDF_SIGNED");
-	if (
-		!options.fontBytes?.length &&
-		elements.some((e) => e.kind !== "removeImage")
-	)
+	if (!options.fontBytes?.length && elements.some((e) => !isSourceEdit(e)))
 		throw new PdfToolError("PDF_EDITING_UNAVAILABLE");
-	const removals = elements.filter((e) => e.kind === "removeImage");
-	if (removals.length) removeImages(source, removals);
+	const textRemovals = elements.filter((e) => e.kind === "removeText");
+	await removeTextBlocks(source, textRemovals);
+	const removals = elements.filter(
+		(e) =>
+			e.kind === "removeImage" ||
+			e.kind === "eraseRegion" ||
+			e.kind === "moveImage",
+	);
+	if (removals.length) await editSourceImages(source, removals);
 	const formEdited = !!(
 		Object.keys(parsed.formValues ?? {}).length || parsed.flattenForm
 	);
@@ -184,7 +235,7 @@ export async function applyPdfEdits(
 	const doc = masks.length
 		? await redactPages(
 				source,
-				removals.length || formEdited
+				textRemovals.length || removals.length || formEdited
 					? await source.save({ updateFieldAppearances: false })
 					: bytes,
 				masks,
@@ -205,7 +256,7 @@ export async function applyPdfEdits(
 	const active = new Map<PDFPage, ReturnType<typeof pageGeometry>>();
 	try {
 		for (const element of elements) {
-			if (element.kind === "redact" || element.kind === "removeImage") continue;
+			if (element.kind === "redact" || isSourceEdit(element)) continue;
 			const page = pages[element.page];
 			if (!page) throw new PdfToolError("ELEMENT_OUT_OF_PAGE");
 			let geometry = active.get(page);

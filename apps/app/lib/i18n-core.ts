@@ -57,7 +57,7 @@ export const DICT = {
 	"pdfTools.return": { zh: "保存回原处", en: "Save back to source" },
 	"pdfTools.returned": { zh: "已在原处新增附件「{name}」。", en: "Added attachment “{name}” at the source." },
 	"pdfTools.more": { zh: "加载更多", en: "Load more" },
-	"pdfEditor.select": { zh: "选择", en: "Select" },
+	"pdfEditor.select": { zh: "选择对象", en: "Select" },
 	"pdfEditor.text": { zh: "文字", en: "Text" },
 	"pdfEditor.date": { zh: "日期", en: "Date" },
 	"pdfEditor.check": { zh: "勾选", en: "Check mark" },

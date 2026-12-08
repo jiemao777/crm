@@ -1,9 +1,11 @@
 import {
+	pdfObjectPageInput,
 	pdfToolListInput,
 	pdfToolSealInput,
 	pdfToolSealCreateInput,
 	pdfToolSealRenameInput,
 	pdfOcrInput,
+	pdfOcrStatusInput,
 	pdfOcrTaskInput,
 	pdfToolSignatureInput,
 	pdfToolSignatureCreateInput,
@@ -40,12 +42,12 @@ export class PdfToolsRouter {
 	) {
 		return this.service.startOcr(ctx.user.id, input);
 	}
-	@Query({ input: pdfToolFileInput })
+	@Query({ input: pdfOcrStatusInput })
 	ocrStatus(
 		@Ctx() ctx: AuthedTrpcContext,
-		@Input() input: z.infer<typeof pdfToolFileInput>,
+		@Input() input: z.infer<typeof pdfOcrStatusInput>,
 	) {
-		return this.service.ocrStatus(ctx.user.id, input.fileId);
+		return this.service.ocrStatus(ctx.user.id, input.fileId, input.taskId);
 	}
 	@Mutation({ input: pdfOcrTaskInput })
 	cancelOcr(
@@ -57,6 +59,13 @@ export class PdfToolsRouter {
 	@Query()
 	capabilities(@Ctx() ctx: AuthedTrpcContext) {
 		return this.service.capabilities(ctx.user.id);
+	}
+	@Query({ input: pdfObjectPageInput })
+	pageObjects(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfObjectPageInput>,
+	) {
+		return this.service.pageObjects(ctx.user.id, input);
 	}
 	@Query({ input: pdfToolFileInput })
 	pageImages(

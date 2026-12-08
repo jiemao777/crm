@@ -24,12 +24,27 @@ async function loadRenderer() {
 	}
 }
 let renderer: ReturnType<typeof loadRenderer> | undefined;
-function getRenderer() {
+export function getRenderer() {
 	renderer ??= loadRenderer();
 	return renderer;
 }
 export async function redactionAvailable() {
 	return !!(await getRenderer());
+}
+
+export function rendererOptions(bytes: Uint8Array) {
+	const dir = dirname(
+		createRequire(import.meta.url).resolve("pdfjs-dist/package.json"),
+	);
+	return {
+		data: Uint8Array.from(bytes),
+		isEvalSupported: false,
+		stopAtErrors: true,
+		standardFontDataUrl: join(dir, "standard_fonts") + "/",
+		cMapUrl: join(dir, "cmaps") + "/",
+		wasmUrl: join(dir, "wasm") + "/",
+		iccUrl: join(dir, "iccs") + "/",
+	};
 }
 
 export async function redactPages(
@@ -41,19 +56,7 @@ export async function redactPages(
 	const runtime = await getRenderer();
 	if (!runtime) throw new PdfToolError("REDACTION_UNAVAILABLE");
 	const { pdfjs, createCanvas } = runtime;
-	const dir = dirname(
-		createRequire(import.meta.url).resolve("pdfjs-dist/package.json"),
-	);
-	const options = {
-		data: Uint8Array.from(bytes),
-		isEvalSupported: false,
-		stopAtErrors: true,
-		standardFontDataUrl: join(dir, "standard_fonts") + "/",
-		cMapUrl: join(dir, "cmaps") + "/",
-		wasmUrl: join(dir, "wasm") + "/",
-		iccUrl: join(dir, "iccs") + "/",
-	};
-	const task = pdfjs.getDocument(options);
+	const task = pdfjs.getDocument(rendererOptions(bytes));
 	try {
 		const pdf = await task.promise;
 		const groups = new Map<number, Redact[]>();

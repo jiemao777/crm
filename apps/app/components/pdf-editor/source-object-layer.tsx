@@ -1,0 +1,206 @@
+import { useRef, useState, type PointerEvent } from "react";
+import type {
+	ObjectBox,
+	PdfEditElement,
+	PdfSourceObject,
+} from "@crm/db/pdf-tools-contracts";
+import { PdfFieldFrame } from "@crm/ui/components/pdf-field-frame";
+import {
+	RedactionOutline,
+	RedactionSurface,
+} from "@crm/ui/components/pdf-page-grid";
+import { Check, Image, ScanText, Type } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
+import { clamp, elementBox, type Size } from "./geometry";
+import { displayBox } from "./source-objects";
+
+type Drag = {
+	id: string;
+	start: { x: number; y: number };
+	mode: "box" | "move" | "resize";
+	pointer: number;
+	additive: boolean;
+};
+export function SourceObjectLayer({
+	objects,
+	selected,
+	elements,
+	overlays,
+	scale,
+	size,
+	disabled,
+	onSelect,
+	onMove,
+	onEdit,
+}: {
+	objects: PdfSourceObject[];
+	selected: string[];
+	elements: PdfEditElement[];
+	overlays: PdfEditElement[];
+	scale: number;
+	size: Size;
+	disabled: boolean;
+	onSelect: (ids: string[], additive: boolean) => void;
+	onMove: (o: PdfSourceObject, dest: ObjectBox) => void;
+	onEdit: (o: PdfSourceObject) => void;
+}) {
+	const { t } = useLanguage();
+	const drag = useRef<Drag | null>(null);
+	const [preview, setPreview] = useState<ObjectBox>();
+	function point(e: PointerEvent<HTMLDivElement>) {
+		const b = e.currentTarget.getBoundingClientRect();
+		return { x: (e.clientX - b.left) / scale, y: (e.clientY - b.top) / scale };
+	}
+	function update(e: PointerEvent<HTMLDivElement>, finish: boolean) {
+		const g = drag.current;
+		if (!g || g.pointer !== e.pointerId || disabled) return;
+		const p = point(e),
+			dx = p.x - g.start.x,
+			dy = p.y - g.start.y;
+		const o = objects.find((o) => o.id === g.id),
+			box = o && displayBox(o, elements);
+		let next: ObjectBox;
+		if (g.mode === "move" && box)
+			next = {
+				...box,
+				x: clamp(box.x + dx, 0, Math.max(0, size.width - box.width)),
+				y: clamp(box.y + dy, 0, Math.max(0, size.height - box.height)),
+			};
+		else if (g.mode === "resize" && box)
+			next = {
+				...box,
+				width: clamp(box.width + dx, 1, size.width - box.x),
+				height: clamp(box.height + dy, 1, size.height - box.y),
+			};
+		else
+			next = {
+				x: Math.min(g.start.x, p.x),
+				y: Math.min(g.start.y, p.y),
+				width: Math.abs(dx),
+				height: Math.abs(dy),
+			};
+		const moved = Math.hypot(dx, dy) * scale > 3;
+		if (!finish) {
+			if (moved) setPreview(next);
+			return;
+		}
+		drag.current = null;
+		setPreview(undefined);
+		if (!moved) onSelect(o ? [o.id] : [], g.additive);
+		else if (g.mode === "box") {
+			const inside = (b: ObjectBox) =>
+				b.x >= next.x &&
+				b.y >= next.y &&
+				b.x + b.width <= next.x + next.width &&
+				b.y + b.height <= next.y + next.height;
+			onSelect(
+				[
+					...objects
+						.filter((o) => inside(displayBox(o, elements)))
+						.map((o) => o.id),
+					...overlays.filter((o) => inside(elementBox(o))).map((o) => o.id),
+				],
+				g.additive,
+			);
+		} else if (o) onMove(o, next);
+	}
+	return (
+		<RedactionSurface
+			onClick={(e) => e.stopPropagation()}
+			onPointerDown={(e) => {
+				if (disabled || e.button !== 0) return;
+				const target = (e.target as HTMLElement).closest<HTMLElement>(
+					"[data-object]",
+				);
+				const id = target?.dataset.object ?? "",
+					o = objects.find((o) => o.id === id),
+					additive = e.shiftKey || e.ctrlKey || e.metaKey;
+				drag.current = {
+					pointer: e.pointerId,
+					start: point(e),
+					id,
+					additive,
+					mode:
+						!additive &&
+						o?.kind === "image" &&
+						o.deletable &&
+						selected.includes(id)
+							? target?.dataset.resize
+								? "resize"
+								: "move"
+							: "box",
+				};
+				(target ?? e.currentTarget).setPointerCapture(e.pointerId);
+			}}
+			onPointerMove={(e) => update(e, false)}
+			onPointerUp={(e) => update(e, true)}
+			onPointerCancel={() => {
+				drag.current = null;
+				setPreview(undefined);
+			}}
+		>
+			{[...objects]
+				.sort((a, b) => b.width * b.height - a.width * a.height)
+				.map((o) => {
+					const Icon =
+						o.kind === "image" ? Image : o.kind === "text" ? Type : ScanText;
+					const box = displayBox(o, elements),
+						chosen = selected.includes(o.id);
+					const label = t(
+						o.kind === "image"
+							? "pdfEditor.originalImage"
+							: o.kind === "text"
+								? "pdfEditor.originalText"
+								: "pdfEditor.scanLine",
+					);
+					return (
+						<PdfFieldFrame
+							key={o.id}
+							data-object={o.id}
+							objectFrame
+							box={box}
+							disabled={disabled}
+							aria-label={label + (o.kind === "text" ? " · " + o.text : "")}
+							aria-pressed={chosen}
+							title={o.kind === "text" ? o.text : label}
+							onClick={(e) => {
+								if (e.detail === 0)
+									onSelect([o.id], e.shiftKey || e.ctrlKey || e.metaKey);
+							}}
+							onDoubleClick={() => {
+								if (o.kind !== "image" && o.deletable) onEdit(o);
+							}}
+						>
+							<Icon size={10} />
+							{label}
+							{chosen && <Check size={10} />}
+						</PdfFieldFrame>
+					);
+				})}
+			{objects
+				.filter(
+					(o) => o.kind === "image" && selected.includes(o.id) && o.deletable,
+				)
+				.map((o) => {
+					const b = displayBox(o, elements);
+					return (
+						<PdfFieldFrame
+							key={o.id}
+							data-object={o.id}
+							data-resize="true"
+							box={{
+								x: b.x + b.width - 12,
+								y: b.y + b.height - 12,
+								width: 12,
+								height: 12,
+							}}
+							aria-label={t("pdfEditor.resizeImage")}
+						>
+							↘
+						</PdfFieldFrame>
+					);
+				})}
+			{preview && <RedactionOutline {...preview} />}
+		</RedactionSurface>
+	);
+}

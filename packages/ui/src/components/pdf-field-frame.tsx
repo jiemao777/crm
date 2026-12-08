@@ -10,6 +10,7 @@ export function PdfFieldFrame({
 	preview,
 	centered,
 	passive,
+	objectFrame,
 	children,
 	...props
 }: ComponentProps<"button"> & {
@@ -18,7 +19,9 @@ export function PdfFieldFrame({
 	preview?: string;
 	centered?: boolean;
 	passive?: boolean;
+	objectFrame?: boolean;
 }) {
+	const outside = objectFrame && box.height < 16;
 	const lines = preview?.split("\n") ?? [];
 	const columns = lines.reduce(
 		(longest, line) => Math.max(longest, Array.from(line).length),
@@ -35,8 +38,9 @@ export function PdfFieldFrame({
 			disabled={passive || props.disabled}
 			aria-hidden={passive || undefined}
 			className={cn(
-				"absolute flex cursor-pointer items-start justify-start border border-dashed border-slate-800 text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring aria-pressed:border-2 aria-pressed:border-solid",
-				preview === undefined ? "overflow-hidden" : "items-center bg-white",
+				"absolute flex cursor-pointer items-start justify-start border border-dashed border-slate-800 text-left hover:outline-2 hover:outline-offset-[-2px] hover:outline-ring focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring aria-pressed:border-2 aria-pressed:border-solid",
+				preview === undefined ? !outside && "overflow-hidden" : "items-center bg-white",
+				!objectFrame && "focus-visible:z-10",
 				centered && "justify-center",
 				passive && "pointer-events-none border-transparent",
 				marked && markedTexture,
@@ -53,7 +57,9 @@ export function PdfFieldFrame({
 			)}
 			<span
 				className={cn(
-					"truncate rounded-sm bg-white/95 px-1 text-[10px] font-semibold leading-tight text-slate-900",
+					"inline-flex items-center gap-0.5 truncate rounded-sm bg-white/95 px-1 text-[10px] font-semibold leading-tight text-slate-900",
+					outside && "pointer-events-none absolute",
+					outside && (box.x >= 64 ? "right-full top-0" : box.y >= 14 ? "left-0 bottom-full" : "left-0 top-full"),
 					preview !== undefined && "pointer-events-none absolute left-0",
 					preview !== undefined && (box.y >= 14 ? "bottom-full" : "top-full"),
 					passive && "hidden",
@@ -62,6 +68,16 @@ export function PdfFieldFrame({
 				{children}
 			</span>
 		</button>
+	);
+}
+
+export function PdfOverlayLabel({ label }: { label: string }) {
+	return (
+		<span className="pointer-events-none absolute inset-x-0 top-0 h-full border border-dashed border-slate-500">
+			<span className="absolute bottom-full left-0 rounded-sm bg-white/95 px-1 text-[9px] text-slate-900">
+				{label}
+			</span>
+		</span>
 	);
 }
 

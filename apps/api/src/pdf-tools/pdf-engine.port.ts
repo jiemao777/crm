@@ -4,6 +4,7 @@ import type {
 	redactionAvailable,
 	splitPdf,
 	pageImages,
+	pageObjects,
 	formFields,
 } from "./engine";
 export type PdfInspection = {
@@ -12,6 +13,7 @@ export type PdfInspection = {
 	signed: boolean;
 };
 export interface PdfEngine {
+	pageObjects: typeof pageObjects;
 	pageImages: typeof pageImages;
 	formFields: typeof formFields;
 	organizePdf: typeof organizePdf;

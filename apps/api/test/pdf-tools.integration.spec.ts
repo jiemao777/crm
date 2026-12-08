@@ -787,12 +787,110 @@ test("workspace seals enforce current grants, isolate organizations and retain p
 		await db.organization.delete({ where: { id: org.id } });
 	}
 });
+test("a region OCR callback returns only the selected line to its owner without creating a document", async () => {
+	const file = await upload(),
+		now = new Date();
+	const task = await db.agentTask.create({
+		data: {
+			pdfFileId: file.id,
+			userId: actor,
+			ocrRequest: {
+				fileId: file.id,
+				baseSha256: file.sha256,
+				start: 0,
+				end: 0,
+				force: true,
+				region: { x: 2, y: 2, width: 45, height: 20 },
+			},
+			kind: "pdf-ocr",
+			reason: "PDF 扫描文字预填",
+			dueAt: now,
+			startedAt: now,
+			attempts: 1,
+			leasedUntil: new Date(Date.now() + 60000),
+		},
+	});
+	const before = await db.pdfToolFile.count({ where: { parentId: file.id } });
+	try {
+		await service.finishOcr(task.id, 1, [
+			{
+				page: 0,
+				lines: [
+					{ text: "中文", x: 3, y: 4, width: 20, height: 15 },
+					{ text: "其他行", x: 3, y: 50, width: 20, height: 15 },
+				],
+			},
+		]);
+		expect(await service.ocrStatus(actor, file.id, task.id)).toMatchObject({
+			state: "completed",
+			prefill: "中文",
+		});
+		await expect(
+			service.ocrStatus(other, file.id, task.id),
+		).rejects.toMatchObject({ code: "FILE_NOT_FOUND" });
+		expect(await db.pdfToolFile.count({ where: { parentId: file.id } })).toBe(
+			before,
+		);
+	} finally {
+		await db.agentTask.delete({ where: { id: task.id } });
+	}
+});
+test("object analysis and save recheck the original version at read and inside publication", async () => {
+	const file = await upload(),
+		version = "9".repeat(64);
+	await expect(
+		service.pageObjects(actor, {
+			fileId: file.id,
+			baseSha256: version,
+			page: 0,
+		}),
+	).rejects.toMatchObject({ code: "FILE_CHANGED" });
+	const concurrent = new PdfToolsService(db, {
+		...engine,
+		applyPdfEdits: async (bytes) => {
+			await db.pdfToolFile.update({
+				where: { id: file.id },
+				data: { sha256: version },
+			});
+			return bytes;
+		},
+	});
+	const input = pdfToolSaveEditsInput.parse({
+		fileId: file.id,
+		baseSha256: file.sha256,
+		edits: {
+			version: 1,
+			elements: [
+				{
+					id: "erase",
+					page: 0,
+					kind: "eraseRegion",
+					imageId: "scan",
+					x: 2,
+					y: 3,
+					width: 4,
+					height: 5,
+				},
+			],
+		},
+	});
+	await expect(concurrent.saveEdits(actor, input)).rejects.toMatchObject({
+		code: "FILE_CHANGED",
+	});
+	expect(await db.pdfToolFile.count({ where: { parentId: file.id } })).toBe(0);
+});
 test("toolbox ownership applies to members and admins on every entry point", async () => {
 	const file = await upload();
 	for (const user of [other, admin]) {
 		expect((await service.list(user, { limit: 100 })).items).toEqual([]);
 		for (const call of [
 			() => service.pageImages(user, file.id),
+			() =>
+				service.pageObjects(user, {
+					fileId: file.id,
+					baseSha256: file.sha256,
+					page: 0,
+				}),
 			() => service.formFields(user, file.id),
 			() => service.getEditSession(user, file.id),
 			() => service.rename(user, file.id, "x"),
