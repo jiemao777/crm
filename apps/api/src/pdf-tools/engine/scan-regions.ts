@@ -16,6 +16,7 @@ import { PdfToolError } from "./errors";
 import { enclosingBox } from "./geometry";
 import type { Drawing } from "./page-images";
 
+import { scanFont } from "./scan-font";
 import { scanLayout, type Raster } from "./scan-layout";
 
 const name = PDFName.of;
@@ -228,31 +229,6 @@ function axes(d: Drawing) {
 		vy: bottom!.y - top!.y,
 	};
 }
-function lineInk(image: Raster, box: ObjectBox) {
-	const pixels: Array<{ light: number; rgb: number }> = [];
-	const step = Math.max(
-		1,
-		Math.ceil(Math.sqrt((box.width * box.height) / 512)),
-	);
-	for (let y = box.y; y < box.y + box.height; y += step)
-		for (let x = box.x; x < box.x + box.width; x += step) {
-			const i = (y * image.width + x) * image.channels;
-			const r = image.data[i]!,
-				g = image.channels === 1 ? r : image.data[i + 1]!,
-				b = image.channels === 1 ? r : image.data[i + 2]!;
-			pixels.push({
-				light: r * 77 + g * 150 + b * 29,
-				rgb: (r << 16) | (g << 8) | b,
-			});
-		}
-	pixels.sort((a, b) => a.light - b.light);
-	return (
-		"#" +
-		(pixels[Math.floor(pixels.length * 0.08)]?.rgb ?? 0)
-			.toString(16)
-			.padStart(6, "0")
-	);
-}
 export async function pixelRegions(
 	d: Drawing,
 	raster?: Raster,
@@ -281,7 +257,9 @@ export async function pixelRegions(
 		});
 		return {
 			pixels: r,
-			color: r.regionType === "line" ? lineInk(image, r) : undefined,
+			...(r.regionType === "line"
+				? scanFont(image, r, Math.hypot(vx, vy) / image.height)
+				: {}),
 			angle: (Math.atan2(uy, ux) * 180) / Math.PI,
 			regionType: r.regionType,
 			box: enclosingBox([

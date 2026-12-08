@@ -53,8 +53,12 @@ function Fixture() {
 						await new Promise((r) => setTimeout(r, 100));
 						return new URLSearchParams(location.search).get("ocr");
 					}}
-					onFinish={(s) => {
-						setResult(s);
+					onFinish={(s, element) => {
+						setResult(
+							new URLSearchParams(location.search).has("style")
+								? JSON.stringify(element)
+								: s,
+						);
 						setDraft(null);
 					}}
 					onCancel={() => setDraft(null)}

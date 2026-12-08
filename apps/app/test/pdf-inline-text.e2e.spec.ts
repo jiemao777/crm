@@ -39,9 +39,10 @@ test.skipIf(!chrome)(
 			});
 			try {
 				const page = await browser.newPage();
+				page.setDefaultTimeout(5000);
 				const original = page.getByText("真实文字"),
 					scan = page.getByText("扫描文字"),
-					input = page.getByRole("textbox");
+					input = page.getByRole("textbox", { name: "就地编辑文字" });
 				await page.goto(server.url.href);
 				await original.click();
 				expect(await input.inputValue()).toBe("原文");
@@ -69,6 +70,20 @@ test.skipIf(!chrome)(
 				expect(await input.inputValue()).toBe("甲\nB");
 				await input.press("Control+Enter");
 				expect(await page.locator("output").textContent()).toBe("甲\nB");
+				await page.goto(server.url.href + "?style");
+				await original.click();
+				await page.getByLabel("字号", { exact: true }).fill("12.5");
+				await page.getByLabel("颜色", { exact: true }).fill("#914123");
+				await page.getByLabel("字体", { exact: true }).selectOption("serif");
+				await input.press("Enter");
+				expect(
+					JSON.parse((await page.locator("output").textContent())!),
+				).toMatchObject({
+					text: "原文",
+					fontSize: 12.5,
+					color: "#914123",
+					fontFamily: "serif",
+				});
 				await page.goto(server.url.href + "?ocr=ABC");
 				await scan.click();
 				await page.waitForFunction(

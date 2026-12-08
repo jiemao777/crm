@@ -47,13 +47,13 @@ export async function pageObjects(
 		pixels += count || 0;
 		if (pixels > PDF_OBJECT_MAX_PIXELS * 2)
 			throw new PdfToolError("OBJECT_LIMIT");
-		for (const [i, { box, regionType, angle, color }] of (
+		for (const [i, { box, regionType, angle, pixels: _pixels, ...style }] of (
 			await pixelRegions(drawing)
 		).entries())
 			objects.push({
 				kind: "scan",
 				regionType,
-				color,
+				...style,
 				angle,
 				id: imageId + "-" + i,
 				imageId,
@@ -62,7 +62,8 @@ export async function pageObjects(
 				deletable: !reason,
 			});
 	}
-	for (const { shows, ...block } of (await textBlocks(doc, page)).blocks)
+	for (const { shows, resourceKey, ...block } of (await textBlocks(doc, page))
+		.blocks)
 		objects.push({
 			kind: "text",
 			id: block.blockId,

@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import fontkit from "@pdf-lib/fontkit";
 import * as ocrBridge from "../src/pdf-tools/pdf-ocr-bridge";
 import { inlineFixture } from "./fixtures/pdf-tools/inline-fixture";
 import { spyOn, afterAll, beforeAll, expect, test } from "bun:test";
@@ -1454,7 +1456,19 @@ test("multipart upload and private REST preview use the same ownership as tRPC",
 			});
 		}
 		const realDoc = await PDFDocument.create();
-		realDoc.addPage([200, 300]);
+		const faceBytes = await readFile(
+			createRequire(import.meta.url).resolve(
+				"pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf",
+			),
+		);
+		realDoc.registerFontkit(fontkit);
+		const face = await realDoc.embedFont(faceBytes, {
+			subset: false,
+			customName: "LiberationSans",
+		});
+		realDoc
+			.addPage([200, 300])
+			.drawText("Contract", { font: face, size: 12, x: 10, y: 100 });
 		const real = await service.upload(actor, {
 			...(await writeCustomerDocument(
 				files,
@@ -1463,6 +1477,26 @@ test("multipart upload and private REST preview use the same ownership as tRPC",
 			)),
 			name: "原始.pdf",
 		});
+		const row = (await pdfEngine.pageObjects(await realDoc.save(), 0)).find(
+			(o) => o.kind === "text",
+		)!;
+		const fontUrl =
+			base +
+			"/api/pdf-tools/files/" +
+			real.id +
+			"/font?page=0&key=" +
+			encodeURIComponent(row.sourceFont!);
+		const fontResponse = await fetch(fontUrl, {
+			headers: { cookie: ownerCookie },
+		});
+		expect(fontResponse.status).toBe(200);
+		expect(fontResponse.headers.get("cache-control")).toContain("no-store");
+		expect(Buffer.from((await fontResponse.json()).data, "base64")).toEqual(
+			faceBytes,
+		);
+		expect(
+			(await fetch(fontUrl, { headers: { cookie: adminCookie } })).status,
+		).toBe(404);
 		const mutate = async (name: string, input: unknown) =>
 			(
 				await fetch(base + "/api/trpc/pdfTools." + name, {

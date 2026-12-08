@@ -11,11 +11,11 @@ import {
 	type PDFPage,
 	popGraphicsState,
 	pushGraphicsState,
-	rgb,
 } from "pdf-lib";
 import { ZodError } from "zod";
 import { PdfToolError } from "./errors";
-import { embedTextFont } from "./font";
+import { color, prepareText, drawText } from "./draw-text";
+export { color } from "./draw-text";
 import { intersectsPage, pageGeometry } from "./geometry";
 import { embedImage } from "./images";
 import { redactPages } from "./redact";
@@ -23,9 +23,6 @@ import { removeTextBlocks } from "./text-blocks";
 import { editSourceImages } from "./page-images";
 import { fillForm } from "./forms";
 import { openPdf } from "./inspect";
-
-type TextFont = Awaited<ReturnType<typeof embedTextFont>>;
-type TextElement = Extract<PdfEditElement, { kind: "text" }>;
 
 function parseEdits(edits: PdfEditDocumentInput) {
 	try {
@@ -40,85 +37,6 @@ function parseEdits(edits: PdfEditDocumentInput) {
 				throw new PdfToolError("ELEMENT_OUT_OF_PAGE");
 		}
 		throw error;
-	}
-}
-
-export function color(hex: string) {
-	const value = Number.parseInt(hex.slice(1), 16);
-	return rgb(
-		(value >> 16) / 255,
-		((value >> 8) & 255) / 255,
-		(value & 255) / 255,
-	);
-}
-
-function printableText(text: string) {
-	return text
-		.replace(/\r\n/g, "\n")
-		.replace(/[\r\f]/g, " ")
-		.replace(/[\t\u0085\u2028\u2029]/g, "    ")
-		.replace(/[\b\v]/g, "");
-}
-
-function drawText(
-	page: PDFPage,
-	height: number,
-	element: TextElement,
-	{ font, ascent }: TextFont,
-) {
-	const { fontSize, align } = element;
-	if (element.baseline) {
-		const { x, y, angle } = element.baseline;
-		page.pushOperators(
-			pushGraphicsState(),
-			concatTransformationMatrix(
-				1,
-				0,
-				0,
-				1,
-				element.x + x,
-				height - element.y - y,
-			),
-		);
-		const rad = (-angle * Math.PI) / 180;
-		page.pushOperators(
-			concatTransformationMatrix(
-				Math.cos(rad),
-				Math.sin(rad),
-				-Math.sin(rad),
-				Math.cos(rad),
-				0,
-				0,
-			),
-		);
-		for (const [i, line] of printableText(element.text).split("\n").entries())
-			if (line)
-				page.drawText(line, {
-					x: 0,
-					y: -i * fontSize * element.lineHeight,
-					size: fontSize,
-					font,
-					color: color(element.color),
-				});
-		page.pushOperators(popGraphicsState());
-		return;
-	}
-	let y = height - element.y - ascent * fontSize;
-	for (const line of printableText(element.text).split("\n")) {
-		if (line) {
-			const extra = element.width - font.widthOfTextAtSize(line, fontSize);
-			const x =
-				element.x +
-				(align === "center" ? extra / 2 : align === "right" ? extra : 0);
-			page.drawText(line, {
-				x,
-				y,
-				size: fontSize,
-				font,
-				color: color(element.color),
-			});
-		}
-		y -= fontSize * element.lineHeight;
 	}
 }
 
@@ -244,13 +162,7 @@ export async function applyPdfEdits(
 		: source;
 	let imageBytes = 0;
 	const texts = elements.filter((element) => element.kind === "text");
-	const textFont = texts.length
-		? await embedTextFont(
-				doc,
-				options.fontBytes!,
-				texts.map((element) => printableText(element.text)).join(""),
-			)
-		: null;
+	const textFont = await prepareText(doc, source, texts, options.fontBytes!);
 	const pages = doc.getPages();
 	const seals = new Map<string, PDFImage>();
 	const active = new Map<PDFPage, ReturnType<typeof pageGeometry>>();
@@ -272,7 +184,7 @@ export async function applyPdfEdits(
 			if (!intersectsPage(element, width, height))
 				throw new PdfToolError("ELEMENT_OUT_OF_PAGE");
 			if (element.kind === "text") {
-				if (textFont) drawText(page, height, element, textFont);
+				drawText(page, height, element, textFont.get);
 			} else if (element.kind === "seal") {
 				let image = seals.get(element.sealId);
 				if (!image) {
@@ -311,6 +223,7 @@ export async function applyPdfEdits(
 			}
 		}
 		for (const page of active.keys()) page.pushOperators(popGraphicsState());
+		await textFont.markSubsets();
 		return await doc.save({
 			useObjectStreams: true,
 			updateFieldAppearances: false,

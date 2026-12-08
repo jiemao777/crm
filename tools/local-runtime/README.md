@@ -17,6 +17,8 @@ Pangoo 启动时会自动创建 `PDF_TOOL_STORAGE_DIR` 指向的 `.scratch/pango
 
 本机 Pangoo 的迁移前数据库备份存放在 `D:\AIcrm-backups\pangoo\`，文件名包含数据库名和备份时间。
 
+PDF 就地改字部署时，在发布目录运行 `node tools/pdf-editor-fonts.mjs`。默认目录为 `.scratch/pangoo-local-runtime/fonts/`，启动器会为 API 设置中文宋体、黑体及 Tinos、Arimo 的路径。新字体缺失时沿用基础黑体。版本、哈希、许可及环境变量见[字体部署说明](../../deploy/ubuntu/pdf-editor-fonts.md)。
+
 PDF 编辑器通过 `PDF_EDITOR_CJK_FONT_PATH` 加载本机字体。部署时将 `NotoSansSC[wght].ttf` 放入 `.scratch/pangoo-local-runtime/fonts/`。该字体来自 [Google Fonts 的 Noto Sans SC 目录](https://github.com/google/fonts/tree/main/ofl/notosanssc)，采用 SIL Open Font License 1.1。本机部署使用的文件为 17,772,300 字节，SHA-256 为 `a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da`。
 
 回退时先运行 `tools/local-runtime/stop-pangoo.ps1`。旧库保留切换时的数据；若切换后已经录入业务，先备份当前库，核对并迁回需要保留的新增或修改记录。随后仅把上述配置的 `database` 改为旧库，再运行 `tools/local-runtime/start-pangoo.ps1`。切换核对记录位于 `.scratch/pangoo-3300-api-cutover-20261125/`。
