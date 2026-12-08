@@ -20,6 +20,7 @@ import {
 } from "@crm/ui/components/dialog";
 import {
 	ShieldMinus,
+	ImageMinus,
 	Calendar,
 	Check,
 	CheckCheck,
@@ -58,6 +59,17 @@ import { sharedRedactionPages } from "./pdf-tool-errors";
 import { PageThumbnails, usePage, usePdf } from "./pdf-pages";
 import { DateFormat, NumberField, Properties } from "./properties";
 
+import { changeField, imageRemoval, missingRequired } from "./pdf-field-state";
+import { FormPanel, focusField } from "./form-panel";
+import { ImageFrames, FormFrames } from "./document-frames";
+import type {
+	FormValues,
+	FormFields,
+	PageImage,
+	PageImages,
+	SignatureLibrary,
+} from "./phase-four-client";
+
 const tools = {
 	select: MousePointer2,
 	text: Type,
@@ -66,6 +78,7 @@ const tools = {
 	cross: X,
 	signature: PenLine,
 	image: ImageIcon,
+	removeImage: ImageMinus,
 	whiteout: SquareDashed,
 	redact: ShieldMinus,
 	highlight: Highlighter,
@@ -75,10 +88,22 @@ const tools = {
 const toolNames = Object.keys(tools) as Tool[];
 const empty: PdfEditElement[] = [];
 
+const emptyValues: FormValues = {};
+
 export type PdfEditorProps = {
 	fileName: string;
 	pdfUrl: string;
 	initialElements?: PdfEditElement[];
+	initialFormValues?: FormValues;
+	initialFlattenForm?: boolean;
+	form?: FormFields;
+	formLoadError?: boolean;
+	refreshForm?: () => void;
+	images?: PageImages;
+	removeImageAvailable?: boolean;
+	imageLoadError?: boolean;
+	refreshImages?: () => void;
+	library?: SignatureLibrary;
 	saving?: boolean;
 	redactionAvailable?: boolean;
 	draftKey?: string;
@@ -102,6 +127,16 @@ function EditorSession({
 	fileName,
 	pdfUrl,
 	initialElements = empty,
+	initialFormValues = emptyValues,
+	initialFlattenForm = false,
+	form,
+	formLoadError,
+	refreshForm,
+	images,
+	removeImageAvailable,
+	imageLoadError,
+	refreshImages,
+	library,
 	saving = false,
 	redactionAvailable = false,
 	draftKey,
@@ -115,8 +150,20 @@ function EditorSession({
 		editorState,
 	);
 	const [saved, setSaved] = useState(initialElements);
-	const dirty = state.elements !== saved;
-	const draft = useLocalDraft(draftKey, state.elements, dirty);
+	const [values, setValues] = useState(initialFormValues);
+	const [flatten, setFlatten] = useState(initialFlattenForm);
+	const [savedForm, setSavedForm] = useState({
+		values: initialFormValues,
+		flatten: initialFlattenForm,
+	});
+	const dirty =
+		state.elements !== saved ||
+		JSON.stringify(values) !== JSON.stringify(savedForm.values) ||
+		flatten !== savedForm.flatten;
+	const draft = useLocalDraft(draftKey, state.elements, dirty, values, flatten);
+	const [activeField, setActiveField] = useState<string | null>(null);
+	const [scan, setScan] = useState<PageImage | null>(null);
+	const [imageNotice, setImageNotice] = useState<TranslationKey | null>(null);
 	const { pdf, failed } = usePdf(pdfUrl);
 	const [index, setIndex] = useState(0);
 	const page = usePage(pdf, index);
@@ -150,6 +197,8 @@ function EditorSession({
 		return () => observer.disconnect();
 	}, []);
 	function choose(next: Tool) {
+		setImageNotice(null);
+		setActiveField(null);
 		setError(null);
 		if (next === "image" || next === "signature") {
 			setDialog(next);
@@ -159,20 +208,22 @@ function EditorSession({
 		setAsset(undefined);
 		if (next !== "select") setSelection(null);
 	}
-	function place(position: Point, bounds?: Size) {
-		if (!size || tool === "select" || busy) return;
+	function place(position: Point, bounds?: Size, savedSignature?: ImageAsset) {
+		const placing = savedSignature ? "signature" : tool;
+		if (!size || placing === "select" || placing === "removeImage" || busy)
+			return;
 		if (state.elements.length >= PDF_EDIT_MAX_ELEMENTS) {
 			setError("pdfEditor.elementLimit");
 			return;
 		}
 		if (tool === "redact" && !redactionAvailable) return;
 		const element = createElement(
-			tool,
+			placing,
 			index,
 			position,
 			size,
 			tool === "date" ? dateText(new Date(), iso) : t("pdfEditor.text"),
-			asset,
+			savedSignature ?? asset,
 		);
 		if (!element) return;
 		if (element.kind === "image" && !imagesFit([...state.elements, element])) {
@@ -191,6 +242,29 @@ function EditorSession({
 		setAsset(undefined);
 		setError(null);
 	}
+	const pageElements = state.elements.filter((el) => el.page === index);
+	const pageImages = images?.pages.find((p) => p.page === index)?.images ?? [];
+	function pickImage(image: PageImage, confirmed = false) {
+		setImageNotice(null);
+		const action = imageRemoval(state.elements, index, image, confirmed);
+		if (action.type === "confirm") setScan(image);
+		else if (action.type === "unavailable")
+			setImageNotice(
+				image.reason === "inline" ? "pdfEditor.inline" : "pdfEditor.shared",
+			);
+		else if (
+			action.type === "add" &&
+			state.elements.length >= PDF_EDIT_MAX_ELEMENTS
+		)
+			setError("pdfEditor.elementLimit");
+		else dispatch(action);
+	}
+	function locateField(name: string, page: number) {
+		setTool("select");
+		setSelection(null);
+		setActiveField(name);
+		if (page >= 0) setIndex(page);
+	}
 	function replace(element: PdfEditElement) {
 		dispatch({ type: "replace", element });
 	}
@@ -202,7 +276,10 @@ function EditorSession({
 	const affectedPages = redactedPages(state.elements);
 	async function save(confirmed = false) {
 		if (busy || saveLock.current) return;
-		const edits = serializeEdits(state.elements);
+		const edits = serializeEdits(state.elements, {
+			formValues: Object.keys(values).length ? values : undefined,
+			flattenForm: flatten,
+		});
 		if (!edits) {
 			setError("pdfEditor.invalid");
 			return;
@@ -216,18 +293,30 @@ function EditorSession({
 			return;
 		}
 		setConfirmRedaction(false);
+		const missing = missingRequired(form?.fields ?? [], values);
+		if (
+			missing.length &&
+			!window.confirm(t("pdfEditor.missing", { names: missing.join("、") }))
+		)
+			return;
 		saveLock.current = true;
 		setSubmitting(true);
 		setError(null);
 		try {
 			await onSave(edits, affectedPages.length ? redactDpi : undefined);
 			setSaved(state.elements);
+			setSavedForm({ values, flatten });
 			draft.clearSaved();
 		} catch (error) {
 			if (error instanceof DOMException && error.name === "AbortError") return;
 			const code = PDF_TOOL_ERROR_CODES.find(
 				(value) => error instanceof Error && error.message === value,
 			);
+			if (code === "IMAGE_SHARED_CONTENT" || code === "IMAGE_NOT_FOUND") {
+				refreshImages?.();
+				setTool("removeImage");
+				setSelection(null);
+			}
 			setRelatedPages(sharedRedactionPages(error));
 			setError(code ? `pdfEditor.${code}` : "pdfEditor.saveFailed");
 		} finally {
@@ -240,6 +329,7 @@ function EditorSession({
 			busy ||
 			dialog ||
 			confirmRedaction ||
+			scan ||
 			draft.pending ||
 			event.defaultPrevented ||
 			event.isComposing
@@ -290,7 +380,13 @@ function EditorSession({
 						<Button
 							size="sm"
 							aria-label={t(busy ? "pdfEditor.saving" : "common.save")}
-							disabled={busy || !page || !state.elements.length}
+							disabled={
+								busy ||
+								!page ||
+								(!state.elements.length &&
+									!Object.keys(values).length &&
+									!flatten)
+							}
 							onClick={() => void save()}
 						>
 							{t(busy ? "pdfEditor.saving" : "common.save")}
@@ -309,6 +405,7 @@ function EditorSession({
 				<div className="flex items-center gap-1 overflow-x-auto">
 					{toolNames.map((name) => {
 						if (name === "redact" && !redactionAvailable) return null;
+						if (name === "removeImage" && !removeImageAvailable) return null;
 						const Icon = tools[name];
 						const label = t(`pdfEditor.${name}`);
 						return (
@@ -397,6 +494,8 @@ function EditorSession({
 						onPage={(next) => {
 							if (busy) return;
 							setIndex(next);
+							setImageNotice(null);
+							setActiveField(null);
 							setSelection(null);
 							viewport.current?.scrollTo(0, 0);
 						}}
@@ -417,7 +516,7 @@ function EditorSession({
 							selected={selected?.id ?? null}
 							tool={tool}
 							disabled={busy}
-							elements={state.elements.filter((el) => el.page === index)}
+							elements={pageElements}
 							onSelect={setSelection}
 							onPlace={place}
 							onReplace={replace}
@@ -425,7 +524,28 @@ function EditorSession({
 								textRef.current?.focus();
 								textRef.current?.select();
 							}}
-						/>
+						>
+							{tool === "removeImage" && removeImageAvailable && (
+								<ImageFrames
+									images={pageImages}
+									elements={pageElements}
+									busy={busy}
+									onPick={pickImage}
+								/>
+							)}
+							{tool === "select" && form?.supported && (
+								<FormFrames
+									fields={form.fields}
+									page={index}
+									selected={activeField}
+									busy={busy}
+									onChoose={(field) => {
+										locateField(field.name, index);
+										focusField(field, index);
+									}}
+								/>
+							)}
+						</EditLayer>
 					) : (
 						<p role="status">
 							{t(
@@ -445,6 +565,41 @@ function EditorSession({
 						{tool === "date" && (
 							<DateFormat date={new Date()} iso={iso} onChange={setIso} />
 						)}
+						{tool === "removeImage" && (
+							<>
+								{imageNotice && <p role="status">{t(imageNotice)}</p>}
+								{imageLoadError ? (
+									<Button
+										aria-label={t("common.retry")}
+										variant="outline"
+										onClick={refreshImages}
+									>
+										{t("common.retry")}
+									</Button>
+								) : !images ? (
+									<p role="status">{t("common.loading")}</p>
+								) : (
+									!pageImages.length && <p>{t("pdfEditor.noImages")}</p>
+								)}
+								{images &&
+									pageElements
+										.filter(
+											(el) =>
+												el.kind === "removeImage" &&
+												!pageImages.some((im) => im.imageId === el.imageId),
+										)
+										.map((el) => (
+											<Button
+												key={el.id}
+												aria-label={t("pdfEditor.staleImage")}
+												variant="outline"
+												onClick={() => dispatch({ type: "remove", id: el.id })}
+											>
+												{t("pdfEditor.staleImage")}
+											</Button>
+										))}
+							</>
+						)}
 						{selected ? (
 							<Properties
 								key={selected.id}
@@ -456,28 +611,92 @@ function EditorSession({
 						) : (
 							<p>
 								{t(
-									tool === "select"
-										? "pdfEditor.chooseElement"
-										: tool === "redact"
-											? "pdfEditor.redactDraw"
-											: "pdfEditor.place",
+									tool === "removeImage"
+										? "pdfEditor.pickImage"
+										: tool === "select"
+											? "pdfEditor.chooseElement"
+											: tool === "redact"
+												? "pdfEditor.redactDraw"
+												: "pdfEditor.place",
 								)}
 							</p>
 						)}
 					</fieldset>
+					{formLoadError && (
+						<p role="alert">
+							{t("pdfTools.failed")}{" "}
+							<Button aria-label={t("common.retry")} onClick={refreshForm}>
+								{t("common.retry")}
+							</Button>
+						</p>
+					)}
+					{form && (
+						<FormPanel
+							form={form}
+							values={values}
+							flatten={flatten}
+							busy={busy}
+							onFlatten={setFlatten}
+							onChoose={locateField}
+							onChange={(field, value) =>
+								setValues((prev) => changeField(prev, field, value))
+							}
+						/>
+					)}
 				</aside>
 			</PageEditorLayout>
 			{dialog && (
 				<AssetDialog
 					signature={dialog === "signature"}
+					library={dialog === "signature" ? library : undefined}
 					onClose={() => setDialog(null)}
-					onAccept={(image) => {
+					onAccept={(image, insertNow) => {
+						if (insertNow && size) {
+							place(
+								{ x: size.width / 3, y: size.height / 3 },
+								undefined,
+								image,
+							);
+							setDialog(null);
+							return;
+						}
 						setAsset(image);
 						setTool(dialog);
 						setSelection(null);
 						setDialog(null);
 					}}
 				/>
+			)}
+			{scan && (
+				<Dialog
+					open
+					onOpenChange={(open) => {
+						if (!open) setScan(null);
+					}}
+				>
+					<DialogContent showCloseButton={false}>
+						<DialogTitle>{t("pdfEditor.removeImage")}</DialogTitle>
+						<DialogDescription>{t("pdfEditor.scan")}</DialogDescription>
+						<DialogFooter>
+							<Button
+								variant="outline"
+								aria-label={t("common.cancel")}
+								onClick={() => setScan(null)}
+							>
+								{t("common.cancel")}
+							</Button>
+							<Button
+								aria-label={t("common.confirm")}
+								onClick={() => {
+									pickImage(scan, true);
+									setScan(null);
+								}}
+							>
+								{t("common.confirm")}
+							</Button>
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
 			)}
 			{confirmRedaction && (
 				<Dialog open onOpenChange={setConfirmRedaction}>
@@ -537,8 +756,14 @@ function EditorSession({
 							<Button
 								aria-label={t("common.confirm")}
 								onClick={() => {
-									if (draft.pending)
-										dispatch({ type: "restore", elements: draft.pending });
+									if (draft.pending) {
+										dispatch({
+											type: "restore",
+											elements: draft.pending.elements,
+										});
+										setValues(draft.pending.formValues ?? initialFormValues);
+										setFlatten(draft.pending.flattenForm ?? initialFlattenForm);
+									}
 									draft.dismiss();
 								}}
 							>

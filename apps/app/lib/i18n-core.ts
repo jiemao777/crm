@@ -5,6 +5,8 @@ export const LANGUAGE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 import { localizeUiText } from "./ui-text";
 import { pdfToolsPhase2Messages } from "./pdf-tools-phase2-messages";
 
+import { pdfToolsPhase4Messages } from "./pdf-tools-phase4-messages";
+
 export type Language = "zh" | "zh-Hant" | "en";
 export type Locale = "zh-CN" | "zh-TW" | "en-US";
 export type TranslationValues = Record<string, string | number>;
@@ -13,6 +15,7 @@ type Dictionary = Record<string, Record<"zh" | "en", string>>;
 
 export const DICT = {
 	...pdfToolsPhase2Messages,
+	...pdfToolsPhase4Messages,
 	"nav.pdfTools": { zh: "PDF 工具", en: "PDF tools" },
 	"pdfTools.send": { zh: "发送到 PDF 工具", en: "Send to PDF tools" },
 	"pdfTools.sent": { zh: "已发送", en: "Sent" },

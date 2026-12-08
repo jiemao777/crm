@@ -92,6 +92,12 @@ export const PDF_REDACT_DPI_DEFAULT = 200;
 export const PDF_REDACT_DPI_MIN = 100;
 export const PDF_REDACT_DPI_MAX = 300;
 
+export const pdfEditRemoveImage = z.object({
+	...box,
+	kind: z.literal("removeImage"),
+	imageId: z.string().trim().min(1).max(200),
+});
+
 export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditText,
 	pdfEditMark,
@@ -101,12 +107,35 @@ export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditRectangle,
 	pdfEditLine,
 	pdfEditRedact,
+	pdfEditRemoveImage,
 ]);
 
-export const pdfEditDocument = z.object({
-	version: z.literal(PDF_EDIT_SCHEMA_VERSION),
-	elements: z.array(pdfEditElement).min(1).max(PDF_EDIT_MAX_ELEMENTS),
-});
+export const PDF_FORM_MAX_FIELDS = 1000;
+export const PDF_FORM_MAX_VALUE_LENGTH = 4000;
+
+export const pdfFormValue = z.union([
+	z.string().max(PDF_FORM_MAX_VALUE_LENGTH),
+	z.boolean(),
+	z.array(z.string().max(PDF_FORM_MAX_VALUE_LENGTH)).max(200),
+]);
+
+export const pdfEditDocument = z
+	.object({
+		version: z.literal(PDF_EDIT_SCHEMA_VERSION),
+		elements: z.array(pdfEditElement).max(PDF_EDIT_MAX_ELEMENTS).default([]),
+		formValues: z
+			.record(z.string().min(1).max(500), pdfFormValue)
+			.refine((v) => Object.keys(v).length <= PDF_FORM_MAX_FIELDS)
+			.optional(),
+		flattenForm: z.boolean().default(false),
+	})
+	.refine(
+		(d) =>
+			d.elements.length > 0 ||
+			Object.keys(d.formValues ?? {}).length > 0 ||
+			d.flattenForm,
+		"没有任何修改",
+	);
 
 export type PdfEditElement = z.infer<typeof pdfEditElement>;
 export type PdfEditElementInput = z.input<typeof pdfEditElement>;
@@ -121,6 +150,7 @@ export const PDF_TOOL_SOURCE_KINDS = [
 	"edit",
 	"organize",
 	"split",
+	"emailAttachment",
 ] as const;
 export type PdfToolSourceKind = (typeof PDF_TOOL_SOURCE_KINDS)[number];
 
@@ -134,10 +164,44 @@ export type PdfToolAttachmentKind = z.infer<typeof pdfToolAttachmentKind>;
 const fileId = z.string().trim().min(1).max(100);
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
+export const pdfToolSendKind = z.enum([
+	"customerDocument",
+	"supplierDocument",
+	"paymentRequestDocument",
+	"emailAttachment",
+]);
+export type PdfToolSendKind = z.infer<typeof pdfToolSendKind>;
+
 export const pdfToolSendInput = z.object({
-	kind: pdfToolAttachmentKind,
+	kind: pdfToolSendKind,
 	documentId: fileId,
 });
+
+export const PDF_TOOL_MAX_SIGNATURES = 10;
+export const PDF_TOOL_MAX_SIGNATURE_BYTES = 512 * 1024;
+
+export const pdfToolSignatureCreateInput = z.object({
+	name: z.string().trim().min(1).max(50),
+	dataUrl: z
+		.string()
+		.max(Math.ceil((PDF_TOOL_MAX_SIGNATURE_BYTES * 4) / 3) + 64)
+		.regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/),
+});
+
+export const pdfToolSignatureInput = z.object({
+	signatureId: z.string().trim().min(1).max(100),
+});
+
+export const PDF_FORM_FIELD_TYPES = [
+	"text",
+	"checkbox",
+	"radio",
+	"dropdown",
+	"list",
+	"button",
+	"signature",
+] as const;
+export type PdfFormFieldType = (typeof PDF_FORM_FIELD_TYPES)[number];
 
 export const pdfToolSaveEditsInput = z.object({
 	fileId,
@@ -267,5 +331,10 @@ export const PDF_TOOL_ERROR_CODES = [
 	"PAGE_PLAN_INVALID",
 	"REDACTION_UNAVAILABLE",
 	"REDACTION_SHARED_CONTENT",
+	"IMAGE_NOT_FOUND",
+	"IMAGE_SHARED_CONTENT",
+	"FORM_UNSUPPORTED",
+	"FORM_VALUE_INVALID",
+	"SIGNATURE_LIMIT",
 ] as const;
 export type PdfToolErrorCode = (typeof PDF_TOOL_ERROR_CODES)[number];
