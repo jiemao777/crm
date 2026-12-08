@@ -7,6 +7,7 @@ import {
 	type PdfEditElement,
 } from "@crm/db/pdf-tools-contracts";
 import { Button } from "@crm/ui/components/button";
+import { PageEditorLayout } from "@crm/ui/components/page-thumbnails";
 import {
 	Dialog,
 	DialogContent,
@@ -344,7 +345,7 @@ function EditorSession({
 			</header>
 			{error && <p role="alert">{t(error)}</p>}
 			{draft.failed && <p role="alert">{t("pdfEditor.draftFailed")}</p>}
-			<div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto] sm:grid-cols-[7rem_minmax(0,1fr)_12rem] sm:grid-rows-1">
+			<PageEditorLayout>
 				{pdf ? (
 					<PageThumbnails
 						pdf={pdf}
@@ -416,7 +417,7 @@ function EditorSession({
 						)}
 					</fieldset>
 				</aside>
-			</div>
+			</PageEditorLayout>
 			{dialog && (
 				<AssetDialog
 					signature={dialog === "signature"}

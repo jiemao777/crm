@@ -14,6 +14,7 @@
 	},
 	"scripts": {
 		"check-types": "tsc --noEmit",
+		"test:unit": "bun test ./test",
 		"ui:add": "shadcn add",
 		"lint": "biome check .",
 		"clean": "rm -rf .turbo node_modules"

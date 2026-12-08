@@ -1,4 +1,7 @@
-import { Button } from "@crm/ui/components/button";
+import {
+	PageThumbnail,
+	ThumbnailNav,
+} from "@crm/ui/components/page-thumbnails";
 import type {
 	PDFDocumentLoadingTask,
 	PDFDocumentProxy,
@@ -37,14 +40,18 @@ export function usePdf(url: string) {
 	return { pdf, failed };
 }
 
-export function usePage(pdf: PDFDocumentProxy | null, index: number) {
+export function usePage(
+	pdf: PDFDocumentProxy | null,
+	index: number,
+	visible = true,
+) {
 	const [result, setResult] = useState<{
 		pdf: PDFDocumentProxy;
 		index: number;
 		page: PDFPageProxy | null;
 	}>();
 	useEffect(() => {
-		if (!pdf) return;
+		if (!pdf || !visible) return;
 		let closed = false;
 		void pdf.getPage(index + 1).then(
 			(page) => {
@@ -57,7 +64,7 @@ export function usePage(pdf: PDFDocumentProxy | null, index: number) {
 		return () => {
 			closed = true;
 		};
-	}, [pdf, index]);
+	}, [pdf, index, visible]);
 	if (!result || result.pdf !== pdf || result.index !== index) return undefined;
 	return result.page;
 }
@@ -130,7 +137,7 @@ function Thumbnail({
 }) {
 	const ref = useRef<HTMLButtonElement>(null);
 	const [visible, setVisible] = useState(false);
-	const page = usePage(visible ? pdf : null, index);
+	const page = usePage(pdf, index, visible);
 	const { t } = useLanguage();
 	const label = t("pdfEditor.page", { page: index + 1 });
 	useEffect(() => {
@@ -144,32 +151,21 @@ function Thumbnail({
 		return () => observer.disconnect();
 	}, []);
 	const size = page?.getViewport({ scale: 1 });
-	const scale = size ? Math.min(80 / size.width, 104 / size.height) : 1;
+	const scale = size ? Math.min(96 / size.width, 128 / size.height) : 1;
 	return (
-		<button
-			type="button"
+		<PageThumbnail
 			ref={ref}
 			onClick={choose}
-			aria-label={label}
-			aria-pressed={active}
-			className="flex shrink-0 cursor-pointer flex-col items-center"
+			label={label}
+			current={active}
+			width={size ? size.width * scale : 96}
+			height={size ? size.height * scale : 128}
 		>
-			<Button asChild size="sm" variant={active ? "outline" : "ghost"}>
-				<span>
-					{active && <span aria-hidden="true">✓</span>}
-					{index + 1}
-				</span>
-			</Button>
-			<span className="relative grid h-28 w-24 place-items-center">
-				{page && size && (
-					<span
-						style={{ width: size.width * scale, height: size.height * scale }}
-					>
-						<PageCanvas page={page} scale={scale} label={label} />
-					</span>
-				)}
-			</span>
-		</button>
+			{visible && page && (
+				<PageCanvas page={page} scale={scale} label={label} />
+			)}
+			{page === null && <span role="alert">{t("pdfEditor.loadFailed")}</span>}
+		</PageThumbnail>
 	);
 }
 
@@ -184,10 +180,7 @@ export function PageThumbnails({
 }) {
 	const { t } = useLanguage();
 	return (
-		<nav
-			aria-label={t("pdfEditor.pages")}
-			className="flex gap-2 overflow-auto bg-muted p-2 sm:flex-col"
-		>
+		<ThumbnailNav aria-label={t("pdfEditor.pages")}>
 			{Array.from({ length: pdf.numPages }, (_, index) => (
 				<Thumbnail
 					key={index}
@@ -197,6 +190,6 @@ export function PageThumbnails({
 					choose={() => onPage(index)}
 				/>
 			))}
-		</nav>
+		</ThumbnailNav>
 	);
 }

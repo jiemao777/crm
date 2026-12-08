@@ -5,32 +5,15 @@ import {
 	CardContent,
 	CardHeader,
 	CardTitle,
-	CardDescription,
 } from "@crm/ui/components/card";
-import { Input } from "@crm/ui/components/input";
+import {
+	FileDropZone,
+	FileUploadResult,
+	FileUploadResults,
+} from "@crm/ui/components/file-drop-zone";
 import { useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
-import { failureMessage } from "./pdf-tool-client";
-
-function upload(file: File, progress: (percent: number) => void) {
-	return new Promise<void>((resolve, reject) => {
-		const xhr = new XMLHttpRequest();
-		xhr.open("POST", "/api/pdf-tools/upload");
-		xhr.responseType = "json";
-		xhr.upload.onprogress = (event) => {
-			if (event.lengthComputable)
-				progress(Math.round((event.loaded * 100) / event.total));
-		};
-		xhr.onerror = () => reject(new Error("upload"));
-		xhr.onload = () =>
-			xhr.status >= 200 && xhr.status < 300
-				? resolve()
-				: reject(new Error(xhr.response?.code));
-		const body = new FormData();
-		body.append("file", file);
-		xhr.send(body);
-	});
-}
+import { uploadFiles, type UploadStatus } from "./upload-files";
 
 export function PdfUpload({
 	maxBytes,
@@ -39,72 +22,67 @@ export function PdfUpload({
 	maxBytes: number;
 	onUploaded: () => Promise<unknown>;
 }) {
-	const { t, language } = useLanguage();
+	const { t } = useLanguage();
 	const lock = useRef(false);
 	const [busy, setBusy] = useState(false);
-	const [progress, setProgress] = useState("");
-	const [errors, setErrors] = useState<string[]>([]);
+	const [rows, setRows] = useState<{ name: string; status: UploadStatus }[]>(
+		[],
+	);
+	const [refreshFailed, setRefreshFailed] = useState(false);
 	async function receive(files: File[]) {
 		if (lock.current || !files.length) return;
 		lock.current = true;
 		setBusy(true);
-		setErrors([]);
-		let count = 0;
+		setRefreshFailed(false);
+		setRows(files.map(({ name }) => ({ name, status: { state: "waiting" } })));
 		try {
-			for (const file of files) {
-				const update = (percent: number) =>
-					setProgress(t("pdfTools.progress", { name: file.name, percent }));
-				update(0);
-				try {
-					if (file.size > maxBytes) throw new Error("PDF_TOO_LARGE");
-					await upload(file, update);
-					count++;
-				} catch (error) {
-					setErrors((previous) => [
-						...previous,
-						file.name + " · " + failureMessage(error, language),
-					]);
-				}
-			}
-			if (count) await onUploaded();
-			setProgress(t("pdfTools.uploaded", { count }));
+			const count = await uploadFiles(files, maxBytes, (index, status) => {
+				setRows((previous) =>
+					previous.map((row, i) => (i === index ? { ...row, status } : row)),
+				);
+			});
+			if (count) await onUploaded().catch(() => setRefreshFailed(true));
 		} finally {
 			lock.current = false;
 			setBusy(false);
 		}
 	}
+	function statusText(status: UploadStatus) {
+		switch (status.state) {
+			case "waiting":
+				return t("pdfTools.waiting");
+			case "uploading":
+				return t("pdfTools.progress", { percent: status.percent });
+			case "success":
+				return t("pdfTools.uploaded");
+			case "failed":
+				return t("pdfTools.uploadFailed", { reason: t(status.reason) });
+		}
+	}
 	return (
-		<Card
-			onDragOver={(event) => event.preventDefault()}
-			onDrop={(event) => {
-				event.preventDefault();
-				void receive(Array.from(event.dataTransfer.files));
-			}}
-		>
+		<Card>
 			<CardHeader>
 				<CardTitle>{t("pdfTools.upload")}</CardTitle>
-				<CardDescription>{t("pdfTools.drop")}</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<Input
-					type="file"
-					multiple
+				<FileDropZone
 					accept=".pdf,application/pdf"
-					aria-label={t("pdfTools.upload")}
+					label={t("pdfTools.drop")}
+					dropLabel={t("pdfTools.release")}
+					hint={t("pdfTools.uploadLimit", { size: maxBytes / (1024 * 1024) })}
 					disabled={busy}
-					onChange={(event) => {
-						void receive(Array.from(event.target.files ?? []));
-						event.target.value = "";
-					}}
+					onFiles={receive}
 				/>
-				<p role="status">{progress}</p>
-				{errors.length > 0 && (
-					<ul role="alert">
-						{errors.map((error, index) => (
-							<li key={index}>{error}</li>
-						))}
-					</ul>
-				)}
+				<FileUploadResults>
+					{rows.map(({ name, status }, index) => (
+						<FileUploadResult
+							key={index}
+							name={name}
+							status={statusText(status)}
+						/>
+					))}
+				</FileUploadResults>
+				{refreshFailed && <p role="alert">{t("pdfTools.refreshFailed")}</p>}
 			</CardContent>
 		</Card>
 	);
