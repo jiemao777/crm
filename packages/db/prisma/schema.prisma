@@ -13,6 +13,7 @@ generator client {
 }
 
 model User {
+  pdfToolSignatures PdfToolSignature[]
   pdfToolFiles PdfToolFile[]
   customerAnalysisReports CustomerAnalysisReport[]
   websiteInquiryReminderReads WebsiteInquiryReminderRead[]
@@ -927,6 +928,26 @@ enum CustomerDocumentSource {
   MANUAL
   MAIL
   SALES_ORDER
+}
+
+model PdfToolSignature {
+  id             String   @id @default(cuid())
+  organizationId String
+  ownerId        String
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  name           String
+  width          Int
+  height         Int
+  storageKey     String   @unique
+  byteSize       BigInt
+  sha256         String
+  createdAt      DateTime @default(now())
+  lastUsedAt     DateTime @default(now())
+
+  deletedAt      DateTime?
+
+  @@index([organizationId, ownerId, createdAt])
+  @@map("pdfToolSignature")
 }
 
 model PdfToolFile {

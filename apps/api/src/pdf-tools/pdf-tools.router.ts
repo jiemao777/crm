@@ -1,5 +1,7 @@
 import {
 	pdfToolListInput,
+	pdfToolSignatureInput,
+	pdfToolSignatureCreateInput,
 	pdfToolPagePlanInput,
 	pdfToolSplitInput,
 	pdfToolRenameInput,
@@ -32,6 +34,38 @@ export class PdfToolsRouter {
 	@Query()
 	capabilities() {
 		return this.service.capabilities();
+	}
+	@Query({ input: pdfToolFileInput })
+	pageImages(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.pageImages(ctx.user.id, input.fileId);
+	}
+	@Query({ input: pdfToolFileInput })
+	formFields(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.formFields(ctx.user.id, input.fileId);
+	}
+	@Query()
+	"signatures.list"(@Ctx() ctx: AuthedTrpcContext) {
+		return this.service.listSignatures(ctx.user.id);
+	}
+	@Mutation({ input: pdfToolSignatureCreateInput })
+	"signatures.create"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSignatureCreateInput>,
+	) {
+		return this.service.createSignature(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfToolSignatureInput })
+	"signatures.delete"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSignatureInput>,
+	) {
+		return this.service.deleteSignature(ctx.user.id, input.signatureId);
 	}
 	@Query({ input: pdfToolListInput })
 	list(

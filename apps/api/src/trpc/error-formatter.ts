@@ -77,12 +77,24 @@ export const formatTrpcError: TRPCErrorFormatter<object, CrmErrorShape> = ({
 	path,
 }) => {
 	if (path?.startsWith("pdfTools.")) {
+		const invalidField =
+			path === "pdfTools.saveEdits" &&
+			issuesIn(error.cause)?.some(
+				(issue) =>
+					Array.isArray(issue.path) &&
+					issue.path[0] === "edits" &&
+					issue.path[1] === "formValues",
+			);
 		const message =
 			PDF_TOOL_ERROR_CODES.find((code) => code === shape.message) ??
 			(error.code === "UNAUTHORIZED" || error.code === "FORBIDDEN"
 				? "SOURCE_FORBIDDEN"
 				: error.code === "BAD_REQUEST"
-					? "PDF_DAMAGED"
+					? invalidField
+						? "FORM_VALUE_INVALID"
+						: path === "pdfTools.signatures.create"
+							? "IMAGE_INVALID"
+							: "PDF_DAMAGED"
 					: "PDF_TOOL_DISABLED");
 		const { stack, ...data } = shape.data;
 		if (

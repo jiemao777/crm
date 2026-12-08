@@ -1,5 +1,6 @@
 import type { Db, Prisma } from "@crm/db";
 import {
+	PDF_TOOL_MAX_SIGNATURES,
 	PDF_EDIT_MAX_IMAGE_BYTES,
 	PDF_EDIT_MAX_TOTAL_IMAGE_BYTES,
 	pdfEditDocument,
@@ -21,7 +22,17 @@ import {
 import { requireWorkspaceRole } from "../crm/access";
 import { InjectDatabase } from "../database/database.constants";
 import { PDF_ENGINE, type PdfEngine } from "./pdf-engine.port";
-import { pdfSource, savePdfAttachment } from "./pdf-tool-sources";
+import {
+	signatureImage,
+	signatureMetadata,
+	signatureOwner,
+	signatureRoot,
+} from "./pdf-tool-signatures";
+import {
+	mailPdfSource,
+	pdfSource,
+	savePdfAttachment,
+} from "./pdf-tool-sources";
 import {
 	externalFailure,
 	PDF_TOOL_MAX_BYTES,
@@ -106,6 +117,9 @@ export class PdfToolsService {
 			enabled,
 			editingEnabled,
 			organize: enabled,
+			signatures: enabled,
+			forms: enabled,
+			removeImage: enabled,
 			redaction: editingEnabled && (await this.engine.redactionAvailable()),
 			retentionDays: retentionDays(),
 			maxBytes: PDF_TOOL_MAX_BYTES,
@@ -238,6 +252,85 @@ export class PdfToolsService {
 		});
 		return { bytes, name: current.name };
 	}
+	async pageImages(userId: string, id: string) {
+		const { bytes } = await this.download(userId, id);
+		return this.engine.pageImages(bytes).catch((error) => {
+			throw externalFailure(error, "PDF_DAMAGED");
+		});
+	}
+	async formFields(userId: string, id: string) {
+		const { bytes } = await this.download(userId, id);
+		return this.engine.formFields(bytes).catch((error) => {
+			throw externalFailure(error, "PDF_DAMAGED");
+		});
+	}
+	async listSignatures(userId: string) {
+		return this.transaction(userId, (tx) =>
+			tx.pdfToolSignature.findMany({
+				where: { ...signatureOwner(userId), deletedAt: null },
+				select: signatureMetadata,
+				orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+			}),
+		);
+	}
+	async createSignature(
+		userId: string,
+		input: { name: string; dataUrl: string },
+	) {
+		const root = signatureRoot();
+		const { bytes, ...image } = signatureImage(input);
+		return storePdf(root, bytes, (file) =>
+			this.transaction(userId, async (tx) => {
+				const owner = signatureOwner(userId);
+				if (
+					(await tx.pdfToolSignature.count({
+						where: { ...owner, deletedAt: null },
+					})) >= PDF_TOOL_MAX_SIGNATURES
+				)
+					throw new PdfToolFailure("SIGNATURE_LIMIT");
+				return tx.pdfToolSignature.create({
+					data: { ...owner, ...file, ...image },
+					select: signatureMetadata,
+				});
+			}),
+		);
+	}
+	async signaturePng(userId: string, id: string) {
+		const root = signatureRoot();
+		const row = await this.transaction(userId, async (tx) => {
+			const where = { id, ...signatureOwner(userId), deletedAt: null };
+			const updated = await tx.pdfToolSignature.updateMany({
+				where,
+				data: { lastUsedAt: new Date() },
+			});
+			if (!updated.count) throw new PdfToolFailure("FILE_NOT_FOUND");
+			return tx.pdfToolSignature.findFirstOrThrow({ where });
+		});
+		return {
+			bytes: await readPdf(root, row, "FILE_NOT_FOUND"),
+			name: row.name + ".png",
+		};
+	}
+	async deleteSignature(userId: string, id: string) {
+		const root = signatureRoot(),
+			where = { id, ...signatureOwner(userId) };
+		const row = await this.transaction(userId, async (tx) => {
+			const found = await tx.pdfToolSignature.findFirst({ where });
+			if (!found) throw new PdfToolFailure("FILE_NOT_FOUND");
+			await tx.pdfToolSignature.update({
+				where,
+				data: { deletedAt: new Date() },
+			});
+			return found;
+		});
+		await deleteCustomerDocumentStorage(root, row.storageKey);
+		await this.transaction(userId, (tx) =>
+			tx.pdfToolSignature.deleteMany({
+				where: { ...where, deletedAt: { not: null } },
+			}),
+		);
+		return { id };
+	}
 	async getEditSession(userId: string, id: string) {
 		return this.transaction(userId, async (tx) => {
 			await touch(tx, userId, id);
@@ -250,10 +343,13 @@ export class PdfToolsService {
 			if (!file.parentId) throw new PdfToolFailure("FILE_NOT_FOUND");
 			await touch(tx, userId, file.parentId);
 			const parent = await fileFor(tx, userId, file.parentId);
+			const edits = pdfEditDocument.parse(file.edits);
 			return {
 				fileId: parent.id,
 				sha256: parent.sha256,
-				elements: pdfEditDocument.parse(file.edits).elements,
+				elements: edits.elements,
+				...(edits.formValues && { formValues: edits.formValues }),
+				...(edits.flattenForm && { flattenForm: true }),
 			};
 		});
 	}
@@ -262,17 +358,24 @@ export class PdfToolsService {
 		input: z.output<typeof pdfToolSendInput>,
 	) {
 		const root = requirePdfStorage();
-		const resolve = (tx: Tx) =>
-			pdfSource(tx, userId, input.kind, input.documentId);
+		const resolve = async (tx: Tx) =>
+			input.kind === "emailAttachment"
+				? mailPdfSource(tx, userId, input.documentId)
+				: pdfSource(tx, userId, input.kind, input.documentId);
 		const source = await this.transaction(userId, resolve);
-		const bytes = await readPdf(attachmentRoot(), source, "SOURCE_GONE");
+		const bytes =
+			source.kind === "emailAttachment"
+				? source.bytes
+				: await readPdf(attachmentRoot(), source, "SOURCE_GONE");
 		const { pageCount } = await this.inspect(bytes);
 		return storePdf(root, bytes, (file) =>
 			this.transaction(userId, async (tx) => {
 				const current = await resolve(tx);
 				if (
 					current.sha256 !== file.sha256 ||
-					current.storageKey !== source.storageKey
+					(current.kind !== "emailAttachment" &&
+						source.kind !== "emailAttachment" &&
+						current.storageKey !== source.storageKey)
 				)
 					throw new PdfToolFailure("FILE_CHANGED");
 				return present(
@@ -309,7 +412,11 @@ export class PdfToolsService {
 		let imageBytes = 0;
 		for (const element of input.edits.elements) {
 			if (element.page >= base.pageCount)
-				throw new PdfToolFailure("ELEMENT_OUT_OF_PAGE");
+				throw new PdfToolFailure(
+					element.kind === "removeImage"
+						? "IMAGE_NOT_FOUND"
+						: "ELEMENT_OUT_OF_PAGE",
+				);
 			if (element.kind === "image") {
 				const data = element.dataUrl.slice(element.dataUrl.indexOf(",") + 1);
 				const size = Buffer.from(data, "base64").length;
@@ -330,7 +437,11 @@ export class PdfToolsService {
 		const fontBytes = await this.engine.loadCjkFont().catch((error) => {
 			throw externalFailure(error, "PDF_EDITING_UNAVAILABLE");
 		});
-		if (!fontBytes) throw new PdfToolFailure("PDF_EDITING_UNAVAILABLE");
+		if (
+			!fontBytes &&
+			input.edits.elements.some((e) => e.kind !== "removeImage")
+		)
+			throw new PdfToolFailure("PDF_EDITING_UNAVAILABLE");
 		const edited = await this.engine
 			.applyPdfEdits(bytes, input.edits, {
 				fontBytes,
@@ -475,6 +586,8 @@ export class PdfToolsService {
 		const item = await this.transaction(userId, (tx) =>
 			fileFor(tx, userId, id),
 		);
+		if (item.attachmentKind === "emailAttachment")
+			throw new PdfToolFailure("SOURCE_FORBIDDEN");
 		const kind = pdfToolAttachmentKind.safeParse(item.attachmentKind);
 		const sourceId = item.sourceDocumentId;
 		if (!sourceId || !kind.success) throw new PdfToolFailure("SOURCE_GONE");

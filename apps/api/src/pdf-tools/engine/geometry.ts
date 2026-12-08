@@ -2,7 +2,7 @@ import type { PdfEditElement } from "@crm/db/pdf-tools-contracts";
 import { PDFName, PDFNumber, type PDFPage } from "pdf-lib";
 
 type Box = [number, number, number, number];
-type Matrix = [number, number, number, number, number, number];
+export type Matrix = [number, number, number, number, number, number];
 
 function bounds({
 	x,
@@ -90,4 +90,24 @@ export function intersectsPage(
 		}
 	}
 	return enter <= leave;
+}
+export function displayPoint(
+	page: ReturnType<typeof pageGeometry>,
+	x: number,
+	y: number,
+) {
+	const [a, b, c, d, e, f] = page.matrix;
+	const det = a * d - b * c;
+	return {
+		x: (d * (x - e) - c * (y - f)) / det,
+		y: page.height - (a * (y - f) - b * (x - e)) / det,
+	};
+}
+
+export function enclosingBox(points: { x: number; y: number }[]) {
+	const xs = points.map((p) => p.x),
+		ys = points.map((p) => p.y);
+	const x = Math.min(...xs),
+		y = Math.min(...ys);
+	return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }

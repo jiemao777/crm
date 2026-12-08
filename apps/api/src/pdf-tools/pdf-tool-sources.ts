@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readableMailMessages } from "@crm/db/mail-access";
 import type { Db, Prisma } from "@crm/db";
 import type { PdfToolAttachmentKind } from "@crm/db/pdf-tools-contracts";
 import { HttpException } from "@nestjs/common";
@@ -103,6 +105,32 @@ export async function pdfSource(
 	});
 	if (!request) throw new PdfToolFailure("SOURCE_FORBIDDEN");
 	return { ...row, kind, sourceLabel: request.requestNumber };
+}
+
+export async function mailPdfSource(tx: Tx, userId: string, id: string) {
+	const row = await tx.emailAttachment.findFirst({
+		where: {
+			id,
+			message: { deletedAt: null, ...readableMailMessages(userId) },
+		},
+		select: {
+			filename: true,
+			size: true,
+			content: true,
+			message: { select: { subject: true } },
+		},
+	});
+	if (!row) throw new PdfToolFailure("SOURCE_FORBIDDEN");
+	if (!row.content || (row.size !== null && row.content.length !== row.size))
+		throw new PdfToolFailure("SOURCE_GONE");
+	return {
+		kind: "emailAttachment" as const,
+		name: row.filename,
+		sourceLabel:
+			(row.message.subject?.trim() || "无主题") + " · " + row.filename,
+		bytes: row.content,
+		sha256: createHash("sha256").update(row.content).digest("hex"),
+	};
 }
 
 function editedName(original: string, siblings: { name: string }[]) {

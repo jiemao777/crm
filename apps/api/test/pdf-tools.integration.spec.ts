@@ -19,6 +19,7 @@ import {
 	PDFNumber,
 	type PDFRawStream,
 } from "pdf-lib";
+import { PNG } from "pngjs";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { PDF_ENGINE } from "../src/pdf-tools/pdf-engine.port";
 import {
@@ -216,6 +217,8 @@ afterAll(async () => {
 	if (originalSource === undefined)
 		delete process.env.CUSTOMER_DOCUMENT_STORAGE_DIR;
 	else process.env.CUSTOMER_DOCUMENT_STORAGE_DIR = originalSource;
+	await db.pdfToolSignature.deleteMany({ where: { ownerId: actor } });
+	await db.emailThread.deleteMany({ where: { id: actor } });
 	await db.pdfToolFile.deleteMany({ where: { ownerId: actor } });
 	await db.customerDocument.deleteMany({ where: { companyId: actor } });
 	await db.customerDocumentFolder.deleteMany({ where: { companyId: actor } });
@@ -328,7 +331,7 @@ test("real PDFs retain editable Chinese text through upload, reopening and savin
 			...input,
 			fileId: reopened.fileId,
 			baseSha256: reopened.sha256,
-			edits: { version: 1, elements: changed },
+			edits: { ...input.edits, elements: changed },
 		});
 		expect(await text(second.id)).toBe("报价单");
 		await grants([...readGrants, ...writeGrants]);
@@ -377,11 +380,181 @@ test("real PDFs retain editable Chinese text through upload, reopening and savin
 		else process.env.PDF_EDITOR_CJK_FONT_PATH = fontBefore;
 	}
 });
+test("signatures enforce ownership, concurrent quota, PNG integrity and separate retention", async () => {
+	const png = PNG.sync.write(new PNG({ width: 4, height: 3 }));
+	const input = {
+		name: "签名",
+		dataUrl: "data:image/png;base64," + png.toString("base64"),
+	};
+	for (const invalid of [
+		Buffer.from("JPEG"),
+		png.subarray(0, 24),
+		PNG.sync.write(new PNG({ width: 2001, height: 1 })),
+	]) {
+		await expect(
+			service.createSignature(actor, {
+				...input,
+				dataUrl: "data:image/png;base64," + invalid.toString("base64"),
+			}),
+		).rejects.toMatchObject({ code: "IMAGE_INVALID" });
+	}
+	for (let i = 0; i < 9; i++) await service.createSignature(actor, input);
+	const race = await Promise.allSettled([
+		service.createSignature(actor, input),
+		service.createSignature(actor, input),
+	]);
+	expect(race.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+	expect(race.find((r) => r.status === "rejected")).toMatchObject({
+		reason: { code: "SIGNATURE_LIMIT" },
+	});
+	const rows = await service.listSignatures(actor);
+	expect(rows).toHaveLength(10);
+	const row = rows[0]!;
+	for (const user of [admin, other]) {
+		expect(await service.listSignatures(user)).toEqual([]);
+		await expect(service.signaturePng(user, row.id)).rejects.toMatchObject({
+			code: "FILE_NOT_FOUND",
+		});
+		await expect(service.deleteSignature(user, row.id)).rejects.toMatchObject({
+			code: "FILE_NOT_FOUND",
+		});
+	}
+	await db.pdfToolSignature.update({
+		where: { id: row.id },
+		data: { lastUsedAt: new Date("2000-01-01") },
+	});
+	await service.cleanup();
+	expect((await service.signaturePng(actor, row.id)).bytes.equals(png)).toBe(
+		true,
+	);
+	for (const r of rows) await service.deleteSignature(actor, r.id);
+	expect(await readdir(join(files, "signatures"))).toEqual([]);
+});
+
+test("mail copies use per-message read access at inspection and commit and cannot be saved back", async () => {
+	const now = new Date();
+	await db.emailThread.create({
+		data: {
+			id: actor,
+			rootMessageId: actor,
+			firstMessageAt: now,
+			lastMessageAt: now,
+		},
+	});
+	const doc = await PDFDocument.create();
+	doc.addPage();
+	const content = await doc.save();
+	const message = await db.emailMessage.create({
+		data: {
+			threadId: actor,
+			rfcMessageId: actor,
+			direction: "INBOUND",
+			fromEmail: "from@example.test",
+			recipients: [],
+			sentAt: now,
+			syncedByUserId: actor,
+			subject: "合同确认",
+		},
+	});
+	const file = await db.emailAttachment.create({
+		data: {
+			messageId: message.id,
+			filename: "合同.pdf",
+			content: Uint8Array.from(content),
+			size: content.length,
+			mimeType: "application/pdf",
+		},
+	});
+	const input = { kind: "emailAttachment" as const, documentId: file.id };
+	const tools = new PdfToolsService(db, pdfEngine);
+	for (const user of [admin, other])
+		await expect(tools.sendToToolbox(user, input)).rejects.toMatchObject({
+			code: "SOURCE_FORBIDDEN",
+		});
+	const copy = await tools.sendToToolbox(actor, input);
+	expect(copy).toMatchObject({
+		sourceKind: "emailAttachment",
+		attachmentKind: "emailAttachment",
+		sourceLabel: "合同确认 · 合同.pdf",
+		sourceDocumentId: file.id,
+	});
+	expect((await tools.download(actor, copy.id)).bytes).toEqual(
+		Buffer.from(content),
+	);
+	await expect(tools.saveBack(actor, copy.id)).rejects.toMatchObject({
+		code: "SOURCE_FORBIDDEN",
+	});
+	const result = await service.saveEdits(actor, edits(copy.id, copy.sha256));
+	await expect(tools.saveBack(actor, result.id)).rejects.toMatchObject({
+		code: "SOURCE_FORBIDDEN",
+	});
+	const stale = new PdfToolsService(db, {
+		...pdfEngine,
+		inspectPdf: async (bytes) => {
+			await db.emailMessage.update({
+				where: { id: message.id },
+				data: { syncedByUserId: other },
+			});
+			return pdfEngine.inspectPdf(bytes);
+		},
+	});
+	const before = (await readdir(files)).sort();
+	await expect(stale.sendToToolbox(actor, input)).rejects.toMatchObject({
+		code: "SOURCE_FORBIDDEN",
+	});
+	expect((await readdir(files)).sort()).toEqual(before);
+	await db.emailAttachment.update({
+		where: { id: file.id },
+		data: { content: Buffer.from("fake pdf"), size: 8 },
+	});
+	await expect(tools.sendToToolbox(other, input)).rejects.toMatchObject({
+		code: "NOT_A_PDF",
+	});
+});
+
+test("reopening a flattened form restores the parent and editable values", async () => {
+	const tools = new PdfToolsService(db, pdfEngine),
+		doc = await PDFDocument.create();
+	doc.getForm().createTextField("name").addToPage(doc.addPage());
+	const data = await doc.save();
+	const source = await tools.upload(actor, {
+		...(await writeCustomerDocument(files, data, PDF_TOOL_MAX_BYTES)),
+		name: "表单.pdf",
+	});
+	const formValues = { name: "Test" };
+	const copy = await tools.saveEdits(
+		actor,
+		pdfToolSaveEditsInput.parse({
+			fileId: source.id,
+			baseSha256: source.sha256,
+			edits: { version: 1, formValues, flattenForm: true },
+		}),
+	);
+	expect(await tools.formFields(actor, copy.id)).toMatchObject({
+		reason: "none",
+	});
+	expect(await tools.getEditSession(actor, copy.id)).toEqual({
+		fileId: source.id,
+		sha256: source.sha256,
+		elements: [],
+		formValues,
+		flattenForm: true,
+	});
+	expect(await tools.formFields(actor, source.id)).toMatchObject({
+		fields: [{ name: "name", value: null }],
+	});
+	expect(await tools.pageImages(actor, source.id)).toEqual({
+		pages: [{ page: 0, images: [] }],
+	});
+});
+
 test("toolbox ownership applies to members and admins on every entry point", async () => {
 	const file = await upload();
 	for (const user of [other, admin]) {
 		expect((await service.list(user, { limit: 100 })).items).toEqual([]);
 		for (const call of [
+			() => service.pageImages(user, file.id),
+			() => service.formFields(user, file.id),
 			() => service.getEditSession(user, file.id),
 			() => service.rename(user, file.id, "x"),
 			() => service.download(user, file.id),
@@ -715,6 +888,47 @@ test("multipart upload and private REST preview use the same ownership as tRPC",
 		}
 		const ownerCookie = await cookie(actor),
 			adminCookie = await cookie(admin);
+		const png = PNG.sync.write(new PNG({ width: 12, height: 6 }));
+		const input = {
+			name: "手写签名",
+			dataUrl: "data:image/png;base64," + png.toString("base64"),
+		};
+		const signature = await fetch(
+			base + "/api/trpc/pdfTools.signatures.create",
+			{
+				method: "POST",
+				headers: { cookie: ownerCookie, "content-type": "application/json" },
+				body: JSON.stringify(input),
+			},
+		);
+		const created = (await signature.json()) as {
+			result: { data: { id: string } };
+		};
+		expect(created).toMatchObject({
+			result: { data: { name: input.name, width: 12, height: 6 } },
+		});
+		const signatureUrl =
+			base + "/api/pdf-tools/signatures/" + created.result.data.id;
+		const ownPng = await fetch(signatureUrl, {
+			headers: { cookie: ownerCookie },
+		});
+		expect(ownPng.headers.get("content-type")).toContain("image/png");
+		expect(Buffer.from(await ownPng.arrayBuffer()).equals(png)).toBe(true);
+		expect(
+			(await fetch(signatureUrl, { headers: { cookie: adminCookie } })).status,
+		).toBe(404);
+		const hidden = await fetch(base + "/api/trpc/pdfTools.signatures.list", {
+			headers: { cookie: adminCookie },
+		});
+		expect(await hidden.json()).toMatchObject({ result: { data: [] } });
+		const deleted = await fetch(base + "/api/trpc/pdfTools.signatures.delete", {
+			method: "POST",
+			headers: { cookie: ownerCookie, "content-type": "application/json" },
+			body: JSON.stringify({ signatureId: created.result.data.id }),
+		});
+		expect(await deleted.json()).toMatchObject({
+			result: { data: { id: created.result.data.id } },
+		});
 		const body = new FormData();
 		body.set(
 			"file",

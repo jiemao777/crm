@@ -2225,6 +2225,13 @@
 			"optional": false
 		}
 	},
+	"PdfToolSignature": {
+		"owner": {
+			"model": "User",
+			"list": false,
+			"optional": false
+		}
+	},
 	"ProductBundleItem": {
 		"parent": {
 			"model": "ProductCatalogEntry",
@@ -3174,6 +3181,11 @@
 		}
 	},
 	"User": {
+		"pdfToolSignatures": {
+			"model": "PdfToolSignature",
+			"list": true,
+			"optional": false
+		},
 		"pdfToolFiles": {
 			"model": "PdfToolFile",
 			"list": true,
