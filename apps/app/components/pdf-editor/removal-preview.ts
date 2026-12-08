@@ -30,7 +30,7 @@ export function useRemovalPreview(
 			image.src = url;
 			await image.decode();
 			deadline.throwIfAborted();
-			return url;
+			return { url, ids: edits!.map((e) => e.id) };
 		},
 		staleTime: Infinity,
 		gcTime: 15_000,
@@ -42,7 +42,8 @@ export function useRemovalPreview(
 		retry: false,
 	});
 	return {
-		url: active ? query.data : undefined,
+		url: active ? query.data?.url : undefined,
+		applied: active ? query.data?.ids : undefined,
 		loading: active && query.isFetching,
 		failed: active && (!source?.load || query.isError),
 	};

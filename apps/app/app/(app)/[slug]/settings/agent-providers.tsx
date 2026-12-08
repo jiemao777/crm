@@ -227,6 +227,12 @@ export function AgentProviders() {
 				),
 		}),
 	);
+	const ocrMode = useMutation(
+		trpc.settings.setPdfOcrMode.mutationOptions({
+			onSuccess: refresh,
+			onError: (error) => toast.error(error.message),
+		}),
+	);
 	const activate = useMutation(
 		trpc.settings.activateAgentProvider.mutationOptions({
 			onSuccess: async () => {
@@ -387,6 +393,26 @@ export function AgentProviders() {
 						</Select>
 					</Field>
 
+					<Field>
+						<FieldLabel htmlFor="pdf-ocr-mode">PDF 文字识别</FieldLabel>
+						<Select
+							value={settings.data.pdfOcrMode}
+							disabled={!canManage || ocrMode.isPending}
+							onValueChange={(mode) => {
+								if (mode === "auto" || mode === "local" || mode === "cloud")
+									ocrMode.mutate({ mode });
+							}}
+						>
+							<SelectTrigger id="pdf-ocr-mode">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="auto">优先本地，未配置时使用云端</SelectItem>
+								<SelectItem value="local">本地识别（免费，不外传）</SelectItem>
+								<SelectItem value="cloud">云端识别</SelectItem>
+							</SelectContent>
+						</Select>
+					</Field>
 					{providers.length === 0 ? (
 						<Empty>
 							<EmptyHeader>

@@ -47,12 +47,14 @@ export async function pageObjects(
 		pixels += count || 0;
 		if (pixels > PDF_OBJECT_MAX_PIXELS * 2)
 			throw new PdfToolError("OBJECT_LIMIT");
-		for (const [i, { box, regionType }] of (
+		for (const [i, { box, regionType, angle, color }] of (
 			await pixelRegions(drawing)
 		).entries())
 			objects.push({
 				kind: "scan",
 				regionType,
+				color,
+				angle,
 				id: imageId + "-" + i,
 				imageId,
 				page,

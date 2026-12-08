@@ -1,0 +1,1 @@
+ALTER TABLE "appSetting" ADD COLUMN "pdfOcrMode" TEXT NOT NULL DEFAULT 'auto';

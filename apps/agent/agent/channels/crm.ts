@@ -10,6 +10,7 @@ import { defineChannel, GET, POST } from "eve/channels";
 import { z } from "zod";
 import { customerAnalysisRoute } from "../lib/customer-analysis";
 import { completeCustomerMonitorRun } from "../lib/customer-monitor";
+import { recognizeLineRoute } from "../lib/local-recognition";
 import { layoutRoute } from "../lib/pdf-layout";
 import { verifyOcrModel } from "../lib/pdf-ocr-model";
 import { ocrAvailable, drainOcr } from "../lib/pdf-ocr";
@@ -86,6 +87,7 @@ export function taskFromToken(token: string | undefined): string | null {
 export default defineChannel({
 	routes: [
 		aiPost("/internal/crm/pdf-layout", layoutRoute),
+		aiPost("/internal/crm/pdf-recognize-line", recognizeLineRoute),
 		GET("/internal/crm/pdf-ocr-status", async (request) => {
 			if (!authorised(request)) return new Response(null, { status: 401 });
 			return Response.json({

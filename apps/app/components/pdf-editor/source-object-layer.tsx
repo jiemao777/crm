@@ -48,7 +48,7 @@ export function SourceObjectLayer({
 	onDeleted?: (id: string) => void;
 	onSelect: (ids: string[], additive: boolean) => void;
 	onMove: (o: PdfSourceObject, dest: ObjectBox) => void;
-	onEdit: (o: PdfSourceObject) => void;
+	onEdit: (o: PdfSourceObject, click?: { x: number; y: number }) => void;
 }) {
 	const { t } = useLanguage();
 	const drag = useRef<Drag | null>(null);
@@ -190,14 +190,14 @@ export function SourceObjectLayer({
 							if (e.detail === 0)
 								onSelect([o.id], e.shiftKey || e.ctrlKey || e.metaKey);
 						}}
-						onDoubleClick={() => {
+						onDoubleClick={(event) => {
 							if (
 								(o.kind === "text" ||
 									(o.kind === "scan" &&
 										(!o.regionType || o.regionType === "line"))) &&
 								o.deletable
 							)
-								onEdit(o);
+								onEdit(o, { x: event.clientX, y: event.clientY });
 						}}
 					/>
 				);

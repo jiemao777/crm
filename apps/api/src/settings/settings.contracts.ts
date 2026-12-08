@@ -4,8 +4,10 @@ import {
 } from "@crm/db/agent-provider";
 import { MAIL_TRANSLATION_MODES } from "@crm/db/mail-translation";
 import { RESEARCH_PROVIDER_KINDS } from "@crm/db/research-provider";
+import { pdfOcrMode } from "@crm/db/pdf-tools-contracts";
 import { z } from "zod";
 
+export const setPdfOcrModeInput = z.object({ mode: pdfOcrMode });
 export const setWorkspaceAiInput = z.object({ enabled: z.boolean() }).strict();
 
 const providerUrl = z

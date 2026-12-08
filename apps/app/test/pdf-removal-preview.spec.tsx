@@ -51,7 +51,7 @@ test("pending removal shows the edited bitmap and recovery item; undo restores t
 		const pending = state.elements.length > 0;
 		const url = "data:image/png;base64,aW1hZ2U=";
 		const queryKey = ["pdf-removal-preview", "source", 0, [edit]];
-		client.setQueryData(queryKey, url);
+		client.setQueryData(queryKey, { url, ids: [edit.id] });
 		const html = renderToStaticMarkup(
 			<QueryClientProvider client={client}>
 				<LanguageProvider initialLanguage="zh">

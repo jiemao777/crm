@@ -50,6 +50,17 @@ export class PdfToolsController {
 			throw externalFailure(error, "PDF_TOOL_DISABLED");
 		});
 	}
+	@Get("editor-font")
+	async editorFont(
+		@Session() session: UserSession<typeof auth> | null,
+		@Res() response: Response,
+	) {
+		if (!session?.user.id) throw new UnauthorizedException();
+		response.setHeader("Cache-Control", "private, max-age=3600");
+		response
+			.type("font/ttf")
+			.send(await this.tools.editorFont(session.user.id));
+	}
 	@Get("signatures/:signatureId")
 	async signature(
 		@Param("signatureId") id: string,

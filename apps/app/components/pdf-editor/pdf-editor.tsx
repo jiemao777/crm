@@ -15,19 +15,27 @@ import {
 	type PdfEditElement,
 } from "@crm/db/pdf-tools-contracts";
 import { useQuery } from "@tanstack/react-query";
-import { Textarea } from "@crm/ui/components/textarea";
-import { ObjectOcrPrefill, type ObjectOcr } from "./object-ocr";
+
+import {
+	editableLine,
+	startInline,
+	finishInline,
+	InlineEditor,
+	type InlineDraft,
+	type ReadLine,
+	type TextEdit,
+} from "./inline-text";
 import { DeletedItems } from "./deleted-items";
 import { useRemovalPreview, type LoadRemovalPreview } from "./removal-preview";
 import { SourceObjectLayer } from "./source-object-layer";
 import {
-	defaultScanInk,
 	deletion,
 	displayBox,
 	matchingImages,
 	removed,
 } from "./source-objects";
 import { elementId } from "./editor-state";
+import { PdfInlineBackground } from "@crm/ui/components/pdf-inline-text";
 import { Button } from "@crm/ui/components/button";
 import { PageEditorLayout } from "@crm/ui/components/page-thumbnails";
 import {
@@ -132,7 +140,7 @@ export type PdfEditorProps = {
 	refreshForm?: () => void;
 	images?: PageImages;
 	sourceKey?: string;
-	objectOcr?: ObjectOcr;
+	readLine?: ReadLine;
 	loadPreview?: LoadRemovalPreview;
 	loadObjects?: (page: number) => Promise<PdfSourceObject[]>;
 	loadImages?: () => Promise<PageImages>;
@@ -173,7 +181,7 @@ function EditorSession({
 	loadImages,
 	loadPreview,
 	loadObjects,
-	objectOcr,
+	readLine,
 	sourceKey,
 	removeImageAvailable,
 	imageLoadError,
@@ -210,15 +218,34 @@ function EditorSession({
 	const { pdf, failed } = usePdf(pdfUrl);
 	const [index, setIndex] = useState(0);
 	const page = usePage(pdf, index);
+	const [editing, setEditing] = useState<InlineDraft | null>(null);
+	const [inlineNotice, setInlineNotice] = useState("");
+	useEffect(() => {
+		void document.fonts?.load("16px PdfEditorCJK").catch(() => {});
+	}, []);
+	const modified = state.elements.filter(
+		(e): e is TextEdit => e.kind === "text" && !!e.replaces,
+	);
+	const linked = new Set(modified.map((e) => e.replaces));
 	const deletedPages = useMemo(() => {
 		const pages = new Map<number, PdfRemoval[]>();
-		for (const e of state.elements.filter(isPdfRemoval)) {
+		const removals = state.elements.filter(isPdfRemoval);
+		if (editing && !editing.existing && isPdfRemoval(editing.removal))
+			removals.push(editing.removal);
+		for (const e of removals) {
 			const list = pages.get(e.page) ?? [];
 			list.push(e);
 			pages.set(e.page, list);
 		}
 		return pages;
-	}, [state.elements]);
+	}, [state.elements, editing]);
+	const recoverablePages = new Map<number, PdfRemoval[]>();
+	for (const [page, rows] of deletedPages) {
+		const recoverable = rows.filter(
+			(e) => !linked.has(e.id) && e.id !== editing?.removal.id,
+		);
+		if (recoverable.length) recoverablePages.set(page, recoverable);
+	}
 	const previewSource = {
 		sourceKey: sourceKey ?? pdfUrl,
 		pages: deletedPages,
@@ -270,16 +297,12 @@ function EditorSession({
 		staleTime: Infinity,
 	});
 	const visible = (objects.data ?? []).filter(
-		(o) => !removed(o, state.elements),
+		(o) => o.id !== editing?.source?.id && !removed(o, state.elements),
 	);
 	const picked = visible.filter((o) => ids.includes(o.id));
 	const [batch, setBatch] = useState<{
 		chosen: PdfSourceObject[];
 		others: PdfSourceObject[];
-	} | null>(null);
-	const [editing, setEditing] = useState<{
-		o: PdfSourceObject;
-		text: string;
 	} | null>(null);
 	const [relatedPages, setRelatedPages] = useState<number[]>([]);
 	const [error, setError] = useState<TranslationKey | null>(null);
@@ -348,11 +371,20 @@ function EditorSession({
 	const pageElements = state.elements.filter(
 		(el) => el.page === index && (el.kind !== "seal" || sealsAvailable),
 	);
+	const waiting = pageElements
+		.filter(isPdfRemoval)
+		.filter((e) => linked.has(e.id) && !preview.applied?.includes(e.id));
+	const displayElements = pageElements.filter(
+		(e) =>
+			e.id !== editing?.element.id &&
+			!(
+				preview.failed &&
+				e.kind === "text" &&
+				waiting.some((r) => r.id === e.replaces)
+			),
+	);
 	const pageImages = images?.pages.find((p) => p.page === index)?.images ?? [];
-	function commitObjects(
-		chosen: PdfSourceObject[],
-		extra: PdfEditElement[] = [],
-	) {
+	function commitObjects(chosen: PdfSourceObject[]) {
 		const imageIds = new Set(
 			chosen.filter((o) => o.kind === "image").map((o) => o.id),
 		);
@@ -362,12 +394,19 @@ function EditorSession({
 				!(e.kind === "moveImage" && imageIds.has(e.imageId)) &&
 				!(e.kind === "eraseRegion" && imageIds.has(e.imageId)),
 		);
+		const removedLinks = new Set(
+			state.elements
+				.filter((e) => e.kind === "eraseRegion" && imageIds.has(e.imageId))
+				.map((e) => e.id),
+		);
 		const edits = [
-			...keep,
+			...keep.filter(
+				(e) =>
+					!(e.kind === "text" && e.replaces && removedLinks.has(e.replaces)),
+			),
 			...chosen
 				.filter((o) => o.kind !== "scan" || !imageIds.has(o.imageId))
 				.map(deletion),
-			...extra,
 		];
 		if (edits.length > PDF_EDIT_MAX_ELEMENTS) {
 			setError("pdfEditor.elementLimit");
@@ -435,47 +474,52 @@ function EditorSession({
 			},
 		});
 	}
-	function editObject(o: PdfSourceObject) {
-		if (o.kind === "image") return;
-		setIds([o.id]);
-		setEditing({ o, text: o.kind === "text" ? o.text : "" });
-	}
-	function acceptText() {
-		if (!editing || !editing.text.trim()) return;
-		const { o, text } = editing,
-			{ x, y, width, height } = displayBox(o, state.elements);
-		commitObjects(
-			[o],
-			[
-				{
-					kind: "text",
-					id: elementId(),
-					page: index,
-					x,
-					y,
-					width,
-					height,
-					text,
-					baseline:
-						o.kind === "text"
-							? {
-									x: o.baseline.x - o.x,
-									y: o.baseline.y - o.y,
-									angle: o.baseline.angle,
-								}
-							: undefined,
-					color: o.kind === "text" ? o.color : defaultScanInk,
-					fontSize: clamp(
-						o.kind === "text" ? o.fontSize : height * 0.85,
-						4,
-						144,
-					),
-					align: "left",
-					lineHeight: 1.25,
-				},
-			],
-		);
+	function endInline() {
 		setEditing(null);
+		setInlineNotice("");
+	}
+	function editObject(o: PdfSourceObject, click?: Point, seed?: string) {
+		if (!editableLine(o) || busy) return;
+		if (o.kind === "text" && o.fallback && !redactionAvailable) {
+			setError("pdfEditor.REDACTION_UNAVAILABLE");
+			return;
+		}
+		if (state.elements.length + 2 > PDF_EDIT_MAX_ELEMENTS) {
+			setError("pdfEditor.elementLimit");
+			return;
+		}
+		setSelection(o.id);
+		setInlineNotice("");
+		setEditing(startInline(o, displayBox(o, state.elements), seed, click));
+	}
+	function editOverlay(id: string, click?: Point, seed?: string) {
+		const element = modified.find((e) => e.id === id);
+		const removal =
+			element && state.elements.find((e) => e.id === element.replaces);
+		if (element && removal) {
+			setSelection(id);
+			setInlineNotice("");
+			setEditing({ element, removal, existing: true, click, seed });
+		} else {
+			textRef.current?.focus();
+			textRef.current?.select();
+		}
+	}
+	function acceptInline(text: string) {
+		if (!editing) return;
+		const elements = finishInline(editing, text, state.elements);
+		dispatch({ type: "restore", elements });
+		endInline();
+		setSelection(text.trim() ? editing.element.id : null);
+	}
+	function restoreModified(element: TextEdit) {
+		dispatch({
+			type: "restore",
+			elements: state.elements.filter(
+				(e) => e.id !== element.id && e.id !== element.replaces,
+			),
+		});
+		setSelection(null);
 	}
 	function pickImage(image: PageImage, confirmed = false) {
 		setImageNotice(null);
@@ -597,6 +641,19 @@ function EditorSession({
 		} else if ((key === "delete" || key === "backspace") && ids.length) {
 			event.preventDefault();
 			void deleteSelection();
+		} else if (
+			!event.ctrlKey &&
+			!event.metaKey &&
+			!event.altKey &&
+			(!target.closest("button") || !!target.closest("[data-object]")) &&
+			(key === "enter" || event.key.length === 1 || event.key === "Process") &&
+			((picked.length === 1 && picked[0] && editableLine(picked[0])) ||
+				(selected?.kind === "text" && selected.replaces))
+		) {
+			const seed = event.key.length === 1 ? event.key : undefined;
+			event.preventDefault();
+			if (picked[0]) editObject(picked[0], undefined, seed);
+			else if (selected) editOverlay(selected.id, undefined, seed);
 		} else if (selected && size) {
 			const delta = arrowDelta(event);
 			if (delta) {
@@ -631,7 +688,8 @@ function EditorSession({
 							disabled={
 								busy ||
 								!page ||
-								(!state.elements.length &&
+								(!editing &&
+									!state.elements.length &&
 									!Object.keys(values).length &&
 									!flatten)
 							}
@@ -780,14 +838,25 @@ function EditorSession({
 							onToggle={(id) => selectIds([id], true)}
 							tool={tool}
 							disabled={busy}
-							elements={pageElements}
+							elements={displayElements}
 							onSelect={setSelection}
 							onPlace={place}
 							onReplace={replace}
-							onEditText={() => {
-								textRef.current?.focus();
-								textRef.current?.select();
-							}}
+							onEditText={editOverlay}
+							inline={
+								editing && (
+									<InlineEditor
+										key={editing.element.id}
+										draft={editing}
+										size={size}
+										ready={!!preview.applied?.includes(editing.removal.id)}
+										readLine={readLine}
+										onFinish={acceptInline}
+										onCancel={endInline}
+										onNotice={setInlineNotice}
+									/>
+								)
+							}
 						>
 							{tool === "select" && loadObjects && (
 								<SourceObjectLayer
@@ -807,6 +876,18 @@ function EditorSession({
 									onEdit={editObject}
 								/>
 							)}
+							{!preview.failed &&
+								waiting.map((e) => (
+									<PdfInlineBackground
+										key={e.id}
+										style={{
+											left: e.x,
+											top: e.y,
+											width: e.width,
+											height: e.height,
+										}}
+									/>
+								))}
 							{tool === "removeImage" && removeImageAvailable && (
 								<ImageFrames
 									images={pageImages}
@@ -849,13 +930,34 @@ function EditorSession({
 						{preview.failed && (
 							<p role="status">{t("pdfEditor.previewUnavailable")}</p>
 						)}
+						{inlineNotice && <p role="status">{inlineNotice}</p>}
+						{modified.length > 0 && (
+							<section>
+								<h2>已修改 {modified.length} 项</h2>
+								<ul>
+									{modified.map((e) => (
+										<li key={e.id}>
+											第 {e.page + 1} 页 ·{" "}
+											{Array.from(e.text).slice(0, 16).join("")}{" "}
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() => restoreModified(e)}
+											>
+												恢复
+											</Button>
+										</li>
+									))}
+								</ul>
+							</section>
+						)}
 						<DeletedItems
-							pages={deletedPages}
+							pages={recoverablePages}
 							sourceKey={sourceKey}
 							loadObjects={loadObjects}
 							active={
 								tool === "select"
-									? deletedPages.get(index)?.find((e) => e.id === deletedId)
+									? recoverablePages.get(index)?.find((e) => e.id === deletedId)
 									: undefined
 							}
 							onRestore={(id) => {
@@ -880,7 +982,7 @@ function EditorSession({
 						{picked.some((o) => o.kind === "text" && o.fallback) && (
 							<p>{t("pdfEditor.fallback")}</p>
 						)}
-						{picked.length === 1 && picked[0]!.kind !== "image" && (
+						{picked.length === 1 && editableLine(picked[0]!) && (
 							<Button
 								variant="outline"
 								aria-label={t("pdfEditor.editBlock")}
@@ -917,7 +1019,7 @@ function EditorSession({
 								)}
 							</>
 						)}
-						{selected ? (
+						{selected && !(selected.kind === "text" && selected.replaces) ? (
 							<Properties
 								key={selected.id}
 								element={selected}
@@ -1042,57 +1144,6 @@ function EditorSession({
 								}}
 							>
 								{t("pdfEditor.removeAll")}
-							</Button>
-						</DialogFooter>
-					</DialogContent>
-				</Dialog>
-			)}
-			{editing && (
-				<Dialog
-					open
-					onOpenChange={(open) => {
-						if (!open) setEditing(null);
-					}}
-				>
-					<DialogContent>
-						<DialogTitle>{t("pdfEditor.editBlock")}</DialogTitle>
-						<DialogDescription>
-							{t(
-								editing.o.kind === "text" && editing.o.fallback
-									? "pdfEditor.fallback"
-									: editing.o.kind === "scan"
-										? "pdfEditor.eraseRegion"
-										: "pdfEditor.removeText",
-							)}
-						</DialogDescription>
-						{objectOcr && editing.o.kind === "scan" && (
-							<ObjectOcrPrefill
-								empty={!editing.text}
-								api={objectOcr}
-								object={editing.o}
-								onText={(text) => setEditing({ ...editing, text })}
-							/>
-						)}
-						<Textarea
-							aria-label={t("pdfEditor.editBlock")}
-							maxLength={2000}
-							value={editing.text}
-							onChange={(e) => setEditing({ ...editing, text: e.target.value })}
-						/>
-						<DialogFooter>
-							<Button
-								variant="outline"
-								aria-label={t("common.cancel")}
-								onClick={() => setEditing(null)}
-							>
-								{t("common.cancel")}
-							</Button>
-							<Button
-								disabled={!editing.text.trim()}
-								aria-label={t("common.confirm")}
-								onClick={acceptText}
-							>
-								{t("common.confirm")}
 							</Button>
 						</DialogFooter>
 					</DialogContent>

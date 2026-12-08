@@ -14,6 +14,9 @@ import {
 import { readWorkspaceAiEnabled } from "@crm/db/settings";
 import { WORKSPACE_ID } from "@crm/db/workspace";
 import { collapsing } from "./pool";
+import { recognizeLocalPage, recognitionModel } from "./local-recognition";
+import { layoutModel } from "./pdf-layout";
+import { readPdfOcrMode } from "@crm/db/settings";
 import { recognizeLines, visionModel } from "./pdf-ocr-model";
 import { ocrRenderer, openOcrPages } from "./pdf-ocr-render";
 import { claimDue, type LeasedTask, retireExhausted } from "./tasks";
@@ -29,12 +32,20 @@ function callbackBase() {
 		return null;
 	}
 }
+export async function pageRecognizer() {
+	const mode = await readPdfOcrMode(db).catch(() => null);
+	if (mode !== "auto" && mode !== "local" && mode !== "cloud") return null;
+	if (mode !== "cloud" && (await recognitionModel()) && (await layoutModel()))
+		return recognizeLocalPage;
+	if (mode === "local") return null;
+	return (await visionModel()) ? recognizeLines : null;
+}
 export async function ocrAvailable() {
 	return Boolean(
 		callbackBase() &&
 			process.env.AGENT_BRIDGE_SECRET?.trim() &&
 			(await workspaceAiEnabled()) &&
-			(await visionModel()) &&
+			(await pageRecognizer()) &&
 			(await ocrRenderer()),
 	);
 }
@@ -105,7 +116,14 @@ async function runTask(task: LeasedTask) {
 	const controller = new AbortController();
 	let timer: ReturnType<typeof setInterval> | undefined;
 	try {
-		if (!task.userId || !(await ocrAvailable()))
+		const recognize = await pageRecognizer();
+		if (
+			!task.userId ||
+			!recognize ||
+			!(await workspaceAiEnabled()) ||
+			!callbackBase() ||
+			!process.env.AGENT_BRIDGE_SECRET?.trim()
+		)
 			throw new Error("OCR_UNAVAILABLE");
 		const row = await db.agentTask.findFirstOrThrow({
 			where,
@@ -197,7 +215,7 @@ async function runTask(task: LeasedTask) {
 					});
 				},
 				controller.signal,
-				(image, signal) => recognizeLines(image, signal, task.id),
+				(image, signal) => recognize(image, signal, task.id),
 			);
 			await fetchApi("/result", {
 				method: "POST",

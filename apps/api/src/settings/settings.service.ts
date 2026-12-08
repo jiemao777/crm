@@ -1,4 +1,5 @@
 import { isWorkspaceAdmin } from "@crm/auth";
+import { pdfOcrMode, type PdfOcrMode } from "@crm/db/pdf-tools-contracts";
 import type { Db } from "@crm/db";
 import {
 	AGENT_PROVIDER_PRESETS,
@@ -51,6 +52,7 @@ export interface ResearchProviderSettings {
 export interface AgentProviderSettings {
 	activeProviderId: string | null;
 	useLegacyOcrProvider: boolean;
+	pdfOcrMode: PdfOcrMode;
 	credentialStorageAvailable: boolean;
 	legacyModelId: string;
 	presets: typeof AGENT_PROVIDER_PRESETS;
@@ -191,11 +193,26 @@ export class SettingsService {
 		return this.mailTranslation(userId);
 	}
 
+	async setPdfOcrMode(userId: string, mode: PdfOcrMode) {
+		return this.db.$transaction(async (tx) => {
+			await requireWorkspaceAdmin(tx, userId);
+			return tx.appSetting.upsert({
+				where: { id: SETTINGS_ID },
+				create: { id: SETTINGS_ID, pdfOcrMode: mode },
+				update: { pdfOcrMode: mode },
+				select: { pdfOcrMode: true },
+			});
+		});
+	}
 	async agentProviders(): Promise<AgentProviderSettings> {
 		const [setting, providers, model] = await Promise.all([
 			this.db.appSetting.findUnique({
 				where: { id: SETTINGS_ID },
-				select: { agentProviderId: true, useLegacyOcrProvider: true },
+				select: {
+					agentProviderId: true,
+					useLegacyOcrProvider: true,
+					pdfOcrMode: true,
+				},
 			}),
 			this.db.agentModelProvider.findMany({ orderBy: { createdAt: "asc" } }),
 			readAgentModel(this.db),
@@ -203,6 +220,7 @@ export class SettingsService {
 
 		return {
 			activeProviderId: setting?.agentProviderId ?? null,
+			pdfOcrMode: pdfOcrMode.parse(setting?.pdfOcrMode ?? "auto"),
 			useLegacyOcrProvider: setting?.useLegacyOcrProvider ?? true,
 			credentialStorageAvailable: this.credentials.isConfigured(),
 			legacyModelId: process.env.ZAI_MODEL?.trim() || model.id,
