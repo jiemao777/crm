@@ -102,7 +102,7 @@ import { mailboxAccountScopeInput, mailNotificationInput, desktopNotificationInp
 import { pendingListInput, pendingChangeInput, workListInput, workIdInput, workChangeInput } from "../mail-work/mail-work.service";
 import { partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
 import { paymentRequestListInput, paymentRequestDetailInput, paymentRequestOptionsInput, paymentRequestSaveInput, paymentRequestSubmitInput, paymentRequestTransitionInput, supplierPaymentInput, supplierPaymentVoidInput, paymentRequestDocumentInput } from "../payment-requests/payment-requests.contracts";
-import { pdfOcrInput, pdfOcrStatusInput, pdfOcrTaskInput, pdfObjectPageInput, pdfToolFileInput, pdfToolListInput, pdfToolRenameInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput, pdfToolSealCreateInput, pdfToolSealRenameInput, pdfToolSealInput, pdfToolSignatureCreateInput, pdfToolSignatureInput } from "@crm/db/pdf-tools-contracts";
+import { pdfOcrInput, pdfOcrStatusInput, pdfOcrTaskInput, pdfObjectPageInput, pdfRemovalPreviewInput, pdfToolFileInput, pdfToolListInput, pdfToolRenameInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput, pdfToolSealCreateInput, pdfToolSealRenameInput, pdfToolSealInput, pdfToolSignatureCreateInput, pdfToolSignatureInput } from "@crm/db/pdf-tools-contracts";
 import { productCategoryCatalogSaveInput, productCategoryCatalogReadInput } from "../products/product-categories.contracts";
 import { productVariantUpdateInput, productVariantsCreateInput, productVariantPreviewInput } from "../products/product-variants.contracts";
 import { productConfigurationVersionInput, productSpecificationValueDeleteInput, productSpecificationValueCreateInput, productSpecificationValueUpdateInput, productSpecificationUpdateInput, productSpecificationGroupUpdateInput, productSpecificationDefinition, productSpecificationGroupDefinition } from "../products/product-configuration.contracts";
@@ -1948,6 +1948,9 @@ const appRouter = t.router({
     pageObjects: publicProcedure
       .input(pdfObjectPageInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["pageObjects"]>>),
+    removalPreview: publicProcedure
+      .input(pdfRemovalPreviewInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["removalPreview"]>>),
     pageImages: publicProcedure
       .input(pdfToolFileInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["pageImages"]>>),

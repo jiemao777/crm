@@ -4,6 +4,7 @@ import type {
 	PdfEditElement,
 	PdfSourceObject,
 } from "@crm/db/pdf-tools-contracts";
+import { isPdfRemoval } from "@crm/db/pdf-tools-contracts";
 import { PdfFieldFrame } from "@crm/ui/components/pdf-field-frame";
 import {
 	RedactionOutline,
@@ -33,6 +34,7 @@ export function SourceObjectLayer({
 	size,
 	disabled,
 	onSelect,
+	onDeleted,
 	onMove,
 	onEdit,
 }: {
@@ -43,6 +45,7 @@ export function SourceObjectLayer({
 	scale: number;
 	size: Size;
 	disabled: boolean;
+	onDeleted?: (id: string) => void;
 	onSelect: (ids: string[], additive: boolean) => void;
 	onMove: (o: PdfSourceObject, dest: ObjectBox) => void;
 	onEdit: (o: PdfSourceObject) => void;
@@ -90,8 +93,26 @@ export function SourceObjectLayer({
 		}
 		drag.current = null;
 		setPreview(undefined);
-		if (!moved) onSelect(o ? [o.id] : [], g.additive);
-		else if (g.mode === "box") {
+		if (!moved) {
+			const hit = elements
+				.filter(isPdfRemoval)
+				.filter(
+					(e) =>
+						p.x >= e.x &&
+						p.x <= e.x + e.width &&
+						p.y >= e.y &&
+						p.y <= e.y + e.height,
+				)
+				.sort((a, b) => a.width * a.height - b.width * b.height)[0];
+			if (
+				onDeleted &&
+				hit &&
+				!g.additive &&
+				(!box || hit.width * hit.height < box.width * box.height)
+			)
+				onDeleted(hit.id);
+			else onSelect(o ? [o.id] : [], g.additive);
+		} else if (g.mode === "box") {
 			const matched = objectsInMarquee(
 				objects,
 				overlays,

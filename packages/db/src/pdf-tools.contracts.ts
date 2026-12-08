@@ -173,6 +173,16 @@ const pdfEditRemoveText = z.object({
 	blockId: elementId,
 });
 
+const pdfRemoval = z.discriminatedUnion("kind", [
+	pdfEditRemoveImage,
+	pdfEditRemoveText,
+	pdfEditEraseRegion,
+]);
+export type PdfRemoval = z.infer<typeof pdfRemoval>;
+export function isPdfRemoval(edit: PdfEditElement): edit is PdfRemoval {
+	return isSourceEdit(edit) && edit.kind !== "moveImage";
+}
+
 export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditText,
 	pdfEditMark,
@@ -408,6 +418,11 @@ export const pdfObjectPageInput = z.object({
 	page: pageIndex,
 });
 export const pdfToolFileInput = z.object({ fileId });
+export const pdfRemovalPreviewInput = pdfObjectPageInput
+	.extend({
+		removals: z.array(pdfRemoval).min(1).max(PDF_EDIT_MAX_ELEMENTS),
+	})
+	.refine(({ page, removals }) => removals.every((edit) => edit.page === page));
 
 export const PDF_OCR_KIND = "pdf-ocr";
 export const PDF_OCR_MAX_PAGES = 20;

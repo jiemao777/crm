@@ -4,10 +4,7 @@ import {
 	RedactionSurface,
 	RedactionOutline,
 } from "@crm/ui/components/pdf-page-grid";
-import {
-	PdfRemovalMark,
-	PdfOverlayLabel,
-} from "@crm/ui/components/pdf-field-frame";
+import { PdfOverlayLabel } from "@crm/ui/components/pdf-field-frame";
 import type { PDFPageProxy } from "pdfjs-dist";
 import {
 	useRef,
@@ -199,6 +196,7 @@ function grips(element: PdfEditElement): [Grip, number, number][] {
 }
 
 export function EditLayer({
+	previewUrl,
 	page,
 	size,
 	scale,
@@ -215,6 +213,7 @@ export function EditLayer({
 	children,
 }: {
 	children?: ReactNode;
+	previewUrl?: string;
 	page: PDFPageProxy;
 	size: Size;
 	scale: number;
@@ -334,7 +333,12 @@ export function EditLayer({
 				}
 			}}
 		>
-			<PageCanvas page={page} scale={scale} label={pageLabel} />
+			<PageCanvas
+				page={page}
+				scale={scale}
+				label={pageLabel}
+				previewUrl={previewUrl}
+			/>
 			<div
 				className="absolute top-0 left-0 origin-top-left"
 				style={{
@@ -343,16 +347,6 @@ export function EditLayer({
 					transform: `scale(${scale})`,
 				}}
 			>
-				{tool !== "removeImage" &&
-					elements
-						.filter((el) => isSourceEdit(el) && el.kind !== "moveImage")
-						.map((el) => (
-							<PdfRemovalMark
-								key={el.id}
-								box={el}
-								label={t("pdfEditor.pendingRemoval")}
-							/>
-						))}
 				{children}
 				{displayed.map((el) => {
 					const b = elementBox(el);

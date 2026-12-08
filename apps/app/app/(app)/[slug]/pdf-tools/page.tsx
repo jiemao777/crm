@@ -211,6 +211,17 @@ export default function PdfToolsPage() {
 						: undefined
 				}
 				sourceKey={session.fileId + ":" + session.sha256}
+				loadPreview={(page, removals, signal) =>
+					api.removalPreview.mutate(
+						{
+							fileId: session.fileId,
+							baseSha256: session.sha256,
+							page,
+							removals,
+						},
+						{ signal },
+					)
+				}
 				loadObjects={(page) =>
 					api.pageObjects.query({
 						fileId: session.fileId,

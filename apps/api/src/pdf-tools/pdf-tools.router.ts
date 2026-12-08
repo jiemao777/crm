@@ -1,5 +1,6 @@
 import {
 	pdfObjectPageInput,
+	pdfRemovalPreviewInput,
 	pdfToolListInput,
 	pdfToolSealInput,
 	pdfToolSealCreateInput,
@@ -66,6 +67,13 @@ export class PdfToolsRouter {
 		@Input() input: z.infer<typeof pdfObjectPageInput>,
 	) {
 		return this.service.pageObjects(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfRemovalPreviewInput })
+	removalPreview(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfRemovalPreviewInput>,
+	) {
+		return this.service.removalPreview(ctx.user.id, input);
 	}
 	@Query({ input: pdfToolFileInput })
 	pageImages(

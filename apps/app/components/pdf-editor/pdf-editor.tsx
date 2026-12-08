@@ -2,6 +2,8 @@
 
 import {
 	isSourceEdit,
+	isPdfRemoval,
+	type PdfRemoval,
 	type PdfSourceObject,
 	type ObjectBox,
 	PDF_TOOL_ERROR_CODES,
@@ -15,6 +17,8 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Textarea } from "@crm/ui/components/textarea";
 import { ObjectOcrPrefill, type ObjectOcr } from "./object-ocr";
+import { DeletedItems } from "./deleted-items";
+import { useRemovalPreview, type LoadRemovalPreview } from "./removal-preview";
 import { SourceObjectLayer } from "./source-object-layer";
 import {
 	defaultScanInk,
@@ -54,7 +58,14 @@ import {
 	Undo2,
 	X,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
+import {
+	useEffect,
+	useEffectEvent,
+	useMemo,
+	useReducer,
+	useRef,
+	useState,
+} from "react";
 import { useLanguage, type TranslationKey } from "@/lib/i18n";
 import { SealPicker } from "./seal-library";
 import { AssetDialog } from "./asset-dialog";
@@ -122,6 +133,7 @@ export type PdfEditorProps = {
 	images?: PageImages;
 	sourceKey?: string;
 	objectOcr?: ObjectOcr;
+	loadPreview?: LoadRemovalPreview;
 	loadObjects?: (page: number) => Promise<PdfSourceObject[]>;
 	loadImages?: () => Promise<PageImages>;
 	removeImageAvailable?: boolean;
@@ -159,6 +171,7 @@ function EditorSession({
 	refreshForm,
 	images,
 	loadImages,
+	loadPreview,
 	loadObjects,
 	objectOcr,
 	sourceKey,
@@ -197,13 +210,31 @@ function EditorSession({
 	const { pdf, failed } = usePdf(pdfUrl);
 	const [index, setIndex] = useState(0);
 	const page = usePage(pdf, index);
+	const deletedPages = useMemo(() => {
+		const pages = new Map<number, PdfRemoval[]>();
+		for (const e of state.elements.filter(isPdfRemoval)) {
+			const list = pages.get(e.page) ?? [];
+			list.push(e);
+			pages.set(e.page, list);
+		}
+		return pages;
+	}, [state.elements]);
+	const previewSource = {
+		sourceKey: sourceKey ?? pdfUrl,
+		pages: deletedPages,
+		load: loadPreview,
+	};
+	const preview = useRemovalPreview(previewSource, index);
+	const [deletedId, setDeletedId] = useState<string | null>(null);
 	const size = page?.getViewport({ scale: 1 });
 	const [ids, setIds] = useState<string[]>([]);
 	const selection = ids.length === 1 ? ids[0] : null;
 	function setSelection(id: string | null) {
+		setDeletedId(null);
 		setIds(id ? [id] : []);
 	}
 	function selectIds(next: string[], additive = false) {
+		setDeletedId(null);
 		setIds((prev) =>
 			additive
 				? [
@@ -561,7 +592,7 @@ function EditorSession({
 			event.preventDefault();
 			dispatch({ type: key === "y" || event.shiftKey ? "redo" : "undo" });
 		} else if (key === "escape") {
-			setIds([]);
+			setSelection(null);
 			setActiveField(null);
 		} else if ((key === "delete" || key === "backspace") && ids.length) {
 			event.preventDefault();
@@ -718,6 +749,7 @@ function EditorSession({
 			<PageEditorLayout>
 				{pdf ? (
 					<PageThumbnails
+						previewSource={previewSource}
 						pdf={pdf}
 						page={index}
 						onPage={(next) => {
@@ -738,6 +770,7 @@ function EditorSession({
 				>
 					{page && size ? (
 						<EditLayer
+							previewUrl={preview.url}
 							key={index}
 							page={page}
 							size={size}
@@ -759,6 +792,10 @@ function EditorSession({
 							{tool === "select" && loadObjects && (
 								<SourceObjectLayer
 									objects={visible}
+									onDeleted={(id) => {
+										setIds([]);
+										setDeletedId(id);
+									}}
 									selected={ids}
 									overlays={pageElements.filter((e) => !isSourceEdit(e))}
 									elements={pageElements}
@@ -806,6 +843,26 @@ function EditorSession({
 				<aside className="max-h-[28dvh] overflow-auto border-t p-3 sm:max-h-none sm:border-t-0 sm:border-l">
 					<fieldset disabled={busy} className="grid min-w-0 gap-3">
 						<legend>{t("pdfEditor.properties")}</legend>
+						{preview.loading && (
+							<p role="status">{t("pdfEditor.previewLoading")}</p>
+						)}
+						{preview.failed && (
+							<p role="status">{t("pdfEditor.previewUnavailable")}</p>
+						)}
+						<DeletedItems
+							pages={deletedPages}
+							sourceKey={sourceKey}
+							loadObjects={loadObjects}
+							active={
+								tool === "select"
+									? deletedPages.get(index)?.find((e) => e.id === deletedId)
+									: undefined
+							}
+							onRestore={(id) => {
+								setDeletedId(null);
+								dispatch({ type: "remove", id });
+							}}
+						/>
 						{tool === "select" && loadObjects && objects.isPending && (
 							<p role="status">{t("common.loading")}</p>
 						)}
@@ -858,23 +915,6 @@ function EditorSession({
 								) : (
 									!pageImages.length && <p>{t("pdfEditor.noImages")}</p>
 								)}
-								{images &&
-									pageElements
-										.filter(
-											(el) =>
-												el.kind === "removeImage" &&
-												!pageImages.some((im) => im.imageId === el.imageId),
-										)
-										.map((el) => (
-											<Button
-												key={el.id}
-												aria-label={t("pdfEditor.staleImage")}
-												variant="outline"
-												onClick={() => dispatch({ type: "remove", id: el.id })}
-											>
-												{t("pdfEditor.staleImage")}
-											</Button>
-										))}
 							</>
 						)}
 						{selected ? (
