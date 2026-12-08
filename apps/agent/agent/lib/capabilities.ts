@@ -1,7 +1,7 @@
 import "@crm/env/load";
 
 import type { ResearchProviderKind } from "@crm/db/research-provider";
-import { visionModel } from "./pdf-ocr-model";
+import { ocrAvailable } from "./pdf-ocr";
 import { activeResearchProviderKind } from "./research-provider";
 
 export const RESEARCH_PROVIDER = "RESEARCH_PROVIDER";
@@ -17,9 +17,9 @@ export type Capability = {
 export async function capabilities(): Promise<readonly Capability[]> {
 	const [research, ocr] = await Promise.all([
 		activeResearchProviderKind(),
-		visionModel(),
+		ocrAvailable(),
 	]);
-	return capabilitiesFrom(research, Boolean(ocr));
+	return capabilitiesFrom(research, ocr);
 }
 
 export function capabilitiesFrom(

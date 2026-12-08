@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { db } from "@crm/db";
 import { DIRECT_KINDS, isDirectKind, PRIORITY } from "@crm/db/agent-tasks";
-import { claimDue } from "../agent/lib/tasks";
+import { APP_AUTH } from "../agent/lib/app-auth";
+import { claimDue, MAX_ATTEMPTS } from "../agent/lib/tasks";
+import dispatch from "../agent/schedules/dispatch";
 
 const REASON = "lane-test";
 
@@ -29,6 +31,62 @@ async function queue(kind: string, priority: number) {
 }
 
 describe("dispatch lanes", () => {
+	it("dispatches only OCR and retires only exhausted OCR leases with automatic tasks off", async () => {
+		const previous = process.env.AGENT_BACKGROUND_TASKS_ENABLED;
+		process.env.AGENT_BACKGROUND_TASKS_ENABLED = "false";
+		try {
+			const ocr = await queue("pdf-ocr", 0);
+			const exhaustedOcr = await queue("pdf-ocr", 0);
+			const exhaustedResearch = await queue("identify", 0);
+			await db.agentTask.updateMany({
+				where: { id: { in: [exhaustedOcr.id, exhaustedResearch.id] } },
+				data: { attempts: MAX_ATTEMPTS },
+			});
+			const other = await Promise.all(
+				[
+					"identify",
+					"mail-intake",
+					"inquiry-intelligence",
+					"company-profile",
+					"brand",
+					"portrait",
+				].map((kind) => queue(kind, 10)),
+			);
+			const pending: Promise<unknown>[] = [];
+			await dispatch.run({
+				appAuth: APP_AUTH,
+				waitUntil: (work) => pending.push(work),
+				to: () => {
+					throw new Error("Unexpected Agent session");
+				},
+			});
+			await Promise.all(pending);
+			const rows = await db.agentTask.findMany({ where: { reason: REASON } });
+			expect(rows.find((row) => row.id === ocr.id)).toMatchObject({
+				attempts: 1,
+				outcome: "OCR_UNAVAILABLE",
+				finishedAt: expect.any(Date),
+			});
+			expect(rows.find((row) => row.id === exhaustedOcr.id)).toMatchObject({
+				attempts: MAX_ATTEMPTS,
+				outcome: "OCR_FAILED",
+				finishedAt: expect.any(Date),
+			});
+			for (const { id } of [...other, exhaustedResearch]) {
+				expect(rows.find((row) => row.id === id)).toMatchObject({
+					attempts: id === exhaustedResearch.id ? MAX_ATTEMPTS : 0,
+					startedAt: null,
+					leasedUntil: null,
+					finishedAt: null,
+				});
+			}
+		} finally {
+			if (previous === undefined)
+				delete process.env.AGENT_BACKGROUND_TASKS_ENABLED;
+			else process.env.AGENT_BACKGROUND_TASKS_ENABLED = previous;
+		}
+	});
+
 	it("keeps a logo out of the research lane and a brief out of the visible one", async () => {
 		const brand = await queue("brand", PRIORITY.brand);
 		const profile = await queue("company-profile", PRIORITY.companyProfile);
