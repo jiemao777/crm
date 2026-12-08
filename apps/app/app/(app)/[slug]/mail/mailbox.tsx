@@ -252,6 +252,7 @@ function MailMessageAttachments({
 	);
 	if (!files.length) return null;
 	const previewItems: AttachmentPreviewItem[] = files.map((item) => ({
+		pdfSource: { kind: "emailAttachment", documentId: item.id },
 		filename: item.filename,
 		mimeType: item.mimeType,
 		url: `/api/mail/attachments/${encodeURIComponent(item.id)}`,

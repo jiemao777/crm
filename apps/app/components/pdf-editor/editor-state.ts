@@ -4,6 +4,7 @@ import {
 	PDF_EDIT_MAX_TOTAL_IMAGE_BYTES,
 	pdfEditDocument,
 	type PdfEditElement,
+	type PdfEditDocumentInput,
 } from "@crm/db/pdf-tools-contracts";
 import { fitBox, type Point, type Size } from "./geometry";
 
@@ -100,9 +101,12 @@ export function imagesFit(elements: PdfEditElement[]) {
 	return true;
 }
 
-export function serializeEdits(elements: PdfEditElement[]) {
+export function serializeEdits(
+	elements: PdfEditElement[],
+	form: Pick<PdfEditDocumentInput, "formValues" | "flattenForm"> = {},
+) {
 	if (!imagesFit(elements)) return null;
-	const result = pdfEditDocument.safeParse({ version: 1, elements });
+	const result = pdfEditDocument.safeParse({ version: 1, elements, ...form });
 	return result.success ? result.data : null;
 }
 
@@ -125,6 +129,12 @@ export function dateText(date: Date, iso: boolean) {
 		: `${year}年${month}月${day}日`;
 }
 
+export function elementId() {
+	return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+		byte.toString(16).padStart(2, "0"),
+	).join("");
+}
+
 export function createElement(
 	tool: Exclude<Tool, "select">,
 	page: number,
@@ -133,9 +143,7 @@ export function createElement(
 	text: string,
 	asset?: ImageAsset,
 ): PdfEditElement | null {
-	const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-		byte.toString(16).padStart(2, "0"),
-	).join("");
+	const id = elementId();
 	const color = "#171717";
 	const stroke = { color, strokeWidth: 1.5 };
 	const box = (width: number, height: number) => ({
@@ -144,6 +152,8 @@ export function createElement(
 		...fitBox(position, { width, height }, size),
 	});
 	switch (tool) {
+		case "removeImage":
+			return null;
 		case "text":
 		case "date":
 			return {

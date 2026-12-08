@@ -166,6 +166,7 @@ test("all insertion tools serialize in drawing order and dates use local calenda
 	const edits = serializeEdits(elements);
 	expect(pdfEditDocument.parse(JSON.parse(JSON.stringify(edits)))).toEqual({
 		version: 1,
+		flattenForm: false,
 		elements,
 	});
 	expect(serializeEdits([])).toBeNull();
