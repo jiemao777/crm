@@ -1,5 +1,13 @@
 "use client";
 
+import { PDF_PAGE_PLAN_MAX_SOURCES } from "@crm/db/pdf-tools-contracts";
+import { Checkbox } from "@crm/ui/components/checkbox";
+import { Organizer, SplitView } from "@/components/pdf-organizer/organizer";
+import {
+	pageOperations,
+	pageCapabilities,
+} from "@/components/pdf-organizer/phase-two-client";
+import type { SourceFile } from "@/components/pdf-organizer/page-plan";
 import type {
 	PdfEditDocumentInput,
 	PdfEditElement,
@@ -48,6 +56,9 @@ export default function PdfToolsPage() {
 	const capabilities = usePdfCapabilities();
 	const trpc = useTRPC();
 	const api = useTRPCClient().pdfTools;
+	const operations = pageOperations(api, () =>
+		window.confirm(pdfToolErrorMessage("PDF_SIGNED", language)),
+	);
 	const { pdfFiles: refresh, pdfSourceAttachments } = useCrmCache();
 	const list = useInfiniteQuery(
 		trpc.pdfTools.list.infiniteQueryOptions(
@@ -63,6 +74,16 @@ export default function PdfToolsPage() {
 		await refresh();
 	}
 	const [session, setSession] = useState<EditSession | null>(null);
+	const [workspace, setWorkspace] = useState<{
+		files: SourceFile[];
+		split: boolean;
+	} | null>(null);
+	const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
+	function openPages(files: SourceFile[], split = false) {
+		setError("");
+		setMessage("");
+		setWorkspace({ files, split });
+	}
 	const [message, setMessage] = useState("");
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -78,30 +99,25 @@ export default function PdfToolsPage() {
 		try {
 			await operation();
 		} catch (cause) {
-			setError(failureMessage(cause, language));
+			if (!(cause instanceof DOMException && cause.name === "AbortError"))
+				setError(failureMessage(cause, language));
 		} finally {
 			lock.current = false;
 			setBusy(false);
 		}
 	}
 
-	async function save(edits: PdfEditDocumentInput) {
+	async function save(edits: PdfEditDocumentInput, redactDpi?: number) {
 		if (!session) return;
 		setError("");
-		const input = { fileId: session.fileId, baseSha256: session.sha256, edits };
+		const input = {
+			fileId: session.fileId,
+			baseSha256: session.sha256,
+			edits,
+			redactDpi,
+		};
 		try {
-			try {
-				await api.saveEdits.mutate(input);
-			} catch (cause) {
-				if (!(cause instanceof Error) || cause.message !== "PDF_SIGNED")
-					throw cause;
-				if (!window.confirm(pdfToolErrorMessage("PDF_SIGNED", language)))
-					throw new DOMException("Cancelled", "AbortError");
-				await api.saveEdits.mutate({
-					...input,
-					acknowledgeSignatureLoss: true,
-				});
-			}
+			await operations.saveEdits(input);
 		} catch (cause) {
 			if (
 				cause instanceof Error &&
@@ -110,6 +126,8 @@ export default function PdfToolsPage() {
 				setEditingUnavailable(true);
 				void capabilities.refetch();
 			}
+			if (cause instanceof Error && cause.message === "REDACTION_UNAVAILABLE")
+				void capabilities.refetch();
 			throw cause;
 		}
 		setSession(null);
@@ -122,9 +140,11 @@ export default function PdfToolsPage() {
 		return (
 			<p role="alert">{pdfToolErrorMessage("PDF_TOOL_DISABLED", language)}</p>
 		);
+	const available = pageCapabilities(capabilities.data);
 	if (session)
 		return (
 			<PdfEditor
+				redactionAvailable={available.redaction}
 				fileName={session.name}
 				pdfUrl={fileUrl(session.fileId) + "?preview=1"}
 				draftKey={session.draftKey}
@@ -138,7 +158,53 @@ export default function PdfToolsPage() {
 			/>
 		);
 
+	if (workspace && available.organize) {
+		const common = {
+			files: workspace.files,
+			error,
+			busy,
+			onClose: () => {
+				setWorkspace(null);
+				setError("");
+			},
+		};
+		async function finished(notice: string) {
+			setSelectedFiles([]);
+			setWorkspace(null);
+			setMessage(notice);
+			await refresh().catch(() => setError(t("pdfTools.refreshFailed")));
+		}
+		if (workspace.split)
+			return (
+				<SplitView
+					{...common}
+					onSave={(build) =>
+						void run(async () => {
+							const result = await operations.split(build());
+							await finished(
+								t("pdfPlan.splitSaved", { count: result.files.length }),
+							);
+						})
+					}
+				/>
+			);
+		return (
+			<Organizer
+				{...common}
+				onSave={(build) =>
+					void run(async () => {
+						const input = build();
+						await operations.organize(input);
+						await finished(t("pdfTools.saved"));
+					})
+				}
+			/>
+		);
+	}
 	const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+	const mergeFiles = selectedFiles.flatMap(
+		(id) => rows.find((file) => file.id === id) ?? [],
+	);
 	return (
 		<PageShell>
 			<PageShellHeader>
@@ -153,6 +219,29 @@ export default function PdfToolsPage() {
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
+					{available.organize && rows.length > 1 && (
+						<>
+							<Button
+								variant="outline"
+								aria-label={t("pdfPlan.merge")}
+								disabled={
+									busy ||
+									mergeFiles.length < 2 ||
+									mergeFiles.length > PDF_PAGE_PLAN_MAX_SOURCES
+								}
+								onClick={() => openPages(mergeFiles)}
+							>
+								{t("pdfPlan.merge")} ({mergeFiles.length})
+							</Button>
+							{mergeFiles.length > PDF_PAGE_PLAN_MAX_SOURCES && (
+								<p role="alert">
+									{t("pdfPlan.sourceLimit", {
+										count: PDF_PAGE_PLAN_MAX_SOURCES,
+									})}
+								</p>
+							)}
+						</>
+					)}
 					{message && <p role="status">{message}</p>}
 					{error && <p role="alert">{error}</p>}
 					{list.isPending ? (
@@ -168,7 +257,12 @@ export default function PdfToolsPage() {
 						<p>{t("pdfTools.empty")}</p>
 					) : (
 						<SimpleTable
-							columns={columnKeys.map((key) => ({ header: t(key) }))}
+							columns={[
+								...(available.organize
+									? [{ header: t("pdfPlan.select") }]
+									: []),
+								...columnKeys.map((key) => ({ header: t(key) })),
+							]}
 						>
 							{rows.map((file) => {
 								const source =
@@ -178,9 +272,30 @@ export default function PdfToolsPage() {
 											? t("pdfTools.supplier")
 											: file.attachmentKind === "paymentRequestDocument"
 												? t("pdfTools.payment")
-												: t("pdfTools.local");
+												: file.sourceKind === "organize" ||
+														file.sourceKind === "split"
+													? t(`pdfPlan.${file.sourceKind}`)
+													: t("pdfTools.local");
 								return (
 									<SimpleTableRow key={file.id}>
+										{available.organize && (
+											<TableCell>
+												<Checkbox
+													checked={selectedFiles.includes(file.id)}
+													disabled={busy}
+													aria-label={t("pdfPlan.selectFile", {
+														name: file.name,
+													})}
+													onCheckedChange={(on) =>
+														setSelectedFiles((ids) =>
+															on
+																? [...ids, file.id]
+																: ids.filter((id) => id !== file.id),
+														)
+													}
+												/>
+											</TableCell>
+										)}
 										<TableCell>{file.name}</TableCell>
 										<TableCell>
 											{source}
@@ -205,6 +320,19 @@ export default function PdfToolsPage() {
 													: "—")}
 										</TableCell>
 										<TableCell>
+											{available.organize &&
+												(["organize", "split"] as const).map((key) => (
+													<Button
+														key={key}
+														variant="ghost"
+														size="sm"
+														aria-label={t(`pdfPlan.${key}`)}
+														disabled={busy}
+														onClick={() => openPages([file], key === "split")}
+													>
+														{t(`pdfPlan.${key}`)}
+													</Button>
+												))}
 											{capabilities.data.editingEnabled &&
 												!editingUnavailable && (
 													<Button

@@ -72,10 +72,12 @@ export function usePage(
 export function PageCanvas({
 	page,
 	scale,
+	rotation = page.rotate,
 	label,
 }: {
 	page: PDFPageProxy;
 	scale: number;
+	rotation?: number;
 	label: string;
 }) {
 	const ref = useRef<HTMLCanvasElement>(null);
@@ -89,7 +91,7 @@ export function PageCanvas({
 			scale * (window.devicePixelRatio || 1),
 			4096 / Math.max(base.width, base.height),
 		);
-		const viewport = page.getViewport({ scale: resolution });
+		const viewport = page.getViewport({ scale: resolution, rotation });
 		let closed = false;
 		let task: RenderTask | undefined;
 		setFailed(false);
@@ -106,7 +108,7 @@ export function PageCanvas({
 			closed = true;
 			task?.cancel();
 		};
-	}, [page, scale]);
+	}, [page, scale, rotation]);
 	return (
 		<>
 			<canvas

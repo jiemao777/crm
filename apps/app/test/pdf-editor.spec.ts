@@ -13,6 +13,7 @@ import {
 	editorState,
 	imageBytes,
 	serializeEdits,
+	redactedPages,
 	type Tool,
 } from "../components/pdf-editor/editor-state";
 import {
@@ -128,6 +129,7 @@ test("all insertion tools serialize in drawing order and dates use local calenda
 		"image",
 		"signature",
 		"whiteout",
+		"redact",
 		"highlight",
 		"rectangle",
 		"line",
@@ -197,6 +199,16 @@ test("signature crop includes faint edge pixels and rejects a blank drawing", ()
 	pixels[(8 + 2) * 4 + 3] = 1;
 	pixels[(16 + 6) * 4 + 3] = 255;
 	expect(inkBounds(pixels, 8, 4)).toEqual({ x: 2, y: 1, width: 5, height: 2 });
+});
+
+test("涂抹确认只列出受影响的页码，按阅读顺序去重并从一开始", () => {
+	const redact = (page: number) =>
+		createElement("redact", page, origin, size, "")!;
+	expect(redact(0)).toMatchObject({ kind: "redact", color: "#ffffff" });
+	expect(redactedPages([text, line])).toEqual([]);
+	expect(
+		redactedPages([redact(10), text, redact(2), redact(0), redact(2)]),
+	).toEqual([1, 3, 11]);
 });
 
 test("every stable PDF tool error has a distinct Chinese message", () => {

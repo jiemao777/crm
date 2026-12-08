@@ -10,12 +10,13 @@ import { useId, type RefObject } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { dateText } from "./editor-state";
 
-function NumberField({
+export function NumberField({
 	label,
 	value,
 	min,
 	max,
 	step,
+	integer = false,
 	onChange,
 }: {
 	label: string;
@@ -23,6 +24,7 @@ function NumberField({
 	min: number;
 	max: number;
 	step: number;
+	integer?: boolean;
 	onChange: (value: number) => void;
 }) {
 	const id = useId();
@@ -41,6 +43,7 @@ function NumberField({
 					const number = e.currentTarget.valueAsNumber;
 					if (
 						Number.isFinite(number) &&
+						(!integer || Number.isInteger(number)) &&
 						number >= min &&
 						number <= max &&
 						number !== value
