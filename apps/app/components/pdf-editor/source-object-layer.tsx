@@ -9,10 +9,13 @@ import {
 	RedactionOutline,
 	RedactionSurface,
 } from "@crm/ui/components/pdf-page-grid";
-import { Check, Image, ScanText, Type } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
-import { clamp, elementBox, type Size } from "./geometry";
-import { displayBox } from "./source-objects";
+import { clamp, type Size } from "./geometry";
+import {
+	displayBox,
+	objectsInMarquee,
+	sortSourceObjects,
+} from "./source-objects";
 
 type Drag = {
 	id: string;
@@ -79,7 +82,8 @@ export function SourceObjectLayer({
 				width: Math.abs(dx),
 				height: Math.abs(dy),
 			};
-		const moved = Math.hypot(dx, dy) * scale > 3;
+		const distance = Math.hypot(dx, dy) * scale;
+		const moved = distance > 5;
 		if (!finish) {
 			if (moved) setPreview(next);
 			return;
@@ -88,18 +92,16 @@ export function SourceObjectLayer({
 		setPreview(undefined);
 		if (!moved) onSelect(o ? [o.id] : [], g.additive);
 		else if (g.mode === "box") {
-			const inside = (b: ObjectBox) =>
-				b.x >= next.x &&
-				b.y >= next.y &&
-				b.x + b.width <= next.x + next.width &&
-				b.y + b.height <= next.y + next.height;
+			const matched = objectsInMarquee(
+				objects,
+				overlays,
+				elements,
+				next,
+				size,
+				scale,
+			);
 			onSelect(
-				[
-					...objects
-						.filter((o) => inside(displayBox(o, elements)))
-						.map((o) => o.id),
-					...overlays.filter((o) => inside(elementBox(o))).map((o) => o.id),
-				],
+				matched.length === 0 && o && distance < 10 ? [o.id] : matched,
 				g.additive,
 			);
 		} else if (o) onMove(o, next);
@@ -130,7 +132,7 @@ export function SourceObjectLayer({
 								: "move"
 							: "box",
 				};
-				(target ?? e.currentTarget).setPointerCapture(e.pointerId);
+				(target ?? e.currentTarget).setPointerCapture?.(e.pointerId);
 			}}
 			onPointerMove={(e) => update(e, false)}
 			onPointerUp={(e) => update(e, true)}
@@ -139,54 +141,46 @@ export function SourceObjectLayer({
 				setPreview(undefined);
 			}}
 		>
-			{[...objects]
-				.sort((a, b) => b.width * b.height - a.width * a.height)
-				.map((o) => {
-					const Icon =
-						o.kind === "image" ? Image : o.kind === "text" ? Type : ScanText;
-					const box = displayBox(o, elements),
-						chosen = selected.includes(o.id);
-					const label = t(
-						o.kind === "image"
-							? "pdfEditor.originalImage"
-							: o.kind === "text"
-								? "pdfEditor.originalText"
-								: o.regionType === "stamp"
-									? "pdfEditor.scanStamp"
-									: o.regionType === "graphic"
-										? "pdfEditor.scanGraphic"
-										: "pdfEditor.scanLine",
-					);
-					return (
-						<PdfFieldFrame
-							key={o.id}
-							data-object={o.id}
-							objectFrame
-							box={box}
-							disabled={disabled}
-							aria-label={label + (o.kind === "text" ? " · " + o.text : "")}
-							aria-pressed={chosen}
-							title={o.kind === "text" ? o.text : label}
-							onClick={(e) => {
-								if (e.detail === 0)
-									onSelect([o.id], e.shiftKey || e.ctrlKey || e.metaKey);
-							}}
-							onDoubleClick={() => {
-								if (
-									(o.kind === "text" ||
-										(o.kind === "scan" &&
-											(!o.regionType || o.regionType === "line"))) &&
-									o.deletable
-								)
-									onEdit(o);
-							}}
-						>
-							<Icon size={10} />
-							{label}
-							{chosen && <Check size={10} />}
-						</PdfFieldFrame>
-					);
-				})}
+			{sortSourceObjects(objects, elements).map((o) => {
+				const box = displayBox(o, elements),
+					chosen = selected.includes(o.id);
+				const label = t(
+					o.kind === "image"
+						? "pdfEditor.originalImage"
+						: o.kind === "text"
+							? "pdfEditor.originalText"
+							: o.regionType === "stamp"
+								? "pdfEditor.scanStamp"
+								: o.regionType === "graphic"
+									? "pdfEditor.scanGraphic"
+									: "pdfEditor.scanLine",
+				);
+				return (
+					<PdfFieldFrame
+						key={o.id}
+						data-object={o.id}
+						objectFrame
+						box={box}
+						disabled={disabled}
+						aria-label={label + (o.kind === "text" ? " · " + o.text : "")}
+						aria-pressed={chosen}
+						title={o.kind === "text" ? o.text : label}
+						onClick={(e) => {
+							if (e.detail === 0)
+								onSelect([o.id], e.shiftKey || e.ctrlKey || e.metaKey);
+						}}
+						onDoubleClick={() => {
+							if (
+								(o.kind === "text" ||
+									(o.kind === "scan" &&
+										(!o.regionType || o.regionType === "line"))) &&
+								o.deletable
+							)
+								onEdit(o);
+						}}
+					/>
+				);
+			})}
 			{objects
 				.filter(
 					(o) => o.kind === "image" && selected.includes(o.id) && o.deletable,
@@ -198,6 +192,7 @@ export function SourceObjectLayer({
 							key={o.id}
 							data-object={o.id}
 							data-resize="true"
+							resizeHandle
 							box={{
 								x: b.x + b.width - 12,
 								y: b.y + b.height - 12,

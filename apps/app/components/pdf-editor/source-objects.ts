@@ -4,7 +4,66 @@ import type {
 	PdfSourceObject,
 } from "@crm/db/pdf-tools-contracts";
 import { elementId } from "./editor-state";
+import { elementBox, type Size } from "./geometry";
 import type { PageImages } from "./phase-four-client";
+
+const kindRank: Record<PdfSourceObject["kind"], number> = {
+	image: 0,
+	scan: 1,
+	text: 2,
+};
+
+export function sortSourceObjects(
+	objects: PdfSourceObject[],
+	edits: PdfEditElement[],
+) {
+	return [...objects].sort((a, b) => {
+		const boxA = displayBox(a, edits),
+			boxB = displayBox(b, edits);
+		const diff = boxB.width * boxB.height - boxA.width * boxA.height;
+		return Math.abs(diff) > 0.01 ? diff : kindRank[a.kind] - kindRank[b.kind];
+	});
+}
+
+export function objectsInMarquee(
+	objects: PdfSourceObject[],
+	overlays: PdfEditElement[],
+	edits: PdfEditElement[],
+	rect: ObjectBox,
+	size: Size,
+	scale: number,
+) {
+	const snap = 4 / Math.max(scale, 0.25);
+	const tolerance = 1;
+	const left = rect.x <= snap ? 0 : rect.x;
+	const top = rect.y <= snap ? 0 : rect.y;
+	const right =
+		rect.x + rect.width >= size.width - snap
+			? size.width
+			: rect.x + rect.width;
+	const bottom =
+		rect.y + rect.height >= size.height - snap
+			? size.height
+			: rect.y + rect.height;
+	const inside = (b: ObjectBox) => {
+		const x1 = Math.max(0, b.x);
+		const y1 = Math.max(0, b.y);
+		const x2 = Math.min(size.width, b.x + b.width);
+		const y2 = Math.min(size.height, b.y + b.height);
+		return (
+			x1 >= left - tolerance &&
+			y1 >= top - tolerance &&
+			x2 <= right + tolerance &&
+			y2 <= bottom + tolerance
+		);
+	};
+	return [
+		...objects
+			.filter((o) => inside(displayBox(o, edits)))
+			.map((o) => o.id),
+		...overlays.filter((o) => inside(elementBox(o))).map((o) => o.id),
+	];
+}
 
 export const defaultScanInk = "#000000";
 export function sameBox(a: ObjectBox, b: ObjectBox, tolerance = 0.01) {
