@@ -1,34 +1,40 @@
 "use client";
 
-import { PDF_PAGE_PLAN_MAX_SOURCES } from "@crm/db/pdf-tools-contracts";
-import { Checkbox } from "@crm/ui/components/checkbox";
-import { Organizer, SplitView } from "@/components/pdf-organizer/organizer";
-import { pageOperations } from "@/components/pdf-organizer/phase-two-client";
-import type { SourceFile } from "@/components/pdf-organizer/page-plan";
 import type {
 	PdfEditDocumentInput,
 	PdfEditElement,
 } from "@crm/db/pdf-tools-contracts";
+import { PDF_PAGE_PLAN_MAX_SOURCES } from "@crm/db/pdf-tools-contracts";
 import { Button } from "@crm/ui/components/button";
 import {
 	Card,
-	CardHeader,
 	CardContent,
-	CardTitle,
 	CardDescription,
+	CardHeader,
+	CardTitle,
 } from "@crm/ui/components/card";
+import { Checkbox } from "@crm/ui/components/checkbox";
 import { SimpleTable, SimpleTableRow } from "@crm/ui/components/simple-table";
 import { TableCell } from "@crm/ui/components/table";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AttachmentPreview } from "@/components/attachment-preview";
 import {
 	PageShell,
 	PageShellHeader,
 	PageShellTitle,
 } from "@/components/page-shell";
-import { useCrmCache } from "@/lib/trpc/cache";
-import { SealLibraryManager } from "@/components/pdf-editor/seal-library";
+import {
+	ConvertDialog,
+	ConvertJobStatus,
+	isConvertJobActive,
+	OfficeUploadButton,
+	type PdfConvertJob,
+	type PhaseThreeApi,
+	pdfConvertArtifactUrl,
+} from "@/components/pdf-convert";
+import { OcrAction } from "@/components/pdf-editor/ocr-action";
+import { OcrDialog } from "@/components/pdf-editor/ocr-dialog";
 import { PdfEditor } from "@/components/pdf-editor/pdf-editor";
 import {
 	downloadPdf,
@@ -37,17 +43,19 @@ import {
 	usePdfCapabilities,
 } from "@/components/pdf-editor/pdf-tool-client";
 import { pdfToolErrorMessage } from "@/components/pdf-editor/pdf-tool-errors";
-import { OcrDialog } from "@/components/pdf-editor/ocr-dialog";
-import { OcrAction } from "@/components/pdf-editor/ocr-action";
 import { PdfUpload } from "@/components/pdf-editor/pdf-upload";
-import { useAccess } from "@/lib/use-access";
-import { useLanguage } from "@/lib/i18n";
-import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
-
 import {
-	phaseFourClient,
 	type FormValues,
+	phaseFourClient,
 } from "@/components/pdf-editor/phase-four-client";
+import { SealLibraryManager } from "@/components/pdf-editor/seal-library";
+import { Organizer, SplitView } from "@/components/pdf-organizer/organizer";
+import type { SourceFile } from "@/components/pdf-organizer/page-plan";
+import { pageOperations } from "@/components/pdf-organizer/phase-two-client";
+import { useLanguage } from "@/lib/i18n";
+import { useCrmCache } from "@/lib/trpc/cache";
+import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
+import { useAccess } from "@/lib/use-access";
 
 type EditSession = {
 	fileId: string;
@@ -57,6 +65,13 @@ type EditSession = {
 	flattenForm?: boolean;
 	name: string;
 	draftKey: string;
+};
+
+type ConvertTarget = {
+	id: string;
+	name: string;
+	sha256: string;
+	pageCount: number;
 };
 
 export default function PdfToolsPage() {
@@ -120,6 +135,103 @@ export default function PdfToolsPage() {
 	const [busy, setBusy] = useState(false);
 	const lock = useRef(false);
 	const [editingUnavailable, setEditingUnavailable] = useState(false);
+	const [convertFile, setConvertFile] = useState<ConvertTarget | null>(null);
+	const convertCapabilities = useQuery(
+		trpc.pdfToolsConvert.capabilities.queryOptions(undefined, {
+			enabled: !!capabilities.data?.enabled,
+			staleTime: 60000,
+		}),
+	);
+	const convert = convertCapabilities.data;
+	const convertReady =
+		!!convert &&
+		(convert.exportImages ||
+			convert.compress ||
+			convert.encrypt ||
+			convert.decrypt ||
+			convert.pdfToDocx);
+	const convertApi = useMemo<PhaseThreeApi>(
+		() => ({
+			capabilities: () => client.pdfToolsConvert.capabilities.query(),
+			startExportImages: (input) =>
+				client.pdfToolsConvert.startExportImages.mutate(input),
+			startCompress: (input) =>
+				client.pdfToolsConvert.startCompress.mutate(input),
+			startEncrypt: (input) =>
+				client.pdfToolsConvert.startEncrypt.mutate(input),
+			startDecrypt: (input) =>
+				client.pdfToolsConvert.startDecrypt.mutate(input),
+			startPdfToDocx: (input) =>
+				client.pdfToolsConvert.startPdfToDocx.mutate(input),
+			jobStatus: (jobId) => client.pdfToolsConvert.jobStatus.query({ jobId }),
+			listJobs: () => client.pdfToolsConvert.listJobs.query(),
+			cancelJob: (jobId) => client.pdfToolsConvert.cancelJob.mutate({ jobId }),
+			uploadOffice: async (file) => {
+				const body = new FormData();
+				body.append("file", file);
+				const response = await fetch("/api/pdf-tools/convert/office", {
+					method: "POST",
+					body,
+				});
+				if (!response.ok) {
+					const payload: unknown = await response.json().catch(() => null);
+					if (payload && typeof payload === "object" && "code" in payload)
+						throw payload;
+					throw new Error("CONVERT_FAILED");
+				}
+				const payload = (await response.json().catch(() => null)) as {
+					jobId?: unknown;
+				} | null;
+				if (!payload || typeof payload.jobId !== "string")
+					throw new Error("CONVERT_FAILED");
+				return { jobId: payload.jobId };
+			},
+			artifactDownloadUrl: pdfConvertArtifactUrl,
+		}),
+		[client],
+	);
+	const convertJobs = useQuery(
+		trpc.pdfToolsConvert.listJobs.queryOptions(undefined, {
+			enabled: !!convert,
+			refetchInterval: (query) =>
+				query.state.data?.items.some((job) => isConvertJobActive(job.status))
+					? 1500
+					: false,
+		}),
+	);
+	const trackedConvertJobs = useMemo(() => {
+		const now = Date.now();
+		return (convertJobs.data?.items ?? [])
+			.filter(
+				(job: PdfConvertJob) =>
+					isConvertJobActive(job.status) ||
+					(job.finishedAt !== undefined &&
+						job.finishedAt !== null &&
+						now - Date.parse(job.finishedAt) < 5 * 60_000),
+			)
+			.slice(0, 4);
+	}, [convertJobs.data]);
+	const notifiedConvertJobs = useRef(new Set<string>());
+	const convertMountedAt = useRef(Date.now());
+	useEffect(() => {
+		let created = false;
+		for (const job of convertJobs.data?.items ?? []) {
+			if (job.status !== "completed" || !job.resultFileId) continue;
+			if (notifiedConvertJobs.current.has(job.jobId)) continue;
+			const finished = job.finishedAt ? Date.parse(job.finishedAt) : NaN;
+			if (
+				!Number.isFinite(finished) ||
+				finished < convertMountedAt.current - 5000
+			)
+				continue;
+			notifiedConvertJobs.current.add(job.jobId);
+			created = true;
+		}
+		if (created) {
+			setMessage("转换完成，文件列表已更新。");
+			void refresh();
+		}
+	}, [convertJobs.data, refresh]);
 
 	async function run(operation: () => Promise<void>) {
 		if (lock.current) return;
@@ -293,6 +405,13 @@ export default function PdfToolsPage() {
 			<PageShellHeader>
 				<PageShellTitle>{t("nav.pdfTools")}</PageShellTitle>
 			</PageShellHeader>
+			{trackedConvertJobs.length > 0 && (
+				<ConvertJobStatus
+					jobs={trackedConvertJobs}
+					api={convertApi}
+					onRefresh={() => void refresh()}
+				/>
+			)}
 			{available.manageSeals &&
 				["admin", "owner"].includes(access.permission?.systemRole ?? "") && (
 					<SealLibraryManager />
@@ -306,6 +425,22 @@ export default function PdfToolsPage() {
 					refresh={refresh}
 				/>
 			)}
+			{convertFile && convert && (
+				<ConvertDialog
+					key={convertFile.id}
+					open={!!convertFile}
+					onOpenChange={(open) => {
+						if (!open) setConvertFile(null);
+					}}
+					file={convertFile}
+					capabilities={convert}
+					api={convertApi}
+					onPdfCreated={() => {
+						setMessage("转换完成，文件列表已更新。");
+						void refresh();
+					}}
+				/>
+			)}
 			<PdfUpload maxBytes={capabilities.data.maxBytes} onUploaded={refresh} />
 			<Card>
 				<CardHeader>
@@ -315,29 +450,38 @@ export default function PdfToolsPage() {
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
-					{available.organize && rows.length > 1 && (
-						<>
-							<Button
-								variant="outline"
-								aria-label={t("pdfPlan.merge")}
-								disabled={
-									busy ||
-									mergeFiles.length < 2 ||
-									mergeFiles.length > PDF_PAGE_PLAN_MAX_SOURCES
-								}
-								onClick={() => openPages(mergeFiles)}
-							>
-								{t("pdfPlan.merge")} ({mergeFiles.length})
-							</Button>
-							{mergeFiles.length > PDF_PAGE_PLAN_MAX_SOURCES && (
-								<p role="alert">
-									{t("pdfPlan.sourceLimit", {
-										count: PDF_PAGE_PLAN_MAX_SOURCES,
-									})}
-								</p>
-							)}
-						</>
-					)}
+					<div className="flex flex-wrap items-center gap-2">
+						{available.organize && rows.length > 1 && (
+							<>
+								<Button
+									variant="outline"
+									aria-label={t("pdfPlan.merge")}
+									disabled={
+										busy ||
+										mergeFiles.length < 2 ||
+										mergeFiles.length > PDF_PAGE_PLAN_MAX_SOURCES
+									}
+									onClick={() => openPages(mergeFiles)}
+								>
+									{t("pdfPlan.merge")} ({mergeFiles.length})
+								</Button>
+								{mergeFiles.length > PDF_PAGE_PLAN_MAX_SOURCES && (
+									<p role="alert">
+										{t("pdfPlan.sourceLimit", {
+											count: PDF_PAGE_PLAN_MAX_SOURCES,
+										})}
+									</p>
+								)}
+							</>
+						)}
+						{convert?.officeToPdf && (
+							<OfficeUploadButton
+								enabled
+								onUpload={convertApi.uploadOffice}
+								onJobStarted={() => void convertJobs.refetch()}
+							/>
+						)}
+					</div>
 					{message && <p role="status">{message}</p>}
 					{error && <p role="alert">{error}</p>}
 					{list.isPending ? (
@@ -372,10 +516,12 @@ export default function PdfToolsPage() {
 											? t("pdfTools.supplier")
 											: file.attachmentKind === "paymentRequestDocument"
 												? t("pdfTools.payment")
-												: file.sourceKind === "organize" ||
-														file.sourceKind === "split"
-													? t(`pdfPlan.${file.sourceKind}`)
-													: t("pdfTools.local");
+												: file.sourceKind === "convert"
+													? "格式转换"
+													: file.sourceKind === "organize" ||
+															file.sourceKind === "split"
+														? t(`pdfPlan.${file.sourceKind}`)
+														: t("pdfTools.local");
 								return (
 									<SimpleTableRow key={file.id}>
 										{available.organize && (
@@ -446,6 +592,23 @@ export default function PdfToolsPage() {
 													setOcrOpen(true);
 												}}
 											/>
+											{convertReady && (
+												<Button
+													size="sm"
+													variant="ghost"
+													disabled={busy}
+													onClick={() =>
+														setConvertFile({
+															id: file.id,
+															name: file.name,
+															sha256: file.sha256,
+															pageCount: file.pageCount,
+														})
+													}
+												>
+													格式转换与压缩
+												</Button>
+											)}
 											{capabilities.data.editingEnabled &&
 												!editingUnavailable && (
 													<Button
