@@ -1,0 +1,461 @@
+"use client";
+
+import {
+	PDF_EDIT_MAX_ELEMENTS,
+	type PdfEditDocumentInput,
+	type PdfEditElement,
+} from "@crm/db/pdf-tools-contracts";
+import { Button } from "@crm/ui/components/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogTitle,
+} from "@crm/ui/components/dialog";
+import {
+	Calendar,
+	Check,
+	CheckCheck,
+	Highlighter,
+	Image as ImageIcon,
+	Maximize,
+	Minus,
+	MousePointer2,
+	PenLine,
+	Plus,
+	Redo2,
+	Square,
+	SquareDashed,
+	Type,
+	Undo2,
+	X,
+} from "lucide-react";
+import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
+import { useLanguage, type TranslationKey } from "@/lib/i18n";
+import { AssetDialog } from "./asset-dialog";
+import { arrowDelta, EditLayer } from "./edit-layer";
+import {
+	createElement,
+	dateText,
+	editorReducer,
+	editorState,
+	imagesFit,
+	serializeEdits,
+	type ImageAsset,
+	type Tool,
+} from "./editor-state";
+import { clamp, transformElement, type Point } from "./geometry";
+import { useLocalDraft } from "./local-draft";
+import { PageThumbnails, usePage, usePdf } from "./pdf-pages";
+import { DateFormat, Properties } from "./properties";
+
+const tools = {
+	select: MousePointer2,
+	text: Type,
+	date: Calendar,
+	check: Check,
+	cross: X,
+	signature: PenLine,
+	image: ImageIcon,
+	whiteout: SquareDashed,
+	highlight: Highlighter,
+	rectangle: Square,
+	line: Minus,
+} satisfies Record<Tool, typeof Type>;
+const toolNames = Object.keys(tools) as Tool[];
+const empty: PdfEditElement[] = [];
+
+export type PdfEditorProps = {
+	fileName: string;
+	pdfUrl: string;
+	initialElements?: PdfEditElement[];
+	saving?: boolean;
+	draftKey?: string;
+	onSave: (edits: PdfEditDocumentInput) => void | Promise<void>;
+	onClose: () => void;
+};
+
+export function PdfEditor(props: PdfEditorProps) {
+	return (
+		<EditorSession
+			key={JSON.stringify([props.pdfUrl, props.draftKey])}
+			{...props}
+		/>
+	);
+}
+
+function EditorSession({
+	fileName,
+	pdfUrl,
+	initialElements = empty,
+	saving = false,
+	draftKey,
+	onSave,
+	onClose,
+}: PdfEditorProps) {
+	const { t } = useLanguage();
+	const [state, dispatch] = useReducer(
+		editorReducer,
+		initialElements,
+		editorState,
+	);
+	const [saved, setSaved] = useState(initialElements);
+	const dirty = state.elements !== saved;
+	const draft = useLocalDraft(draftKey, state.elements, dirty);
+	const { pdf, failed } = usePdf(pdfUrl);
+	const [index, setIndex] = useState(0);
+	const page = usePage(pdf, index);
+	const size = page?.getViewport({ scale: 1 });
+	const [selection, setSelection] = useState<string | null>(null);
+	const selected = state.elements.find(
+		(el) => el.id === selection && el.page === index,
+	);
+	const [tool, setTool] = useState<Tool>("select");
+	const [dialog, setDialog] = useState<"image" | "signature" | null>(null);
+	const [asset, setAsset] = useState<ImageAsset>();
+	const [iso, setIso] = useState(false);
+	const [zoom, setZoom] = useState<number | null>(null);
+	const [width, setWidth] = useState(0);
+	const [submitting, setSubmitting] = useState(false);
+	const saveLock = useRef(false);
+	const busy = saving || submitting;
+	const [error, setError] = useState<TranslationKey | null>(null);
+	const editor = useRef<HTMLElement>(null);
+	const viewport = useRef<HTMLDivElement>(null);
+	const textRef = useRef<HTMLTextAreaElement>(null);
+	const scale = zoom ?? (size && width > 0 ? width / size.width : 1);
+	useEffect(() => {
+		const node = viewport.current;
+		if (!node) return;
+		const observer = new ResizeObserver(([entry]) => {
+			if (entry) setWidth(entry.contentRect.width);
+		});
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, []);
+	function choose(next: Tool) {
+		setError(null);
+		if (next === "image" || next === "signature") {
+			setDialog(next);
+			return;
+		}
+		setTool(next);
+		setAsset(undefined);
+		if (next !== "select") setSelection(null);
+	}
+	function place(position: Point) {
+		if (!size || tool === "select" || busy) return;
+		if (state.elements.length >= PDF_EDIT_MAX_ELEMENTS) {
+			setError("pdfEditor.elementLimit");
+			return;
+		}
+		const element = createElement(
+			tool,
+			index,
+			position,
+			size,
+			tool === "date" ? dateText(new Date(), iso) : t("pdfEditor.text"),
+			asset,
+		);
+		if (!element) return;
+		if (element.kind === "image" && !imagesFit([...state.elements, element])) {
+			setError("pdfEditor.imageLimit");
+			return;
+		}
+		dispatch({ type: "add", element });
+		setSelection(element.id);
+		setTool("select");
+		setAsset(undefined);
+		setError(null);
+	}
+	function replace(element: PdfEditElement) {
+		dispatch({ type: "replace", element });
+	}
+	function close() {
+		if (!busy && (!dirty || window.confirm(t("pdfEditor.discard")))) onClose();
+	}
+	async function save() {
+		if (busy || saveLock.current) return;
+		const edits = serializeEdits(state.elements);
+		if (!edits) {
+			setError("pdfEditor.invalid");
+			return;
+		}
+		saveLock.current = true;
+		setSubmitting(true);
+		setError(null);
+		try {
+			await onSave(edits);
+			setSaved(state.elements);
+			draft.clearSaved();
+		} catch {
+			setError("pdfEditor.saveFailed");
+		} finally {
+			saveLock.current = false;
+			setSubmitting(false);
+		}
+	}
+	const shortcuts = useEffectEvent((event: KeyboardEvent) => {
+		if (
+			busy ||
+			dialog ||
+			draft.pending ||
+			event.defaultPrevented ||
+			event.isComposing
+		)
+			return;
+		const target = event.target as HTMLElement;
+		if (
+			!(target instanceof HTMLElement) ||
+			(target !== document.body && !editor.current?.contains(target)) ||
+			target.closest("input, textarea, select, [contenteditable=true]")
+		)
+			return;
+		const key = event.key.toLowerCase();
+		if ((event.ctrlKey || event.metaKey) && (key === "z" || key === "y")) {
+			event.preventDefault();
+			dispatch({ type: key === "y" || event.shiftKey ? "redo" : "undo" });
+		} else if (key === "delete" && selected) {
+			event.preventDefault();
+			dispatch({ type: "remove", id: selected.id });
+		} else if (selected && size) {
+			const delta = arrowDelta(event);
+			if (delta) {
+				event.preventDefault();
+				replace(transformElement(selected, "move", delta, size));
+			}
+		}
+	});
+	useEffect(() => {
+		const handleKey = (event: KeyboardEvent) => shortcuts(event);
+		window.addEventListener("keydown", handleKey);
+		return () => window.removeEventListener("keydown", handleKey);
+	}, []);
+	function changeZoom(multiplier: number) {
+		setZoom(clamp(scale * multiplier, 0.1, 8));
+	}
+	return (
+		<section
+			aria-label={fileName}
+			ref={editor}
+			className="fixed inset-0 z-50 flex flex-col bg-background text-foreground"
+		>
+			<header className="grid shrink-0 gap-2 border-b p-2">
+				<div className="flex items-center justify-between gap-2">
+					<h1 className="min-w-0 truncate font-medium" title={fileName}>
+						{fileName}
+					</h1>
+					<div className="flex gap-2">
+						<Button
+							size="sm"
+							aria-label={t(busy ? "pdfEditor.saving" : "common.save")}
+							disabled={busy || !page || !state.elements.length}
+							onClick={() => void save()}
+						>
+							{t(busy ? "pdfEditor.saving" : "common.save")}
+						</Button>
+						<Button
+							size="sm"
+							variant="outline"
+							disabled={busy}
+							aria-label={t("common.close")}
+							onClick={close}
+						>
+							{t("common.close")}
+						</Button>
+					</div>
+				</div>
+				<div className="flex items-center gap-1 overflow-x-auto">
+					{toolNames.map((name) => {
+						const Icon = tools[name];
+						const label = t(`pdfEditor.${name}`);
+						return (
+							<Button
+								key={name}
+								size="sm"
+								variant={tool === name ? "outline" : "ghost"}
+								aria-label={label}
+								aria-pressed={tool === name}
+								disabled={busy || !page}
+								onClick={() => choose(name)}
+							>
+								<Icon aria-hidden="true" />
+								{label}
+								{tool === name && <CheckCheck aria-hidden="true" />}
+							</Button>
+						);
+					})}
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						title={t("pdfEditor.undo")}
+						aria-label={t("pdfEditor.undo")}
+						disabled={busy || !state.past.length}
+						onClick={() => dispatch({ type: "undo" })}
+					>
+						<Undo2 />
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						title={t("pdfEditor.redo")}
+						aria-label={t("pdfEditor.redo")}
+						disabled={busy || !state.future.length}
+						onClick={() => dispatch({ type: "redo" })}
+					>
+						<Redo2 />
+					</Button>
+					<Button
+						variant={zoom === null ? "outline" : "ghost"}
+						size="sm"
+						aria-label={t("pdfEditor.fit")}
+						aria-pressed={zoom === null}
+						onClick={() => setZoom(null)}
+					>
+						<Maximize />
+						{t("pdfEditor.fit")}
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						aria-label={t("pdfEditor.zoomOut")}
+						disabled={scale <= 0.1}
+						onClick={() => changeZoom(0.8)}
+					>
+						<Minus />
+					</Button>
+					<output>{Math.round(scale * 100)}%</output>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						aria-label={t("pdfEditor.zoomIn")}
+						disabled={scale >= 8}
+						onClick={() => changeZoom(1.25)}
+					>
+						<Plus />
+					</Button>
+				</div>
+			</header>
+			{error && <p role="alert">{t(error)}</p>}
+			{draft.failed && <p role="alert">{t("pdfEditor.draftFailed")}</p>}
+			<div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto] sm:grid-cols-[7rem_minmax(0,1fr)_12rem] sm:grid-rows-1">
+				{pdf ? (
+					<PageThumbnails
+						pdf={pdf}
+						page={index}
+						onPage={(next) => {
+							if (busy) return;
+							setIndex(next);
+							setSelection(null);
+							viewport.current?.scrollTo(0, 0);
+						}}
+					/>
+				) : (
+					<div />
+				)}
+				<div
+					ref={viewport}
+					className="min-h-0 min-w-0 overflow-auto bg-muted p-2 [scrollbar-gutter:stable]"
+				>
+					{page && size ? (
+						<EditLayer
+							key={index}
+							page={page}
+							size={size}
+							scale={scale}
+							selected={selected?.id ?? null}
+							tool={tool}
+							disabled={busy}
+							elements={state.elements.filter((el) => el.page === index)}
+							onSelect={setSelection}
+							onPlace={place}
+							onReplace={replace}
+							onEditText={() => {
+								textRef.current?.focus();
+								textRef.current?.select();
+							}}
+						/>
+					) : (
+						<p role="status">
+							{t(
+								failed || page === null
+									? "pdfEditor.loadFailed"
+									: "common.loading",
+							)}
+						</p>
+					)}
+				</div>
+				<aside className="max-h-[28dvh] overflow-auto border-t p-3 sm:max-h-none sm:border-t-0 sm:border-l">
+					<fieldset disabled={busy} className="grid min-w-0 gap-3">
+						<legend>{t("pdfEditor.properties")}</legend>
+						{tool === "date" && (
+							<DateFormat date={new Date()} iso={iso} onChange={setIso} />
+						)}
+						{selected ? (
+							<Properties
+								key={selected.id}
+								element={selected}
+								onChange={replace}
+								onDelete={() => dispatch({ type: "remove", id: selected.id })}
+								textRef={textRef}
+							/>
+						) : (
+							<p>
+								{t(
+									tool === "select"
+										? "pdfEditor.chooseElement"
+										: "pdfEditor.place",
+								)}
+							</p>
+						)}
+					</fieldset>
+				</aside>
+			</div>
+			{dialog && (
+				<AssetDialog
+					signature={dialog === "signature"}
+					onClose={() => setDialog(null)}
+					onAccept={(image) => {
+						setAsset(image);
+						setTool(dialog);
+						setSelection(null);
+						setDialog(null);
+					}}
+				/>
+			)}
+			{draft.pending && (
+				<Dialog
+					open
+					onOpenChange={(open) => {
+						if (!open) draft.dismiss();
+					}}
+				>
+					<DialogContent showCloseButton={false}>
+						<DialogTitle>{t("pdfEditor.restore")}</DialogTitle>
+						<DialogDescription>{fileName}</DialogDescription>
+						<DialogFooter>
+							<Button
+								variant="outline"
+								aria-label={t("common.cancel")}
+								onClick={draft.dismiss}
+							>
+								{t("common.cancel")}
+							</Button>
+							<Button
+								aria-label={t("common.confirm")}
+								onClick={() => {
+									if (draft.pending)
+										dispatch({ type: "restore", elements: draft.pending });
+									draft.dismiss();
+								}}
+							>
+								{t("common.confirm")}
+							</Button>
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
+			)}
+		</section>
+	);
+}
