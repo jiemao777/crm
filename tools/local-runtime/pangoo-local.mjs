@@ -26,6 +26,15 @@ environment.PDF_EDITOR_CJK_SERIF_FONT_PATH ??= path.join(directory, "fonts", "No
 environment.PDF_EDITOR_LATIN_SANS_FONT_PATH ??= path.join(directory, "fonts", "Arimo[wght].ttf");
 environment.PDF_EDITOR_LATIN_SERIF_FONT_PATH ??= path.join(directory, "fonts", "Tinos-Regular.ttf");
 environment.PDF_EDITOR_LATIN_SERIF_BOLD_FONT_PATH ??= path.join(directory, "fonts", "Tinos-Bold.ttf");
+const officeCandidate = "C:\\Program Files\\LibreOffice\\program\\soffice.com";
+if (!environment.PDF_OFFICE_CONVERTER_PATH && fs.existsSync(officeCandidate)) environment.PDF_OFFICE_CONVERTER_PATH = officeCandidate;
+const docxPythonCandidate = path.join(directory, "pdf2docx-venv", "Scripts", "python.exe");
+if (!environment.PDF_DOCX_CONVERTER_PYTHON_PATH && fs.existsSync(docxPythonCandidate)) environment.PDF_DOCX_CONVERTER_PYTHON_PATH = docxPythonCandidate;
+const qpdfRoot = path.join(directory, "qpdf");
+if (!environment.PDF_QPDF_PATH && fs.existsSync(qpdfRoot)) {
+  const qpdfDir = fs.readdirSync(qpdfRoot).find((name) => fs.existsSync(path.join(qpdfRoot, name, "bin", "qpdf.exe")));
+  if (qpdfDir) environment.PDF_QPDF_PATH = path.join(qpdfRoot, qpdfDir, "bin", "qpdf.exe");
+}
 for (const [key, folder] of Object.entries({ MAIL_IMPORT_STORAGE_DIR: "mail-imports", CUSTOMER_DOCUMENT_STORAGE_DIR: "customer-documents", CUSTOMER_EXPORT_STORAGE_DIR: "customer-exports", PDF_TOOL_STORAGE_DIR: "pdf-tools" })) {
   environment[key] = path.join(directory, folder);
   fs.mkdirSync(environment[key], { recursive: true });
