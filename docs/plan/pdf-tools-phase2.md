@@ -72,3 +72,32 @@ tRPC `pdfTools` 新增：
 - 新 worktree 初始化：`DATABASE_URL="postgresql://u:p@localhost:5432/x" bun install`。
 - 不访问 Pangoo/Ingcho 的数据库、`.env` 和运行中的服务；不动邮件发送、发送队列、自动同步、后台 Agent 的开关。
 - 在自己的分支提交，不要加 `Co-Authored-By`，不要 push，不要合并到 main。
+
+## 部署说明
+
+本节适用于已经部署第 1 阶段的实例。与两分支的共同基点 `311c194` 对比，Prisma schema、迁移目录和根目录 `.env.example` 均无变更。第 2 阶段没有数据库迁移，也没有新增环境变量。`PdfToolFile.sourceKind` 沿用文本列，可以直接记录 `organize` 和 `split`。工具箱继续使用 `PDF_TOOL_STORAGE_DIR`；安全涂抹还需要 API 进程能读取 `PDF_EDITOR_CJK_FONT_PATH` 指向的中文字体。
+
+### 安装与验收
+
+1. 在 Windows 或 Ubuntu 的目标机更新 API 和 app 到同一整合版本，在仓库根目录执行 `bun install --frozen-lockfile`。保留可选依赖，让 Bun 为目标操作系统及 CPU 架构安装 `@napi-rs/canvas` 的原生包。
+2. 用运行 API 的账号和 Bun 版本进入 `apps/api`，执行下面的探针。它实际编码一张 JPEG，并调用 API 自身的能力检查加载 pdf.js 及其 worker。成功输出 `PDF renderer OK`，失败返回非零退出码。本次已在 Windows 实测；Ubuntu 发布时在目标机执行同一命令。
+
+   ```sh
+   bun -e 'import { createCanvas } from "@napi-rs/canvas"; import { redactionAvailable } from "./src/pdf-tools/engine/redact"; const jpeg = await createCanvas(8, 8).encode("jpeg", 85); if (!jpeg.length || !(await redactionAvailable())) process.exit(1); console.log("PDF renderer OK")'
+   ```
+
+3. 本机 Pangoo 按现有发布流程，在维护窗口用 `node tools/local-runtime/pangoo-local.mjs build` 重建专用前端，使用现有启动器重启 3300 的 app 和 3301 的 API。登录 `/pangoo/pdf-tools`，确认 `pdfTools.capabilities` 中 `redaction`、`organize` 都为 `true`，再用一份测试扫描件保存并下载。运行入口见[本地服务说明](../../tools/local-runtime/README.md)。
+
+### 保存行为与性能
+
+默认涂抹色是 `#ffffff`。保留页仍引用涂抹页的受保护内容时，API 拒绝保存并返回 `REDACTION_SHARED_CONTENT`；能定位时，tRPC 的 `error.data.relatedPages` 会列出相关保留页的页码（从 1 开始）。用户可以一起涂抹这些页，也可以先在「整理页面」中删除它们。`REDACTION_UNAVAILABLE` 用于渲染能力不可用。
+
+在 Windows、Bun 1.4.2 上运行 `bun run apps/api/scripts/benchmark-pdf-redaction.ts`。输入为 30 张独立彩色 JPEG，各占一页 A4，在第 1、15、30 页按 200 DPI 涂抹。三次分别在新进程中执行，计时包含首次加载渲染库、涂抹、复制页面和 PDF 序列化，排除造样、数据库及磁盘读写。
+
+| 指标 | 本次整合实测 |
+| --- | --- |
+| 三次耗时 | 652.9、656.7、639.8 ms，中位数 652.9 ms |
+| 进程峰值 RSS | 528.9–531.9 MiB |
+| 输入 / 输出 | 9,255,458 / 9,185,155 字节，输出 30 页 |
+
+隔离 PostgreSQL 17 的浏览器验收覆盖三页独立扫描图。下载件中三张原始 JPEG 均已移除，pdf.js 渲染的三页广告区域采样均为纯白，新增中文可提取。再次编辑恢复了三处涂抹和一段文字。整理后的页序、90° 旋转、A4 空白页、中文水印和页码均已核对；合并的 6 页再拆为两份后，逐页渲染与对应的两份 3 页文件一致。

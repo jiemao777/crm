@@ -9,7 +9,7 @@ import {
 	PDFRawStream,
 	PDFStream,
 } from "pdf-lib";
-import { PdfToolError } from "./errors";
+import { SharedRedactionContentError } from "./errors";
 
 function contentStreams(page: PDFPage) {
 	const contents = page.node.Contents();
@@ -130,17 +130,45 @@ export function protectRedactedResources(
 	}
 	return (output: PDFDocument) => {
 		const seen = new Set<PDFObject>();
-		const check = (obj: PDFObject) => {
-			if (seen.has(obj)) return;
+		const marked = (obj: PDFObject): boolean => {
+			if (seen.has(obj)) return false;
 			seen.add(obj);
 			const dict = obj instanceof PDFStream ? obj.dict : obj;
 			if (dict instanceof PDFDict) {
-				if (dict.has(marker)) throw new PdfToolError("REDACTION_UNAVAILABLE");
-				for (const child of dict.values()) check(child);
+				return dict.has(marker) || dict.values().some(marked);
 			} else if (obj instanceof PDFArray) {
-				for (const child of obj.asArray()) check(child);
+				return obj.asArray().some(marked);
 			}
+			return false;
 		};
-		for (const [, obj] of output.context.enumerateIndirectObjects()) check(obj);
+		if (
+			!output.context.enumerateIndirectObjects().some(([, obj]) => marked(obj))
+		)
+			return;
+		const relatedPages = output.getPages().flatMap((page, index) => {
+			if (masked.has(index)) return [];
+			const visited = new Set<PDFObject>();
+			const referencesMarker = (ref: PDFObject): boolean => {
+				const obj = output.context.lookup(ref);
+				if (!obj || visited.has(obj)) return false;
+				visited.add(obj);
+				const dict = obj instanceof PDFStream ? obj.dict : obj;
+				if (dict instanceof PDFDict) {
+					if (dict.has(marker)) return true;
+					const type = dict.get(PDFName.Type);
+					if (type === PDFName.Page || type === PDFName.of("Pages")) return false;
+					return dict.values().some(referencesMarker);
+				}
+				return obj instanceof PDFArray && obj.asArray().some(referencesMarker);
+			};
+			return [
+				page.node.Resources(),
+				page.node.Contents(),
+				page.node.Annots(),
+			].some((obj) => obj && referencesMarker(obj))
+				? [index + 1]
+				: [];
+		});
+		throw new SharedRedactionContentError(relatedPages);
 	};
 }

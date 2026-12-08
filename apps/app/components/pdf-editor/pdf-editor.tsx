@@ -54,6 +54,7 @@ import {
 } from "./editor-state";
 import { clamp, transformElement, type Point, type Size } from "./geometry";
 import { useLocalDraft } from "./local-draft";
+import { sharedRedactionPages } from "./pdf-tool-errors";
 import { PageThumbnails, usePage, usePdf } from "./pdf-pages";
 import { DateFormat, NumberField, Properties } from "./properties";
 
@@ -133,6 +134,7 @@ function EditorSession({
 	const [submitting, setSubmitting] = useState(false);
 	const saveLock = useRef(false);
 	const busy = saving || submitting;
+	const [relatedPages, setRelatedPages] = useState<number[]>([]);
 	const [error, setError] = useState<TranslationKey | null>(null);
 	const editor = useRef<HTMLElement>(null);
 	const viewport = useRef<HTMLDivElement>(null);
@@ -226,6 +228,7 @@ function EditorSession({
 			const code = PDF_TOOL_ERROR_CODES.find(
 				(value) => error instanceof Error && error.message === value,
 			);
+			setRelatedPages(sharedRedactionPages(error));
 			setError(code ? `pdfEditor.${code}` : "pdfEditor.saveFailed");
 		} finally {
 			saveLock.current = false;
@@ -376,7 +379,15 @@ function EditorSession({
 					</Button>
 				</div>
 			</header>
-			{error && <p role="alert">{t(error)}</p>}
+			{error && (
+				<p role="alert">
+					{t(error)}
+					{error === "pdfEditor.REDACTION_SHARED_CONTENT" &&
+						relatedPages.length > 0 &&
+						" " +
+							t("pdfEditor.relatedPages", { pages: relatedPages.join(", ") })}
+				</p>
+			)}
 			{draft.failed && <p role="alert">{t("pdfEditor.draftFailed")}</p>}
 			<PageEditorLayout>
 				{pdf ? (

@@ -207,9 +207,20 @@ test("shared resource dictionaries do not retain a redacted scan on another page
 		0,
 	);
 	kept.drawImage(scan, { x: 0, y: 0, width: 40, height: 40 });
-	await expect(edit(await doc.save(), mask)).rejects.toMatchObject({
-		code: "REDACTION_UNAVAILABLE",
+	doc.addPage([40, 40]);
+	doc.addPage([40, 40]).drawImage(scan);
+	const shared = await doc.save();
+	await expect(edit(shared, mask)).rejects.toMatchObject({
+		code: "REDACTION_SHARED_CONTENT",
+		relatedPages: [2, 4],
 	});
+	const allMasked = await edit(
+		shared,
+		mask,
+		{ ...mask, page: 1 },
+		{ ...mask, page: 3 },
+	);
+	expect((await PDFDocument.load(allMasked)).getPageCount()).toBe(4);
 });
 test("Bun bounds a large redacted page while retaining its physical size", async () => {
 	const doc = await PDFDocument.create();

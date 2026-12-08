@@ -11,7 +11,6 @@ import {
 	splitRanges,
 } from "../components/pdf-organizer/page-plan";
 import { translate } from "../lib/i18n-core";
-import { pageCapabilities } from "../components/pdf-organizer/phase-two-client";
 
 const files = [
 	{ id: "a", name: "甲.pdf", sha256: "a".repeat(64), pageCount: 3 },
@@ -165,12 +164,4 @@ test("非法拆分参数提供对应的中文提示", () => {
 		expect(error).toBe(`pdfPlan.${reason}`);
 		expect(translate("zh", error!, { count: 50 })).toMatch(/[\u3400-\u9fff]/);
 	}
-});
-
-test("能力仅在服务端明确启用时可用", () => {
-	expect(pageCapabilities({})).toEqual({ organize: false, redaction: false });
-	expect(pageCapabilities({ organize: true, redaction: false })).toEqual({
-		organize: true,
-		redaction: false,
-	});
 });

@@ -25,7 +25,10 @@ import {
 	imageDimensions,
 	inkBounds,
 } from "../components/pdf-editor/image-asset";
-import { pdfToolErrorMessage } from "../components/pdf-editor/pdf-tool-errors";
+import {
+	pdfToolErrorMessage,
+	sharedRedactionPages,
+} from "../components/pdf-editor/pdf-tool-errors";
 
 const size = { width: 300, height: 240 };
 const origin = { x: 20, y: 40 };
@@ -209,6 +212,32 @@ test("涂抹确认只列出受影响的页码，按阅读顺序去重并从一�
 	expect(
 		redactedPages([redact(10), text, redact(2), redact(0), redact(2)]),
 	).toEqual([1, 3, 11]);
+});
+
+test("保存载荷保留涂抹的白色默认值以及用户选择的颜色", () => {
+	const mask = createElement("redact", 0, origin, size, "")!;
+	if (mask.kind !== "redact") throw new Error("expected redaction");
+	const edits = serializeEdits([
+		mask,
+		{ ...mask, id: "custom", color: "#c5d8ee" },
+	]);
+	expect(edits?.elements).toMatchObject([
+		{ kind: "redact", color: "#ffffff" },
+		{ kind: "redact", color: "#c5d8ee" },
+	]);
+});
+
+test("共用内容的提示只列出服务端提供的有效页码", () => {
+	const error = new Error("REDACTION_SHARED_CONTENT");
+	expect(sharedRedactionPages(error)).toEqual([]);
+	expect(
+		sharedRedactionPages(
+			Object.assign(error, { data: { relatedPages: [2, 4, -1, "5"] } }),
+		),
+	).toEqual([2, 4]);
+	expect(pdfToolErrorMessage("REDACTION_SHARED_CONTENT")).toContain(
+		"请同时涂抹那些页面",
+	);
 });
 
 test("every stable PDF tool error has a distinct Chinese message", () => {

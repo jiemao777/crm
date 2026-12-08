@@ -10,6 +10,7 @@ import { TRPCModule } from "nestjs-trpc";
 import { AccessService } from "../src/access/access.service";
 import { accessDatabase } from "../src/access/access-database";
 import { DATABASE } from "../src/database/database.constants";
+import { SharedRedactionContentError } from "../src/pdf-tools/engine/errors";
 import * as pdfEngine from "../src/pdf-tools/engine";
 import {
 	PDFDict,
@@ -792,6 +793,20 @@ test("multipart upload and private REST preview use the same ownership as tRPC",
 		).toMatchObject({
 			result: { data: { files: [{ parentId: real.id, sourceKind: "split" }] } },
 		});
+		const originalApply = engine.applyPdfEdits;
+		try {
+			engine.applyPdfEdits = async () => {
+				throw new SharedRedactionContentError([2, 4]);
+			};
+			expect(await mutate("saveEdits", edits(id, sha256))).toMatchObject({
+				error: {
+					message: "REDACTION_SHARED_CONTENT",
+					data: { relatedPages: [2, 4], httpStatus: 409 },
+				},
+			});
+		} finally {
+			engine.applyPdfEdits = originalApply;
+		}
 		const download = base + "/api/pdf-tools/files/" + id;
 		const preview = await fetch(download + "?preview=1", {
 			headers: { cookie: ownerCookie },

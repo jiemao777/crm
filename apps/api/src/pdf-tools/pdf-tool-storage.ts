@@ -4,6 +4,7 @@ import {
 	type PdfToolErrorCode,
 } from "@crm/db/pdf-tools-contracts";
 import { HttpException } from "@nestjs/common";
+import { SharedRedactionContentError } from "./engine/errors";
 import {
 	deleteCustomerDocumentStorage,
 	readVerifiedCustomerDocument,
@@ -16,6 +17,7 @@ const status: Record<PdfToolErrorCode, number> = {
 	PDF_TOOL_DISABLED: 503,
 	PAGE_PLAN_INVALID: 400,
 	REDACTION_UNAVAILABLE: 503,
+	REDACTION_SHARED_CONTENT: 409,
 	PDF_EDITING_UNAVAILABLE: 503,
 	FILE_NOT_FOUND: 404,
 	FILE_CHANGED: 409,
@@ -31,12 +33,17 @@ const status: Record<PdfToolErrorCode, number> = {
 	SOURCE_GONE: 404,
 };
 export class PdfToolFailure extends HttpException {
-	constructor(readonly code: PdfToolErrorCode) {
-		super({ message: code, code }, status[code]);
+	constructor(
+		readonly code: PdfToolErrorCode,
+		readonly relatedPages?: number[],
+	) {
+		super({ message: code, code, relatedPages }, status[code]);
 	}
 }
 export function externalFailure(error: unknown, fallback: PdfToolErrorCode) {
 	if (error instanceof PdfToolFailure) return error;
+	if (error instanceof SharedRedactionContentError)
+		return new PdfToolFailure(error.code, error.relatedPages);
 	const code =
 		error && typeof error === "object" && "code" in error
 			? PDF_TOOL_ERROR_CODES.find((code) => code === error.code)

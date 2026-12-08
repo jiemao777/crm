@@ -15,7 +15,7 @@ import { PdfToolsService } from "./pdf-tools.service";
 		PdfToolCleanupService,
 		{
 			provide: PDF_ENGINE,
-			useValue: engine satisfies PdfEngine,
+			useValue: { ...engine } satisfies PdfEngine,
 		},
 	],
 })

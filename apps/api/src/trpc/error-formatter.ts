@@ -6,6 +6,7 @@ import { PDF_TOOL_ERROR_CODES } from "@crm/db/pdf-tools-contracts";
 import { ConflictException } from "@nestjs/common";
 import type { TRPCDefaultErrorShape, TRPCErrorFormatter } from "@trpc/server";
 import { CustomerImportDuplicateConflict } from "../companies/customer-import-duplicate-conflict";
+import { PdfToolFailure } from "../pdf-tools/pdf-tool-storage";
 
 interface Issue {
 	message?: unknown;
@@ -66,6 +67,7 @@ type CrmErrorShape = Omit<TRPCDefaultErrorShape, "data"> & {
 	data: TRPCDefaultErrorShape["data"] & {
 		duplicate?: CustomerDuplicateRejection;
 		importRowId?: string;
+		relatedPages?: number[];
 	};
 };
 
@@ -83,6 +85,15 @@ export const formatTrpcError: TRPCErrorFormatter<object, CrmErrorShape> = ({
 					? "PDF_DAMAGED"
 					: "PDF_TOOL_DISABLED");
 		const { stack, ...data } = shape.data;
+		if (
+			message === "REDACTION_SHARED_CONTENT" &&
+			error.cause instanceof PdfToolFailure
+		)
+			return {
+				...shape,
+				message,
+				data: { ...data, relatedPages: error.cause.relatedPages },
+			};
 		return { ...shape, message, data };
 	}
 	const readable = readableInputError(shape.message, error.cause);

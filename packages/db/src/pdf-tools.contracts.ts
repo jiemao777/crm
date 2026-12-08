@@ -266,5 +266,6 @@ export const PDF_TOOL_ERROR_CODES = [
 	"SOURCE_GONE",
 	"PAGE_PLAN_INVALID",
 	"REDACTION_UNAVAILABLE",
+	"REDACTION_SHARED_CONTENT",
 ] as const;
 export type PdfToolErrorCode = (typeof PDF_TOOL_ERROR_CODES)[number];

@@ -3,10 +3,7 @@
 import { PDF_PAGE_PLAN_MAX_SOURCES } from "@crm/db/pdf-tools-contracts";
 import { Checkbox } from "@crm/ui/components/checkbox";
 import { Organizer, SplitView } from "@/components/pdf-organizer/organizer";
-import {
-	pageOperations,
-	pageCapabilities,
-} from "@/components/pdf-organizer/phase-two-client";
+import { pageOperations } from "@/components/pdf-organizer/phase-two-client";
 import type { SourceFile } from "@/components/pdf-organizer/page-plan";
 import type {
 	PdfEditDocumentInput,
@@ -140,7 +137,7 @@ export default function PdfToolsPage() {
 		return (
 			<p role="alert">{pdfToolErrorMessage("PDF_TOOL_DISABLED", language)}</p>
 		);
-	const available = pageCapabilities(capabilities.data);
+	const available = capabilities.data;
 	if (session)
 		return (
 			<PdfEditor

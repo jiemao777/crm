@@ -6,7 +6,7 @@
 		"dev": "next dev",
 		"build": "next build",
 		"start": "next start",
-		"check-types": "tsc --noEmit",
+		"check-types": "next typegen && tsc --noEmit",
 		"test": "bun test",
 		"test:unit": "bun test ./app ./components ./lib ./test --path-ignore-patterns='**/*.e2e.*' --path-ignore-patterns='**/*.integration.*'",
 		"lint": "biome check ."

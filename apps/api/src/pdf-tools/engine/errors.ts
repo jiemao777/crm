@@ -9,3 +9,9 @@ export class PdfToolError extends Error {
 		this.name = "PdfToolError";
 	}
 }
+
+export class SharedRedactionContentError extends PdfToolError {
+	constructor(readonly relatedPages: number[]) {
+		super("REDACTION_SHARED_CONTENT");
+	}
+}

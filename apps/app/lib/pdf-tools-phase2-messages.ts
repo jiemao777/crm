@@ -21,6 +21,14 @@ export const pdfToolsPhase2Messages = {
 		zh: "服务器暂时无法渲染安全涂抹页面，请稍后重试。",
 		en: "The server cannot render redacted pages right now. Try again later.",
 	},
+	"pdfEditor.REDACTION_SHARED_CONTENT": {
+		zh: "这一页的部分内容在其他页也有使用，无法单独彻底删除。请同时涂抹那些页面，或先用『整理页面』删掉它们",
+		en: "Other pages use some of this content. Redact those pages too, or remove them with Organize pages first.",
+	},
+	"pdfEditor.relatedPages": {
+		zh: "相关页码：{pages}",
+		en: "Related pages: {pages}",
+	},
 	"pdfEditor.PAGE_PLAN_INVALID": {
 		zh: "页面整理方案无效，请检查来源文件、页数和设置。",
 		en: "Invalid page plan. Check the source files, pages and settings.",
