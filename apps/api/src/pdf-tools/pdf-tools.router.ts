@@ -3,6 +3,8 @@ import {
 	pdfToolSealInput,
 	pdfToolSealCreateInput,
 	pdfToolSealRenameInput,
+	pdfOcrInput,
+	pdfOcrTaskInput,
 	pdfToolSignatureInput,
 	pdfToolSignatureCreateInput,
 	pdfToolPagePlanInput,
@@ -25,15 +27,33 @@ import type { z } from "zod";
 import type { AuthedTrpcContext } from "../trpc/context.types";
 import { AuthMiddleware } from "../trpc/middlewares/auth.middleware";
 import { PdfToolsService } from "./pdf-tools.service";
-function invalidPlan(): never {
-	throw new Error("PAGE_PLAN_INVALID");
-}
 @Router({ alias: "pdfTools" })
 @UseMiddlewares(AuthMiddleware)
 export class PdfToolsRouter {
 	constructor(
 		@Inject(PdfToolsService) private readonly service: PdfToolsService,
 	) {}
+	@Mutation({ input: pdfOcrInput })
+	startOcr(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfOcrInput>,
+	) {
+		return this.service.startOcr(ctx.user.id, input);
+	}
+	@Query({ input: pdfToolFileInput })
+	ocrStatus(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.ocrStatus(ctx.user.id, input.fileId);
+	}
+	@Mutation({ input: pdfOcrTaskInput })
+	cancelOcr(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfOcrTaskInput>,
+	) {
+		return this.service.cancelOcr(ctx.user.id, input.taskId);
+	}
 	@Query()
 	capabilities(@Ctx() ctx: AuthedTrpcContext) {
 		return this.service.capabilities(ctx.user.id);
@@ -144,14 +164,14 @@ export class PdfToolsRouter {
 	) {
 		return this.service.saveEdits(ctx.user.id, input);
 	}
-	@Mutation({ input: pdfToolPagePlanInput.catch(invalidPlan) })
+	@Mutation({ input: pdfToolPagePlanInput })
 	organize(
 		@Ctx() ctx: AuthedTrpcContext,
 		@Input() input: z.infer<typeof pdfToolPagePlanInput>,
 	) {
 		return this.service.organize(ctx.user.id, input);
 	}
-	@Mutation({ input: pdfToolSplitInput.catch(invalidPlan) })
+	@Mutation({ input: pdfToolSplitInput })
 	split(
 		@Ctx() ctx: AuthedTrpcContext,
 		@Input() input: z.infer<typeof pdfToolSplitInput>,

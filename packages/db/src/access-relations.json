@@ -124,6 +124,11 @@
 		}
 	},
 	"AgentTask": {
+		"pdfFile": {
+			"model": "PdfToolFile",
+			"list": false,
+			"optional": true
+		},
 		"deal": {
 			"model": "Deal",
 			"list": false,
@@ -2231,6 +2236,11 @@
 		},
 		"results": {
 			"model": "PdfToolFile",
+			"list": true,
+			"optional": false
+		},
+		"ocrTasks": {
+			"model": "AgentTask",
 			"list": true,
 			"optional": false
 		}

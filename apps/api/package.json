@@ -10,7 +10,7 @@
 	"scripts": {
 		"build": "bun build src/main.ts --target=bun --outdir dist --packages=external --sourcemap",
 		"check-types": "tsc --noEmit",
-		"dev": "NODE_ENV=development concurrently -n api,trpc -c blue,magenta \"bun --watch src/main.ts\" \"nestjs-trpc watch -e src/app.module.ts -r '**/*.router.ts' -o src/generated\"",
+		"dev": "NODE_ENV=development concurrently -n api,trpc -c blue,magenta \"bun --watch src/main.ts\" \"node scripts/generate-trpc.mjs --watch\"",
 		"dev:session": "bun scripts/dev-session.ts",
 		"lint": "biome check .",
 		"postinstall": "node scripts/chmod-trpc-binary.mjs",
@@ -20,7 +20,7 @@
 		"test:unit": "bun scripts/test-runner.ts unit",
 		"test:integration": "bun scripts/test-runner.ts integration",
 		"test:watch": "bun test --watch",
-		"trpc:generate": "nestjs-trpc generate -e src/app.module.ts -r \"**/*.router.ts\" -o src/generated",
+		"trpc:generate": "node scripts/generate-trpc.mjs",
 		"clean": "rm -rf .turbo dist node_modules src/generated"
 	},
 	"dependencies": {

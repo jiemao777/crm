@@ -1005,6 +1005,7 @@ model PdfToolFile {
   parentId         String?
   parent           PdfToolFile? @relation("PdfToolEdits", fields: [parentId], references: [id], onDelete: SetNull)
   results          PdfToolFile[] @relation("PdfToolEdits")
+  ocrTasks         AgentTask[]
   edits            Json?
   lastUsedAt       DateTime     @default(now())
   createdAt        DateTime     @default(now())
@@ -1505,6 +1506,10 @@ model ContactBrief {
 }
 
 model AgentTask {
+  pdfFileId       String?
+  pdfFile         PdfToolFile? @relation(fields: [pdfFileId], references: [id], onDelete: Cascade)
+  ocrRequest      Json?
+  ocrPage         Int?
   id              String       @id @default(cuid())
   contactId       String?
   companyId       String?
@@ -1535,6 +1540,7 @@ model AgentTask {
   createdAt DateTime @default(now())
 
   @@index([dueAt, leasedUntil])
+  @@index([pdfFileId, createdAt])
   @@index([contactId])
   @@index([dealId])
   @@index([emailThreadId])

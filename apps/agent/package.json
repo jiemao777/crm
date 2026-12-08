@@ -27,10 +27,12 @@
 		"@ai-sdk/openai": "^4.0.128",
 		"@crm/db": "workspace:*",
 		"@crm/env": "workspace:*",
+		"@napi-rs/canvas": "1.1.1",
 		"ai": "^7.0.188",
 		"context.dev": "^2.7.0",
 		"eve": "1.6.1",
 		"parse5": "7.3.0",
+		"pdfjs-dist": "6.5.438",
 		"zod": "^4.4.3"
 	},
 	"devDependencies": {

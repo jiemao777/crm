@@ -10,6 +10,7 @@ import { defineChannel, GET, POST } from "eve/channels";
 import { z } from "zod";
 import { customerAnalysisRoute } from "../lib/customer-analysis";
 import { completeCustomerMonitorRun } from "../lib/customer-monitor";
+import { ocrAvailable, drainOcr } from "../lib/pdf-ocr";
 import { brief, drainAll, taskAuth } from "../lib/dispatch";
 import { settle } from "../lib/enrichment";
 import { extractLead } from "../lib/lead-extract";
@@ -80,6 +81,19 @@ export function taskFromToken(token: string | undefined): string | null {
 
 export default defineChannel({
 	routes: [
+		GET("/internal/crm/pdf-ocr-status", async (request) => {
+			if (!authorised(request)) return new Response(null, { status: 401 });
+			return Response.json({
+				available: await ocrAvailable().catch(() => false),
+			});
+		}),
+		aiPost(
+			"/internal/crm/pdf-ocr-dispatch",
+			async (_request, { waitUntil }) => {
+				waitUntil(drainOcr());
+				return new Response(null, { status: 202 });
+			},
+		),
 		aiPost("/internal/crm/customer-analysis", customerAnalysisRoute),
 		aiPost("/internal/crm/mail-research", async (request) => {
 			const parsed = mailResearchFields.safeParse(

@@ -1,3 +1,4 @@
+import { PDF_OCR_KIND } from "@crm/db/pdf-tools-contracts";
 import { EnrichmentStatus } from "@crm/db";
 import { APP_AUTH, type AppAuth } from "./app-auth";
 import { backgroundTasksEnabled } from "./background-tasks";
@@ -103,7 +104,7 @@ export async function runResearchLane(
 ): Promise<number> {
 	const tasks = await claimDue(
 		RESEARCH_BATCH,
-		{ except: DIRECT_KINDS },
+		{ except: [...DIRECT_KINDS, PDF_OCR_KIND] },
 		RESEARCH_LEASE_MS,
 	);
 	if (tasks.length === 0) return 0;
