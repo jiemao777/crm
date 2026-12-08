@@ -62,6 +62,9 @@ export class EnvironmentVariables {
 	ORDER_DOCUMENT_PDF_CONVERTER_PATH?: string;
 	@IsOptional()
 	@IsString()
+	PDF_EDITOR_CJK_FONT_PATH?: string;
+	@IsOptional()
+	@IsString()
 	CUSTOMER_EXPORT_STORAGE_DIR?: string;
 	@IsOptional()
 	@IsString()
