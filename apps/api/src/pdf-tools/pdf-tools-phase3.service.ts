@@ -310,6 +310,7 @@ export class PdfToolsPhase3Service {
 				const result = await this.engine
 					.exportImages({
 						bytes,
+						filename: row.name,
 						format: input.format,
 						dpi: input.dpi,
 						quality: input.quality,

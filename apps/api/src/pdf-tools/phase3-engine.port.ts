@@ -22,6 +22,7 @@ type Abortable = { signal?: AbortSignal };
 
 export type PdfPhase3ExportImagesRequest = Abortable & {
 	bytes: Uint8Array;
+	filename?: string;
 	format: "png" | "jpeg";
 	dpi: number;
 	quality: number;
@@ -74,7 +75,7 @@ export interface PdfPhase3Engine {
 export class PdfPhase3EngineError extends Error {
 	constructor(
 		readonly code: PdfPhase3ErrorCode,
-		message = code,
+		message: string = code,
 	) {
 		super(message);
 		this.name = "PdfPhase3EngineError";

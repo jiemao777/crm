@@ -102,6 +102,7 @@ import { mailboxAccountScopeInput, mailNotificationInput, desktopNotificationInp
 import { pendingListInput, pendingChangeInput, workListInput, workIdInput, workChangeInput } from "../mail-work/mail-work.service";
 import { partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
 import { paymentRequestListInput, paymentRequestDetailInput, paymentRequestOptionsInput, paymentRequestSaveInput, paymentRequestSubmitInput, paymentRequestTransitionInput, supplierPaymentInput, supplierPaymentVoidInput, paymentRequestDocumentInput } from "../payment-requests/payment-requests.contracts";
+import { pdfExportImagesInput, pdfCompressInput, pdfEncryptInput, pdfDecryptInput, pdfToDocxInput, pdfConvertJobIdInput } from "@crm/db/pdf-tools-phase3-contracts";
 import { pdfOcrInput, pdfOcrStatusInput, pdfOcrTaskInput, pdfObjectPageInput, pdfScanLineInput, pdfRemovalPreviewInput, pdfToolFileInput, pdfToolListInput, pdfToolRenameInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput, pdfToolSealCreateInput, pdfToolSealRenameInput, pdfToolSealInput, pdfToolSignatureCreateInput, pdfToolSignatureInput } from "@crm/db/pdf-tools-contracts";
 import { productCategoryCatalogSaveInput, productCategoryCatalogReadInput } from "../products/product-categories.contracts";
 import { productVariantUpdateInput, productVariantsCreateInput, productVariantPreviewInput } from "../products/product-variants.contracts";
@@ -163,6 +164,7 @@ import type { MailSettingsRouter } from "../mail-settings/mail-settings.router";
 import type { MailWorkRouter } from "../mail-work/mail-work.router";
 import type { PartnerReviewsRouter } from "../partner-reviews/partner-reviews.router";
 import type { PaymentRequestsRouter } from "../payment-requests/payment-requests.router";
+import type { PdfToolsPhase3Router } from "../pdf-tools/pdf-tools-phase3.router";
 import type { PdfToolsRouter } from "../pdf-tools/pdf-tools.router";
 import type { ProductsRouter } from "../products/products.router";
 import type { PurchaseOrdersRouter } from "../purchase-orders/purchase-orders.router";
@@ -1920,6 +1922,33 @@ const appRouter = t.router({
     deleteDocument: publicProcedure
       .input(paymentRequestDocumentInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["deleteDocument"]>>)
+    }),
+  pdfToolsConvert: t.router({
+    capabilities: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsPhase3Router["capabilities"]>>),
+    startExportImages: publicProcedure
+      .input(pdfExportImagesInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsPhase3Router["startExportImages"]>>),
+    startCompress: publicProcedure
+      .input(pdfCompressInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsPhase3Router["startCompress"]>>),
+    startEncrypt: publicProcedure
+      .input(pdfEncryptInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsPhase3Router["startEncrypt"]>>),
+    startDecrypt: publicProcedure
+      .input(pdfDecryptInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsPhase3Router["startDecrypt"]>>),
+    startPdfToDocx: publicProcedure
+      .input(pdfToDocxInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsPhase3Router["startPdfToDocx"]>>),
+    jobStatus: publicProcedure
+      .input(pdfConvertJobIdInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsPhase3Router["jobStatus"]>>),
+    listJobs: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsPhase3Router["listJobs"]>>),
+    cancelJob: publicProcedure
+      .input(pdfConvertJobIdInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsPhase3Router["cancelJob"]>>)
     }),
   pdfTools: t.router({
     seals: t.router({

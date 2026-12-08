@@ -82,6 +82,15 @@ export class EnvironmentVariables {
 	@IsString()
 	PDF_TOOL_STORAGE_DIR?: string;
 	@IsOptional()
+	@IsString()
+	PDF_QPDF_PATH?: string;
+	@IsOptional()
+	@IsString()
+	PDF_OFFICE_CONVERTER_PATH?: string;
+	@IsOptional()
+	@IsString()
+	PDF_DOCX_CONVERTER_PYTHON_PATH?: string;
+	@IsOptional()
 	@Type(() => Number)
 	@IsInt()
 	@Min(1)

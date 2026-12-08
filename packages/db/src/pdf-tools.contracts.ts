@@ -265,6 +265,7 @@ export const PDF_TOOL_SOURCE_KINDS = [
 	"organize",
 	"ocr",
 	"split",
+	"convert",
 	"emailAttachment",
 ] as const;
 export type PdfToolSourceKind = (typeof PDF_TOOL_SOURCE_KINDS)[number];
