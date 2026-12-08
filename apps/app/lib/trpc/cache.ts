@@ -325,6 +325,7 @@ export function useCrmCache(): CrmCache {
 			run(
 				[
 					trpc.settings.agentProviders.queryKey(),
+					trpc.pdfTools.capabilities.queryKey(),
 					trpc.settings.researchProvider.queryKey(),
 				],
 				[],

@@ -70,6 +70,23 @@ describe("Agent provider verification bridge", () => {
 		expect(request?.body).toEqual(provider);
 	});
 
+	it("discards secrets in OCR probe results and forwards the requested model", async () => {
+		process.env.AGENT_BRIDGE_SECRET = "bridge-secret";
+		let body: unknown;
+		globalThis.fetch = (async (_url, init) => {
+			body = JSON.parse(String(init?.body));
+			return Response.json({
+				outcome: "valid",
+				text: "credential " + provider.apiKey,
+			});
+		}) as typeof fetch;
+		expect(await service.verify(provider, { ocrModelId: "vision" })).toEqual({
+			outcome: "unknown",
+			reason: "verification-failed",
+		});
+		expect(body).toMatchObject({ testMode: "ocr", ocrModelId: "vision" });
+	});
+
 	it("collapses an invalid Agent response to a stable reason code", async () => {
 		process.env.AGENT_BRIDGE_SECRET = "bridge-test-secret";
 		globalThis.fetch = (async () =>

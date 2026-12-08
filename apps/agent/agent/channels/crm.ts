@@ -10,6 +10,7 @@ import { defineChannel, GET, POST } from "eve/channels";
 import { z } from "zod";
 import { customerAnalysisRoute } from "../lib/customer-analysis";
 import { completeCustomerMonitorRun } from "../lib/customer-monitor";
+import { verifyOcrModel } from "../lib/pdf-ocr-model";
 import { ocrAvailable, drainOcr } from "../lib/pdf-ocr";
 import { brief, drainAll, taskAuth } from "../lib/dispatch";
 import { settle } from "../lib/enrichment";
@@ -38,6 +39,8 @@ const researchProviderSchema = z.object({
 });
 
 const modelProviderSchema = z.object({
+	testMode: z.literal("ocr").optional(),
+	ocrModelId: z.string().trim().max(200).nullish(),
 	kind: z.enum(AGENT_PROVIDER_KINDS),
 	protocol: z.enum(AGENT_PROVIDER_PROTOCOLS),
 	baseUrl: z.string().url().nullable(),
@@ -231,7 +234,11 @@ export default defineChannel({
 				);
 			}
 
-			return Response.json(await verifyModelProvider(parsed.data));
+			return Response.json(
+				parsed.data.testMode === "ocr"
+					? await verifyOcrModel(parsed.data, parsed.data.ocrModelId)
+					: await verifyModelProvider(parsed.data),
+			);
 		}),
 
 		aiPost("/internal/crm/extract-quotation", quotationExtractionRoute),

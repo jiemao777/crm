@@ -32,8 +32,13 @@ export const agentProviderInput = z.object({
 	protocol: z.enum(AGENT_PROVIDER_PROTOCOLS),
 	baseUrl: providerUrl.nullable(),
 	apiKey: z.string().trim().max(2_000).nullable(),
+	ocrModelId: z.string().trim().max(200).nullish(),
 	modelId: z.string().trim().min(1).max(200),
 	contextWindowTokens: z.number().int().min(4_096).max(10_000_000),
+});
+
+export const testAgentProviderInput = agentProviderInput.extend({
+	testMode: z.literal("ocr").optional(),
 });
 
 export type AgentProviderInput = z.infer<typeof agentProviderInput>;

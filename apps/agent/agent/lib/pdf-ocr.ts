@@ -32,10 +32,10 @@ function callbackBase() {
 }
 export async function ocrAvailable() {
 	return Boolean(
-		visionModel() &&
-			backgroundTasksEnabled() &&
+		backgroundTasksEnabled() &&
 			callbackBase() &&
 			process.env.AGENT_BRIDGE_SECRET?.trim() &&
+			(await visionModel()) &&
 			(await ocrRenderer()) &&
 			(await workspaceAiEnabled()),
 	);
@@ -199,6 +199,7 @@ async function runTask(task: LeasedTask) {
 					});
 				},
 				controller.signal,
+				(image, signal) => recognizeLines(image, signal, task.id),
 			);
 			await fetchApi("/result", {
 				method: "POST",

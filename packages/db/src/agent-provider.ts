@@ -31,6 +31,8 @@ export const AGENT_PROVIDER_VERIFICATION_REASONS = [
 	"invalid-configuration",
 	"provider-invalid-key",
 	"provider-empty-response",
+	"ocr-empty-response",
+	"ocr-invalid-result",
 	"provider-unavailable",
 	"verification-failed",
 ] as const;
@@ -159,6 +161,7 @@ export type StoredAgentProvider = {
 	baseUrl: string | null;
 	encryptedApiKey: string | null;
 	apiKeyHint: string | null;
+	ocrModelId: string | null;
 	modelId: string;
 	contextWindowTokens: number;
 	createdAt: Date;
@@ -183,12 +186,16 @@ export function agentProviderPreset(
 	return preset;
 }
 
+export async function readAgentProviderSelection(db: Db) {
+	return db.appSetting.findUnique({
+		where: { id: SETTINGS_ID },
+		select: { agentProvider: true, useLegacyOcrProvider: true },
+	});
+}
+
 export async function readActiveAgentProvider(
 	db: Db,
 ): Promise<StoredAgentProvider | null> {
-	const setting = await db.appSetting.findUnique({
-		where: { id: SETTINGS_ID },
-		select: { agentProvider: true },
-	});
+	const setting = await readAgentProviderSelection(db);
 	return setting?.agentProvider ?? null;
 }
