@@ -25,6 +25,7 @@ import {
 	type ReadLine,
 	type TextEdit,
 } from "./inline-text";
+import { InlineFonts } from "./inline-font";
 import { DeletedItems } from "./deleted-items";
 import { useRemovalPreview, type LoadRemovalPreview } from "./removal-preview";
 import { SourceObjectLayer } from "./source-object-layer";
@@ -161,10 +162,12 @@ export type PdfEditorProps = {
 
 export function PdfEditor(props: PdfEditorProps) {
 	return (
-		<EditorSession
-			key={JSON.stringify([props.pdfUrl, props.draftKey])}
-			{...props}
-		/>
+		<InlineFonts url={props.pdfUrl}>
+			<EditorSession
+				key={JSON.stringify([props.pdfUrl, props.draftKey])}
+				{...props}
+			/>
+		</InlineFonts>
 	);
 }
 
@@ -505,9 +508,22 @@ function EditorSession({
 			textRef.current?.select();
 		}
 	}
-	function acceptInline(text: string) {
+	function acceptInline(text: string, element: TextEdit, history: TextEdit[]) {
 		if (!editing) return;
-		const elements = finishInline(editing, text, state.elements);
+		for (const step of history)
+			dispatch({
+				type: "restore",
+				elements: finishInline(
+					{ ...editing, element: step },
+					step.text,
+					state.elements,
+				),
+			});
+		const elements = finishInline(
+			{ ...editing, element },
+			text,
+			state.elements,
+		);
 		dispatch({ type: "restore", elements });
 		endInline();
 		setSelection(text.trim() ? editing.element.id : null);
@@ -848,6 +864,7 @@ function EditorSession({
 									<InlineEditor
 										key={editing.element.id}
 										draft={editing}
+										scale={scale}
 										size={size}
 										ready={!!preview.applied?.includes(editing.removal.id)}
 										readLine={readLine}

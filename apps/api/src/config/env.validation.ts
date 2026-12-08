@@ -65,6 +65,18 @@ export class EnvironmentVariables {
 	PDF_EDITOR_CJK_FONT_PATH?: string;
 	@IsOptional()
 	@IsString()
+	PDF_EDITOR_CJK_SERIF_FONT_PATH?: string;
+	@IsOptional()
+	@IsString()
+	PDF_EDITOR_LATIN_SANS_FONT_PATH?: string;
+	@IsOptional()
+	@IsString()
+	PDF_EDITOR_LATIN_SERIF_FONT_PATH?: string;
+	@IsOptional()
+	@IsString()
+	PDF_EDITOR_LATIN_SERIF_BOLD_FONT_PATH?: string;
+	@IsOptional()
+	@IsString()
 	CUSTOMER_EXPORT_STORAGE_DIR?: string;
 	@IsOptional()
 	@IsString()

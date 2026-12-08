@@ -28,11 +28,28 @@ const textBaseline = z.object({
 	y: coordinate,
 	angle: z.number().min(-180).max(180),
 });
+export type PdfFontFamily = "serif" | "sans";
+export function pdfFontRuns(text: string) {
+	return Array.from(
+		text.matchAll(
+			/([\u0000-\u024f\u1e00-\u1eff]+)|[^\u0000-\u024f\u1e00-\u1eff]+/gu,
+		),
+		([value, latin]) => ({
+			text: value,
+			latin: latin !== undefined,
+		}),
+	);
+}
 export const pdfEditText = z.object({
 	...box,
 	kind: z.literal("text"),
 	baseline: textBaseline.optional(),
 	replaces: elementId.optional(),
+	fontFamily: z.enum(["auto", "serif", "sans"]).optional(),
+	detectedFamily: z.enum(["serif", "sans"]).optional(),
+	bold: z.boolean().optional(),
+	letterSpacing: z.number().min(-144).max(144).optional(),
+	sourceFont: z.string().min(1).max(200).optional(),
 	text: z.string().min(1).max(PDF_EDIT_MAX_TEXT_LENGTH),
 	fontSize: z.number().min(4).max(144),
 	color,
@@ -125,6 +142,10 @@ export type PdfSourceObject = ObjectBox & {
 	id: string;
 	page: number;
 	deletable: boolean;
+	fontFamily?: PdfFontFamily;
+	bold?: boolean;
+	letterSpacing?: number;
+	sourceFont?: string;
 } & (
 		| { kind: "image"; coversPage: boolean; fingerprint: string | null }
 		| {
@@ -139,6 +160,7 @@ export type PdfSourceObject = ObjectBox & {
 		| {
 				kind: "scan";
 				imageId: string;
+				fontSize?: number;
 				regionType?: "line" | "stamp" | "graphic";
 				angle?: number;
 				color?: string;

@@ -54,12 +54,16 @@ export class PdfToolsController {
 	async editorFont(
 		@Session() session: UserSession<typeof auth> | null,
 		@Res() response: Response,
+		@Query("face") face?: string,
+		@Query("weight") weight?: string,
 	) {
 		if (!session?.user.id) throw new UnauthorizedException();
 		response.setHeader("Cache-Control", "private, max-age=3600");
 		response
 			.type("font/ttf")
-			.send(await this.tools.editorFont(session.user.id));
+			.send(
+				await this.tools.editorFont(session.user.id, face, weight === "700"),
+			);
 	}
 	@Get("signatures/:signatureId")
 	async signature(
@@ -90,6 +94,20 @@ export class PdfToolsController {
 			true,
 		);
 		response.send(bytes);
+	}
+	@Get("files/:fileId/font")
+	async originalFont(
+		@Param("fileId") fileId: string,
+		@Query("page") page: string,
+		@Query("key") key: string,
+		@Session() session: UserSession<typeof auth> | null,
+		@Res() response: Response,
+	) {
+		if (!session?.user.id) throw new UnauthorizedException();
+		response.setHeader("Cache-Control", "private, no-store");
+		response.json(
+			await this.tools.originalFont(session.user.id, fileId, Number(page), key),
+		);
 	}
 	@Get("files/:fileId")
 	async download(

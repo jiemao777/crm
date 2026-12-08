@@ -7,8 +7,10 @@ import type {
 import {
 	PdfInlineBackground,
 	PdfInlineInput,
+	PdfFontToolbar,
 	PdfInlineValue,
 } from "@crm/ui/components/pdf-inline-text";
+import { useInlineFont } from "./inline-font";
 import { elementId } from "./editor-state";
 import { clamp, type Size, type Point } from "./geometry";
 import { defaultScanInk, deletion } from "./source-objects";
@@ -53,11 +55,7 @@ export function startInline(
 	const { c, s } = axes(angle);
 	const width = inlineWidth(box, angle),
 		height = inlineWidth(box, angle + 90);
-	const fontSize = clamp(
-		o.kind === "text" ? o.fontSize : height * 0.92,
-		4,
-		144,
-	);
+	const fontSize = clamp(o.fontSize ?? height * 0.92, 4, 144);
 	const baseline =
 		o.kind === "text"
 			? { x: o.baseline.x - o.x, y: o.baseline.y - o.y, angle }
@@ -82,6 +80,11 @@ export function startInline(
 			height: box.height,
 			baseline,
 			fontSize,
+			fontFamily: "auto",
+			detectedFamily: o.fontFamily ?? "sans",
+			bold: o.bold ?? false,
+			letterSpacing: o.letterSpacing,
+			sourceFont: o.sourceFont,
 			color: o.color ?? defaultScanInk,
 			lineHeight: 1.22,
 			align: "left",
@@ -123,12 +126,13 @@ export function wrapInline(
 	return lines;
 }
 
-function metrics(e: TextEdit) {
+function metrics(e: TextEdit, font: string) {
 	const ctx =
 		typeof document !== "undefined" &&
 		document.createElement("canvas").getContext("2d");
 	if (ctx) {
-		ctx.font = e.fontSize + "px PdfEditorCJK, sans-serif";
+		ctx.font = font;
+		ctx.letterSpacing = (e.letterSpacing ?? 0) + "px";
 		ctx.fontKerning = "none";
 	}
 	const sample = ctx ? ctx.measureText("国Mg") : undefined;
@@ -141,27 +145,39 @@ function metrics(e: TextEdit) {
 		offset: (e.fontSize * e.lineHeight + ascent - descent) / 2,
 	};
 }
-function layout(e: TextEdit, offset: number) {
+function textWidth(e: TextEdit) {
+	return (
+		inlineWidth(e, e.baseline!.angle) + (e.replaces ? e.fontSize * 0.1 : 0)
+	);
+}
+function layout(e: TextEdit, offset: number, fontFamily: string) {
 	const b = e.baseline!;
 	return {
 		left: b.x,
 		top: b.y,
-		width: inlineWidth(e, b.angle),
+		width: textWidth(e),
 		fontSize: e.fontSize,
 		lineHeight: e.lineHeight,
 		color: e.color,
+		fontFamily,
+		fontWeight: e.bold ? 700 : 400,
+		letterSpacing: e.letterSpacing ?? 0,
 		transform: `rotate(${b.angle}deg) translateY(-${offset}px)`,
 	};
 }
 export function InlineValue({ element }: { element: TextEdit }) {
+	const { font, family } = useInlineFont(element, element.text);
 	return (
-		<PdfInlineValue style={layout(element, metrics(element).offset)}>
+		<PdfInlineValue
+			style={layout(element, metrics(element, font).offset, family)}
+		>
 			{element.text}
 		</PdfInlineValue>
 	);
 }
 export function InlineEditor({
 	draft,
+	scale = 1,
 	size,
 	ready,
 	readLine,
@@ -170,24 +186,26 @@ export function InlineEditor({
 	onNotice,
 }: {
 	draft: InlineDraft;
+	scale?: number;
 	size: Size;
 	ready: boolean;
 	readLine?: ReadLine;
-	onFinish: (value: string) => void;
+	onFinish: (value: string, element: TextEdit, history: TextEdit[]) => void;
 	onCancel: () => void;
 	onNotice: (msg: string) => void;
 }) {
-	const e = draft.element,
-		base = e.baseline!,
+	const [e, setElement] = useState(draft.element);
+	const history = useRef<TextEdit[]>([]);
+	const base = e.baseline!,
 		ref = useRef<HTMLTextAreaElement>(null);
 	const [value, setValue] = useState(draft.seed ?? e.text);
 	const selectPrefill = useRef(false);
 	const original = useRef(e.text),
 		dirty = useRef(draft.seed !== undefined),
 		closed = useRef(false);
-	const [, setFontReady] = useState(false);
-	const { measure, offset, ink } = metrics(e),
-		width = inlineWidth(e, base.angle);
+	const { font, family } = useInlineFont(e, value);
+	const { measure, offset, ink } = metrics(e, font),
+		width = textWidth(e);
 	const lines = wrapInline(value, width, measure);
 	const { c, s } = axes(base.angle);
 	const baseline = { x: e.x + base.x, y: e.y + base.y };
@@ -259,20 +277,6 @@ export function InlineEditor({
 			node.setSelectionRange(before + pos, before + pos);
 		} else node.select();
 	}, []);
-	useEffect(() => {
-		let active = true;
-		void document.fonts.load("16px PdfEditorCJK").then(
-			() => {
-				if (active) setFontReady(true);
-			},
-			() => {
-				if (active) onNotice("编辑字体加载失败，请重新打开文件");
-			},
-		);
-		return () => {
-			active = false;
-		};
-	}, []);
 	useLayoutEffect(() => {
 		if (
 			selectPrefill.current &&
@@ -302,14 +306,72 @@ export function InlineEditor({
 			});
 		return () => controller.abort();
 	}, []);
+	function changeStyle(update: Partial<TextEdit>) {
+		if (
+			value.trim() &&
+			(value !== original.current ||
+				history.current.length ||
+				e !== draft.element)
+		)
+			history.current.push({ ...e, text: lines.join("\n") });
+		setElement({ ...e, ...update });
+	}
 	function finish() {
 		if (closed.current) return;
+		if (
+			(lines.join("\n").length > 2000 || !fits(lines)) &&
+			(dirty.current || e !== draft.element)
+		) {
+			onNotice("文字超出页面或原行宽度，请缩短文字");
+			ref.current?.focus();
+			return;
+		}
 		closed.current = true;
-		if (!dirty.current || value === original.current) onCancel();
-		else onFinish(lines.join("\n"));
+		if (
+			(!dirty.current || value === original.current) &&
+			(e === draft.element || !value.trim())
+		)
+			onCancel();
+		else onFinish(lines.join("\n"), e, history.current);
 	}
 	return (
-		<>
+		<div
+			onBlur={(event) => {
+				if (!event.currentTarget.contains(event.relatedTarget)) finish();
+			}}
+			onPointerDown={(ev) => ev.stopPropagation()}
+			onClick={(ev) => ev.stopPropagation()}
+			onDoubleClick={(ev) => ev.stopPropagation()}
+			onKeyDown={(ev) => {
+				ev.stopPropagation();
+				if (ev.key === "Escape") {
+					closed.current = true;
+					onCancel();
+				}
+			}}
+		>
+			<PdfFontToolbar
+				style={{
+					left: clamp(e.x, 0, Math.max(0, size.width - 370 / scale)),
+					top:
+						e.y * scale >= 46
+							? e.y - 43 / scale
+							: Math.min(size.height - 40 / scale, e.y + e.height + 3 / scale),
+					maxWidth: size.width * scale,
+					transformOrigin: "top left",
+					transform: "scale(" + 1 / scale + ")",
+				}}
+				family={e.fontFamily ?? "auto"}
+				detected={e.detectedFamily ?? "sans"}
+				bold={!!e.bold}
+				size={e.fontSize}
+				color={e.color}
+				onFamily={(fontFamily) => changeStyle({ fontFamily })}
+				onBold={() => changeStyle({ bold: !e.bold })}
+				onSize={(fontSize) => changeStyle({ fontSize })}
+				onColor={(color) => changeStyle({ color })}
+				onDone={finish}
+			/>
 			{!ready && (
 				<PdfInlineBackground
 					style={{ left: e.x, top: e.y, width: e.width, height: e.height }}
@@ -320,7 +382,7 @@ export function InlineEditor({
 				aria-label="就地编辑文字"
 				pending={!ready}
 				style={{
-					...layout(e, offset),
+					...layout(e, offset, family),
 					left: baseline.x,
 					top: baseline.y,
 					height: Math.max(1, lines.length) * e.fontSize * e.lineHeight + 1,
@@ -341,7 +403,6 @@ export function InlineEditor({
 						rows.length > next.split("\n").length ? "已按原字号换行" : "",
 					);
 				}}
-				onBlur={finish}
 				onKeyDown={(event) => {
 					event.stopPropagation();
 					if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -363,6 +424,6 @@ export function InlineEditor({
 				onDoubleClick={(e) => e.stopPropagation()}
 				onPointerDown={(e) => e.stopPropagation()}
 			/>
-		</>
+		</div>
 	);
 }

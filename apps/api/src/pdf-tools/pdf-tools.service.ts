@@ -65,6 +65,8 @@ import {
 	type StoredPdf,
 } from "./pdf-tool-storage";
 
+import { originalFace, coverage } from "./engine/source-font";
+import { editorFace } from "./engine/font";
 import { openPdf } from "./engine/inspect";
 import { inventory } from "./engine/page-images";
 import { scanLineCrop } from "./engine/scan-regions";
@@ -563,11 +565,42 @@ export class PdfToolsService {
 		this.objectPages.set(key, result);
 		return result;
 	}
-	async editorFont(userId: string) {
+	async originalFont(
+		userId: string,
+		fileId: string,
+		page: number,
+		key: string,
+	) {
+		const row = await this.transaction(userId, (tx) =>
+			fileFor(tx, userId, fileId),
+		);
+		if (
+			!Number.isInteger(page) ||
+			page < 0 ||
+			page >= row.pageCount ||
+			typeof key !== "string" ||
+			key.length > 200
+		)
+			return null;
+		const { doc } = await openPdf(
+			await readPdf(requirePdfStorage(), row, "FILE_NOT_FOUND"),
+		);
+		const face = originalFace(doc.getPage(page), key);
+		return face
+			? {
+					data: face.bytes.toString("base64"),
+					ranges: coverage(face.face.characterSet),
+					bold: face.bold,
+				}
+			: null;
+	}
+	async editorFont(userId: string, face?: string, bold = false) {
 		await this.transaction(userId, async () => undefined);
 		const bytes = await this.engine.loadCjkFont();
 		if (!bytes) throw new PdfToolFailure("PDF_EDITING_UNAVAILABLE");
-		return Buffer.from(bytes);
+		return Buffer.from(
+			face ? (await editorFace(face, bytes, bold)).bytes : bytes,
+		);
 	}
 	async recognizeLine(userId: string, input: z.infer<typeof pdfScanLineInput>) {
 		const row = await this.transaction(userId, async (tx) => {

@@ -12,9 +12,14 @@ import { contentOperations } from "./content-stream";
 import { PdfToolError } from "./errors";
 import { displayPoint, enclosingBox, pageGeometry } from "./geometry";
 import { references } from "./page-images";
+import { sourceFace, classifyFont } from "./source-font";
 import { getRenderer, rendererOptions } from "./redact";
 
 type Show = {
+	key: string;
+	spacing: number;
+	tfSize: number;
+	hScale: number;
 	start: number;
 	end: number;
 	color: string;
@@ -22,6 +27,11 @@ type Show = {
 	dependsOn?: number;
 };
 type Block = ObjectBox & {
+	fontFamily: "sans" | "serif";
+	bold: boolean;
+	letterSpacing: number;
+	sourceFont?: string;
+	resourceKey?: string;
 	baseline: { x: number; y: number; angle: number };
 	blockId: string;
 	text: string;
@@ -38,13 +48,31 @@ function analyzeCode(code: string, prefix: string, shared: boolean) {
 	let color = "#000000",
 		offset = 0,
 		pending: Show | undefined;
-	const stack: string[] = [];
+	let key = "",
+		spacing = 0,
+		tfSize = 1,
+		hScale = 1;
+	const stack: {
+		color: string;
+		key: string;
+		spacing: number;
+		tfSize: number;
+		hScale: number;
+	}[] = [];
 	const guarded = shared || /\/ActualText\b|\b(?:Tr|BDC)\b/.test(code);
 	for (const op of contentOperations(code)) {
 		const k = op.operator;
 		if (resets.has(k)) pending = undefined;
-		if (k === "q") stack.push(color);
-		if (k === "Q") color = stack.pop() ?? "#000000";
+		if (k === "q") stack.push({ color, key, spacing, tfSize, hScale });
+		if (k === "Q" && stack.length)
+			({ color, key, spacing, tfSize, hScale } = stack.pop()!);
+		if (k === "Tf") {
+			key = op.operands[0]?.value.slice(1) ?? "";
+			tfSize = Number(op.operands[1]?.value);
+		}
+		if (k === "Tz") hScale = Number(op.operands[0]?.value) / 100;
+		if (k === "Tc" || k === '"')
+			spacing = Number(op.operands[k === "Tc" ? 0 : 1]?.value);
 		if (k === "rg" || k === "g" || k === "k") {
 			const nums = op.operands.map((t) => Number(t.value));
 			const rgb =
@@ -76,6 +104,10 @@ function analyzeCode(code: string, prefix: string, shared: boolean) {
 			start: op.start,
 			end: op.end,
 			color,
+			key,
+			spacing,
+			tfSize,
+			hScale,
 			safe: !guarded && (k === "TJ" || k === "Tj"),
 		};
 		shows.push(pending);
@@ -85,7 +117,11 @@ function analyzeCode(code: string, prefix: string, shared: boolean) {
 	return { shows, marked: chunks.join("") };
 }
 
-export async function textBlocks(doc: PDFDocument, index: number) {
+export async function textBlocks(
+	doc: PDFDocument,
+	index: number,
+	legacy = false,
+) {
 	const page = doc.getPage(index),
 		geometry = pageGeometry(page);
 	const contents = page.node.Contents();
@@ -143,6 +179,7 @@ export async function textBlocks(doc: PDFDocument, index: number) {
 				includeMarkedContent: true,
 			});
 			const stack: (number | undefined)[] = [];
+			const faces = new Map<string, ReturnType<typeof sourceFace>>();
 			let previousEnd: { x: number; y: number } | undefined;
 			for (const item of items) {
 				if (!("str" in item)) {
@@ -170,8 +207,8 @@ export async function textBlocks(doc: PDFDocument, index: number) {
 					fontSize = Math.hypot(c, d);
 				if (!len || !fontSize || !item.width) continue;
 				const style = styles[item.fontName],
-					ascent = style?.ascent ?? 0.8,
-					descent = style?.descent ?? -0.2;
+					ascent = Number.isFinite(style?.ascent) ? style!.ascent : 0.8,
+					descent = Number.isFinite(style?.descent) ? style!.descent : -0.2;
 				const dx = (a / len) * item.width,
 					dy = (b / len) * item.width;
 				const point = (advance: number, height: number) =>
@@ -193,12 +230,29 @@ export async function textBlocks(doc: PDFDocument, index: number) {
 					point(0, 1).x - point(0, 0).x,
 					point(0, 1).y - point(0, 0).y,
 				);
+				const key = op?.key;
+				if (key && !faces.has(key)) faces.set(key, sourceFace(page, key));
+				const face = key ? faces.get(key) : undefined;
+				const match = face ?? classifyFont(style?.fontFamily ?? "");
+				const letterSpacing = op?.tfSize
+					? Math.min(
+							144,
+							Math.max(
+								-144,
+								((op.spacing * len * size) / (Math.abs(op.tfSize) * fontSize)) *
+									Math.sign(op.hScale),
+							),
+						)
+					: 0;
 				const fallback = !op?.safe || !!style?.vertical;
 				if (
 					prev &&
 					previousEnd &&
 					prev.color === (op?.color ?? "#000000") &&
 					prev.fallback === fallback &&
+					(legacy ||
+						(prev.resourceKey === key &&
+							prev.letterSpacing === letterSpacing)) &&
 					Math.abs(prev.fontSize - size) < 0.1 &&
 					Math.hypot(previousEnd.x - e, previousEnd.y - f) < fontSize * 0.55
 				) {
@@ -228,6 +282,11 @@ export async function textBlocks(doc: PDFDocument, index: number) {
 								Math.PI,
 						},
 						blockId: "text-" + blocks.length,
+						fontFamily: match.fontFamily,
+						bold: match.bold,
+						letterSpacing,
+						resourceKey: key,
+						sourceFont: face?.stream ? key : undefined,
 						text: item.str,
 						fontSize: size,
 						color: op?.color ?? "#000000",
@@ -259,17 +318,20 @@ export async function removeTextBlocks(
 	for (const page of new Set(edits.map((e) => e.page))) {
 		if (page >= doc.getPageCount()) throw new PdfToolError("OBJECT_CHANGED");
 		const { blocks, parts, shows } = await textBlocks(doc, page);
+		let legacy: Block[] | undefined;
 		const touched = new Set<(typeof parts)[number]>();
 		for (const edit of edits.filter((e) => e.page === page)) {
-			const block = blocks.find((b) => b.blockId === edit.blockId);
-			if (
-				!block ||
-				block.fallback ||
-				(["x", "y", "width", "height"] as const).some(
-					(k) => Math.abs(block[k] - edit[k]) > 0.01,
-				)
-			)
-				throw new PdfToolError("OBJECT_CHANGED");
+			const matches = (b: Block) =>
+				b.blockId === edit.blockId &&
+				(["x", "y", "width", "height"] as const).every(
+					(k) => Math.abs(b[k] - edit[k]) <= 0.01,
+				);
+			let block = blocks.find(matches);
+			if (!block) {
+				legacy ??= (await textBlocks(doc, page, true)).blocks;
+				block = legacy.find(matches);
+			}
+			if (!block || block.fallback) throw new PdfToolError("OBJECT_CHANGED");
 			for (const n of block.shows) {
 				const show = shows[n]!;
 				for (const p of parts) {
