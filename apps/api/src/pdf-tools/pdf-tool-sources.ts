@@ -14,6 +14,7 @@ import { PdfToolFailure, type StoredPdf } from "./pdf-tool-storage";
 
 type Tx = Prisma.TransactionClient;
 type Source = {
+	sourceLabel: string;
 	name: string;
 	storageKey: string;
 	byteSize: bigint;
@@ -51,7 +52,7 @@ export async function pdfSource(
 		const row = await tx.customerDocument.findFirst({
 			where: { id, status: "READY", deletedAt: null },
 			select: {
-				company: { select: { id: true, poolState: true } },
+				company: { select: { id: true, name: true, poolState: true } },
 				folderId: true,
 				name: true,
 				storageKey: true,
@@ -72,29 +73,36 @@ export async function pdfSource(
 			);
 			await requireNumberedArchiveAccess(tx, userId, id, companyId);
 		});
-		return { ...row, kind, companyId, publicPool };
+		return {
+			...row,
+			kind,
+			companyId,
+			publicPool,
+			sourceLabel: row.company.name,
+		};
 	}
 	if (kind === "supplierDocument") {
-		const row = await tx.supplierDocument.findUnique({ where: { id } });
+		const row = await tx.supplierDocument.findUnique({
+			where: { id },
+			include: { supplier: { select: { name: true } } },
+		});
 		if (!row) throw new PdfToolFailure("SOURCE_GONE");
 		await permitted(() =>
 			requireSupplierDocumentAccess(tx, userId, row.supplierId, action),
 		);
-		return { ...row, kind };
+		return { ...row, kind, sourceLabel: row.supplier.name };
 	}
 	const row = await tx.paymentRequestDocument.findUnique({ where: { id } });
 	if (!row) throw new PdfToolFailure("SOURCE_GONE");
 	const scope = await permitted(async () =>
 		paymentRequestReadScope(await AccessService.effective(tx, userId)),
 	);
-	if (
-		!(await tx.paymentRequest.findFirst({
-			where: { AND: [{ id: row.paymentRequestId }, scope] },
-			select: { id: true },
-		}))
-	)
-		throw new PdfToolFailure("SOURCE_FORBIDDEN");
-	return { ...row, kind };
+	const request = await tx.paymentRequest.findFirst({
+		where: { AND: [{ id: row.paymentRequestId }, scope] },
+		select: { requestNumber: true },
+	});
+	if (!request) throw new PdfToolFailure("SOURCE_FORBIDDEN");
+	return { ...row, kind, sourceLabel: request.requestNumber };
 }
 
 function editedName(original: string, siblings: { name: string }[]) {

@@ -47,6 +47,7 @@ import {
 	PanelLeftClose,
 	PanelLeftOpen,
 	Settings2,
+	FilePenLine,
 	Truck,
 	UsersRound,
 } from "lucide-react";
@@ -86,12 +87,13 @@ import {
 	administrationNavigation,
 	dealsNavigation,
 	personalSettingsHome,
-	railItems,
+	visibleRailItems,
 	supplierNavigation,
 	websiteInquiryNavigation,
 } from "@/lib/main-navigation";
 import { useTRPC } from "@/lib/trpc/client";
 import { localizeUiText } from "@/lib/ui-text";
+import { usePdfCapabilities } from "@/components/pdf-editor/pdf-tool-client";
 import { useAccess } from "@/lib/use-access";
 import { useWorkspaceUrl } from "@/lib/use-workspace-url";
 
@@ -120,6 +122,7 @@ const ICONS: Partial<Record<TranslationKey, NavIcon>> = {
 	"nav.customers": UsersRound,
 	"nav.deals": BriefcaseBusiness,
 	"nav.suppliers": Truck,
+	"nav.pdfTools": FilePenLine,
 	"nav.administration": Settings2,
 };
 
@@ -160,6 +163,7 @@ function useNavigationModel() {
 	const queryTab = searchParams.get("tab");
 	const { t, language } = useLanguage();
 	const access = useAccess();
+	const capabilities = usePdfCapabilities();
 	const workspaceUrl = useWorkspaceUrl();
 	const isAdmin = ["owner", "admin"].includes(
 		access.permission?.systemRole ?? "",
@@ -199,7 +203,7 @@ function useNavigationModel() {
 		),
 	};
 
-	const items: NavItem[] = railItems
+	const items: NavItem[] = visibleRailItems(capabilities.data?.enabled === true)
 		.map((item) => ({
 			title: item.title,
 			href: workspaceUrl(

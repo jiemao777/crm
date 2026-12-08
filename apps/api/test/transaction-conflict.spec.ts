@@ -17,7 +17,15 @@ test("recognizes only Prisma transaction write conflicts", () => {
 			}),
 		),
 	).toBe(true);
+	const direct = (kind: string) =>
+		Object.assign(new Error(kind, { cause: { kind } }), {
+			name: "DriverAdapterError",
+		});
+	expect(isTransactionWriteConflict(direct("TransactionWriteConflict"))).toBe(
+		true,
+	);
 	for (const value of [
+		direct("TableDoesNotExist"),
 		error("P2010"),
 		error("P2010", {
 			driverAdapterError: { cause: { kind: "TableDoesNotExist" } },

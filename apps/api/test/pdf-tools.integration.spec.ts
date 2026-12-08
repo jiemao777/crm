@@ -10,6 +10,9 @@ import { TRPCModule } from "nestjs-trpc";
 import { AccessService } from "../src/access/access.service";
 import { accessDatabase } from "../src/access/access-database";
 import { DATABASE } from "../src/database/database.constants";
+import * as pdfEngine from "../src/pdf-tools/engine";
+import { PDFDocument } from "pdf-lib";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { PDF_ENGINE } from "../src/pdf-tools/pdf-engine.port";
 import {
 	configurePdfEditBodyParser,
@@ -21,7 +24,7 @@ import { DomainErrorMiddleware } from "../src/trpc/middlewares/domain-error.midd
 import { TrpcContext } from "../src/trpc/trpc.context";
 import { formatTrpcError } from "../src/trpc/error-formatter";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { db } from "@crm/db";
@@ -228,6 +231,120 @@ afterAll(async () => {
 		});
 	else await db.accessPolicy.deleteMany({ where: { id: WORKSPACE_ID } });
 	if (root) await rm(root, { recursive: true, force: true });
+});
+test("real PDFs retain editable Chinese text through upload, reopening and saving back", async () => {
+	const fontBefore = process.env.PDF_EDITOR_CJK_FONT_PATH;
+	process.env.PDF_EDITOR_CJK_FONT_PATH = join(
+		import.meta.dir,
+		"fixtures/pdf-tools/NotoSansSC-test-subset.ttf",
+	);
+	const tools = new PdfToolsService(db, pdfEngine);
+	const pdf = await PDFDocument.create();
+	pdf.addPage([300, 200]);
+	const original = Buffer.from(await pdf.save());
+	const text = async (id: string) => {
+		const { bytes } = await tools.download(actor, id);
+		const loading = getDocument({ data: Uint8Array.from(bytes) });
+		try {
+			const page = await (await loading.promise).getPage(1);
+			return (await page.getTextContent()).items
+				.flatMap((item) => ("str" in item ? [item.str] : []))
+				.join("");
+		} finally {
+			await loading.destroy();
+		}
+	};
+	try {
+		const uploaded = await tools.upload(actor, {
+			...(await writeCustomerDocument(files, original, PDF_TOOL_MAX_BYTES)),
+			name: "报价单.pdf",
+		});
+		const input = pdfToolSaveEditsInput.parse({
+			fileId: uploaded.id,
+			baseSha256: uploaded.sha256,
+			edits: {
+				version: 1,
+				elements: [
+					{
+						kind: "text",
+						id: "label",
+						page: 0,
+						x: 10,
+						y: 10,
+						width: 120,
+						height: 30,
+						text: "中文",
+						fontSize: 12,
+						color: "#000000",
+					},
+				],
+			},
+		});
+		const edited = await tools.saveEdits(actor, input);
+		expect(edited.id).not.toBe(uploaded.id);
+		expect(await text(edited.id)).toBe("中文");
+		expect(await text(uploaded.id)).toBe("");
+		const reopened = await tools.getEditSession(actor, edited.id);
+		expect(reopened).toEqual({
+			fileId: uploaded.id,
+			sha256: uploaded.sha256,
+			elements: input.edits.elements,
+		});
+		const changed = reopened.elements.map((element) =>
+			element.kind === "text" ? { ...element, text: "报价单" } : element,
+		);
+		const second = await tools.saveEdits(actor, {
+			...input,
+			fileId: reopened.fileId,
+			baseSha256: reopened.sha256,
+			edits: { version: 1, elements: changed },
+		});
+		expect(await text(second.id)).toBe("报价单");
+		await grants([...readGrants, ...writeGrants]);
+		const attachment = await db.customerDocument.create({
+			data: {
+				...(await writeCustomerDocument(
+					attachments,
+					original,
+					PDF_TOOL_MAX_BYTES,
+				)),
+				companyId: actor,
+				folderId: actor,
+				uploadedById: actor,
+				name: "测试.pdf",
+				status: "READY",
+				contentType: "application/pdf",
+			},
+		});
+		const sent = await tools.sendToToolbox(actor, {
+			kind: "customerDocument",
+			documentId: attachment.id,
+		});
+		expect(sent.sourceLabel).toBe("客户");
+		const copy = await tools.saveEdits(actor, {
+			...input,
+			fileId: sent.id,
+			baseSha256: sent.sha256,
+		});
+		expect(copy.sourceLabel).toBe(sent.sourceLabel);
+		expect(copy.parent?.name).toBe(sent.name);
+		const saved = await tools.saveBack(actor, copy.id);
+		expect(saved.id).not.toBe(attachment.id);
+		const back = await db.customerDocument.findUniqueOrThrow({
+			where: { id: saved.id },
+		});
+		expect(back).toMatchObject({
+			companyId: actor,
+			folderId: actor,
+			sha256: copy.sha256,
+		});
+		expect(await readFile(join(attachments, back.storageKey))).toEqual(
+			(await tools.download(actor, copy.id)).bytes,
+		);
+	} finally {
+		if (fontBefore === undefined) delete process.env.PDF_EDITOR_CJK_FONT_PATH;
+		else process.env.PDF_EDITOR_CJK_FONT_PATH = fontBefore;
+	}
 });
 test("toolbox ownership applies to members and admins on every entry point", async () => {
 	const file = await upload();
@@ -442,6 +559,14 @@ test("multipart upload and private REST preview use the same ownership as tRPC",
 			id: string;
 			sha256: string;
 		};
+		const renamed = await fetch(base + "/api/trpc/pdfTools.rename?batch=1", {
+			method: "POST",
+			headers: { cookie: ownerCookie, "content-type": "application/json" },
+			body: JSON.stringify({ 0: { fileId: id, name: "新合同.pdf" } }),
+		});
+		expect(await renamed.json()).toMatchObject([
+			{ result: { data: { id, name: "新合同.pdf" } } },
+		]);
 		const download = base + "/api/pdf-tools/files/" + id;
 		const preview = await fetch(download + "?preview=1", {
 			headers: { cookie: ownerCookie },

@@ -8,6 +8,7 @@ import type {
 	RenderTask,
 } from "pdfjs-dist";
 import { useRef, useState } from "react";
+import { loadPdfPreview } from "@/lib/load-pdf-preview";
 import { useLanguage } from "@/lib/i18n";
 import { localizeUiText } from "@/lib/ui-text";
 
@@ -97,26 +98,11 @@ export function PdfPreview({
 		let loadingTask: PDFDocumentLoadingTask | undefined;
 		const controller = new AbortController();
 		async function load() {
-			const [{ getDocument, GlobalWorkerOptions }, response] =
-				await Promise.all([
-					import("pdfjs-dist"),
-					fetch(`${url}&format=base64`, { signal: controller.signal }),
-				]);
-			if (!response.ok) throw new Error("PDF preview unavailable");
-			const result: { data?: unknown } = await response.json();
-			if (typeof result.data !== "string")
-				throw new Error("Invalid PDF preview");
-			if (closed) return;
-			GlobalWorkerOptions.workerSrc = new URL(
-				"pdfjs-dist/build/pdf.worker.min.mjs",
-				import.meta.url,
-			).href;
-			loadingTask = getDocument({
-				data: Uint8Array.from(atob(result.data), (character) =>
-					character.charCodeAt(0),
-				),
-				enableXfa: false,
-			});
+			loadingTask = await loadPdfPreview(url, controller.signal);
+			if (closed) {
+				await loadingTask.destroy();
+				return;
+			}
 			const loaded = await loadingTask.promise;
 			if (!closed) setDocument(loaded);
 		}

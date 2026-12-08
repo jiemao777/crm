@@ -847,6 +847,7 @@ function CustomerDocumentList({
 									const previewItems: AttachmentPreviewItem[] =
 										canPreviewDocuments
 											? data.rows.map((item) => ({
+													pdfSource: { kind: "customerDocument", documentId: item.id },
 													filename: item.name,
 													mimeType: item.contentType,
 													url: `/api/customer-documents/${publicPool ? "public" : "private"}/${encodeURIComponent(companyId)}/${encodeURIComponent(item.id)}`,

@@ -6,6 +6,7 @@ import type {
 	RenderTask,
 } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
+import { loadPdfPreview } from "@/lib/load-pdf-preview";
 import { useLanguage } from "@/lib/i18n";
 
 export function usePdf(url: string) {
@@ -13,15 +14,14 @@ export function usePdf(url: string) {
 	const [failed, setFailed] = useState(false);
 	useEffect(() => {
 		let closed = false;
+		const controller = new AbortController();
 		let task: PDFDocumentLoadingTask | undefined;
 		async function load() {
-			const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist");
-			if (closed) return;
-			GlobalWorkerOptions.workerSrc = new URL(
-				"pdfjs-dist/build/pdf.worker.min.mjs",
-				import.meta.url,
-			).href;
-			task = getDocument({ url, enableXfa: false });
+			task = await loadPdfPreview(url, controller.signal);
+			if (closed) {
+				await task.destroy();
+				return;
+			}
 			const document = await task.promise;
 			if (!closed) setPdf(document);
 		}
@@ -30,6 +30,7 @@ export function usePdf(url: string) {
 		});
 		return () => {
 			closed = true;
+			controller.abort();
 			void task?.destroy().catch(() => {});
 		};
 	}, [url]);

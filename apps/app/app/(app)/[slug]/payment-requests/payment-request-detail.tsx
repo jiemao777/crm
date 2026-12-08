@@ -391,6 +391,7 @@ function DocumentsCard({ request }: { request: Detail }) {
 					{(() => {
 						const previewItems: AttachmentPreviewItem[] = request.documents.map(
 							(item) => ({
+								pdfSource: { kind: "paymentRequestDocument", documentId: item.id },
 								filename: item.name,
 								mimeType: item.mimeType,
 								url: `/api/payment-request-documents/${encodeURIComponent(request.id)}/${encodeURIComponent(item.id)}`,

@@ -941,6 +941,7 @@ model PdfToolFile {
   storageKey       String       @unique
   pageCount        Int
   sourceKind       String
+  sourceLabel      String?
   attachmentKind   String?
   sourceDocumentId String?
   sourceSha256     String?

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	PDF_TOOL_ERROR_CODES,
 	PDF_EDIT_MAX_ELEMENTS,
 	type PdfEditDocumentInput,
 	type PdfEditElement,
@@ -189,8 +190,12 @@ function EditorSession({
 			await onSave(edits);
 			setSaved(state.elements);
 			draft.clearSaved();
-		} catch {
-			setError("pdfEditor.saveFailed");
+		} catch (error) {
+			if (error instanceof DOMException && error.name === "AbortError") return;
+			const code = PDF_TOOL_ERROR_CODES.find(
+				(value) => error instanceof Error && error.message === value,
+			);
+			setError(code ? `pdfEditor.${code}` : "pdfEditor.saveFailed");
 		} finally {
 			saveLock.current = false;
 			setSubmitting(false);

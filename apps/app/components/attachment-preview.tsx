@@ -15,9 +15,12 @@ import Image from "next/image";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { localizeUiText } from "@/lib/ui-text";
+import type { PdfToolAttachmentKind } from "@crm/db/pdf-tools-contracts";
+import { SendToPdfTools } from "./pdf-editor/send-to-pdf-tools";
 import { PdfPreview } from "./pdf-preview";
 
 export type AttachmentPreviewItem = {
+	pdfSource?: { kind: PdfToolAttachmentKind; documentId: string };
 	filename: string;
 	label?: string;
 	mimeType: string | null;
@@ -31,6 +34,8 @@ export function AttachmentPreview({
 	url,
 	items,
 	initialIndex = 0,
+	onPreviewClose,
+	downloadAction,
 	triggerContent,
 	className,
 }: {
@@ -40,6 +45,8 @@ export function AttachmentPreview({
 	url: string;
 	items?: readonly AttachmentPreviewItem[];
 	initialIndex?: number;
+	onPreviewClose?: () => void;
+	downloadAction?: ReactNode;
 	triggerContent?: ReactNode;
 	className?: string;
 }) {
@@ -50,7 +57,8 @@ export function AttachmentPreview({
 	const [activeIndex, setActiveIndex] = useState(clampedInitial);
 	const [imageUnavailable, setImageUnavailable] = useState(false);
 
-	const current = list[activeIndex] ?? list[0] ?? { filename, label, mimeType, url };
+	const current = list[activeIndex] ??
+		list[0] ?? { filename, label, mimeType, url };
 	const mime = current.mimeType?.toLowerCase() ?? "";
 	const image = mime.startsWith("image/");
 	const previewUrl = `${current.url}?preview=1`;
@@ -90,7 +98,7 @@ export function AttachmentPreview({
 				if (open) {
 					setActiveIndex(clampedInitial);
 					setImageUnavailable(false);
-				}
+				} else onPreviewClose?.();
 			}}
 		>
 			<DialogTrigger asChild>
@@ -161,12 +169,22 @@ export function AttachmentPreview({
 							{activeIndex + 1} / {list.length}
 						</span>
 					) : null}
-					<Button asChild variant="outline" size="sm" className="shrink-0">
-						<a href={current.url} download={current.filename}>
-							<Download aria-hidden="true" />
-							{t("common.download")}
-						</a>
-					</Button>
+					{current.pdfSource &&
+						(mime === "application/pdf" ||
+							/\.pdf$/i.test(current.filename)) && (
+							<SendToPdfTools
+								key={current.pdfSource.documentId}
+								{...current.pdfSource}
+							/>
+						)}
+					{downloadAction ?? (
+						<Button asChild variant="outline" size="sm" className="shrink-0">
+							<a href={current.url} download={current.filename}>
+								<Download aria-hidden="true" />
+								{t("common.download")}
+							</a>
+						</Button>
+					)}
 				</DialogHeader>
 				{image && !imageUnavailable ? (
 					<div className="grid min-h-32 min-w-0 place-items-center overflow-auto rounded-md bg-muted">

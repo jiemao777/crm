@@ -43,6 +43,8 @@ const metadata = {
 	sourceKind: true,
 	attachmentKind: true,
 	sourceDocumentId: true,
+	sourceLabel: true,
+	parent: { select: { name: true } },
 	sourceSha256: true,
 	parentId: true,
 	lastUsedAt: true,
@@ -51,6 +53,9 @@ const metadata = {
 type Metadata = Prisma.PdfToolFileGetPayload<{ select: typeof metadata }>;
 function present(row: Metadata) {
 	return { ...row, byteSize: Number(row.byteSize) };
+}
+function retentionDays() {
+	return Number(process.env.PDF_TOOL_RETENTION_DAYS ?? 30);
 }
 function owned(ownerId: string) {
 	return { ownerId, organizationId: WORKSPACE_ID, deletedAt: null };
@@ -87,6 +92,7 @@ export class PdfToolsService {
 			enabled,
 			editingEnabled:
 				enabled && !!(await this.engine.loadCjkFont().catch(() => null)),
+			retentionDays: retentionDays(),
 			maxBytes: PDF_TOOL_MAX_BYTES,
 			maxPages: PDF_TOOL_MAX_PAGES,
 		};
@@ -265,6 +271,7 @@ export class PdfToolsService {
 							sourceKind: input.kind,
 							attachmentKind: input.kind,
 							sourceDocumentId: input.documentId,
+							sourceLabel: current.sourceLabel,
 							sourceSha256: file.sha256,
 						},
 						select: metadata,
@@ -328,6 +335,7 @@ export class PdfToolsService {
 							parentId: current.id,
 							attachmentKind: current.attachmentKind,
 							sourceDocumentId: current.sourceDocumentId,
+							sourceLabel: current.sourceLabel,
 							sourceSha256: current.sourceSha256,
 							pageCount: current.pageCount,
 							contentType: "application/pdf",
@@ -376,7 +384,7 @@ export class PdfToolsService {
 	async cleanup(now = new Date()) {
 		const root = pdfStorageRoot();
 		if (!root) return;
-		const days = Number(process.env.PDF_TOOL_RETENTION_DAYS ?? 30);
+		const days = retentionDays();
 		const cutoff = new Date(now.getTime() - days * 86400000);
 		const expired = {
 			OR: [{ deletedAt: { not: null } }, { lastUsedAt: { lt: cutoff } }],

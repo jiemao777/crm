@@ -12,7 +12,7 @@ import {
 	UnauthorizedException,
 } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
-import type { Request, Response } from "express";
+import { json, type Request, type Response } from "express";
 import { receiveCustomerDocumentUpload } from "../companies/customer-document-upload";
 import { setMailFileHeaders } from "../mail/send-mail-file";
 import {
@@ -73,19 +73,8 @@ export class PdfToolsController {
 }
 
 export function configurePdfEditBodyParser(app: NestExpressApplication) {
-	app.useBodyParser("json", {
-		limit: "18mb",
-		type: (request) => {
-			const path = request.url?.split("?")[0];
-			return (
-				path?.startsWith("/api/trpc/") &&
-				path
-					.slice("/api/trpc/".length)
-					.split(",")
-					.includes("pdfTools.saveEdits") &&
-				request.headers["content-type"]?.split(";")[0]?.trim() ===
-					"application/json"
-			);
-		},
-	});
+	app.use(
+		/^\/api\/trpc\/(?:[^/,]+,)*pdfTools\.saveEdits(?:,[^/,]+)*$/,
+		json({ limit: "18mb" }),
+	);
 }

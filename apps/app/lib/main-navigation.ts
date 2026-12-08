@@ -26,8 +26,15 @@ export const railItems: RailItem[] = [
 	{ title: "nav.customers", href: "/companies", match: "prefix" },
 	{ title: "nav.deals", href: "/orders", match: "prefix" },
 	{ title: "nav.suppliers", href: "/suppliers", match: "prefix" },
+	{ title: "nav.pdfTools", href: "/pdf-tools", match: "prefix" },
 	{ title: "nav.administration", href: "/settings", match: "prefix" },
 ];
+
+export function visibleRailItems(pdfEnabled: boolean) {
+	return railItems.filter(
+		(item) => item.title !== "nav.pdfTools" || pdfEnabled,
+	);
+}
 
 const ADMINISTRATION_EXACT = [
 	customerSettingsPath,
@@ -96,6 +103,7 @@ export function activeRail(
 	pathname: string,
 	url: (path: string) => string,
 ): TranslationKey | null {
+	if (matches(pathname, url("/pdf-tools"))) return "nav.pdfTools";
 	const area = personalSettingsArea(pathname, url);
 	if (area) return area === "mail" ? "nav.mailbox" : null;
 	if (

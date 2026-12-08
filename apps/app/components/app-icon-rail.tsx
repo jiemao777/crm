@@ -27,6 +27,8 @@ import {
 	WorkspaceRailMenuGroup,
 	WorkspaceRailMenuLink,
 } from "@crm/ui/components/workspace-rail-menu";
+import { FilePenLine } from "lucide-react";
+import { usePdfCapabilities } from "@/components/pdf-editor/pdf-tool-client";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ComponentType, Fragment } from "react";
 import { IntentLink as Link } from "@/components/intent-link";
@@ -38,7 +40,7 @@ import {
 	administrationEntryActive,
 	administrationNavigation,
 	dealsNavigation,
-	railItems,
+	visibleRailItems,
 	supplierNavigation,
 	websiteInquiryNavigation,
 } from "@/lib/main-navigation";
@@ -54,6 +56,7 @@ const ICONS: Partial<Record<TranslationKey, RailIcon>> = {
 	"nav.customers": CustomersRailIcon,
 	"nav.deals": InquiriesRailIcon,
 	"nav.suppliers": SuppliersRailIcon,
+	"nav.pdfTools": FilePenLine,
 	"nav.administration": SettingsRailIcon,
 };
 
@@ -122,6 +125,7 @@ export function AppIconRail() {
 	const queryTab = searchParams.get("tab");
 	const { t, language } = useLanguage();
 	const access = useAccess();
+	const capabilities = usePdfCapabilities();
 	const workspaceUrl = useWorkspaceUrl();
 	const { open, setOpen } = useMobileNav();
 	const isAdmin = ["owner", "admin"].includes(
@@ -168,7 +172,9 @@ export function AppIconRail() {
 		),
 	};
 
-	const items: RailItemView[] = railItems
+	const items: RailItemView[] = visibleRailItems(
+		capabilities.data?.enabled === true,
+	)
 		.map((item) => ({
 			title: item.title,
 			href: workspaceUrl(

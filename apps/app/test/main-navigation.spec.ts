@@ -16,6 +16,7 @@ import {
 	personalSettingsHome,
 	personalSettingsLinks,
 	railItems,
+	visibleRailItems,
 	supplierNavigation,
 	websiteInquiryNavigation,
 } from "@/lib/main-navigation";
@@ -40,12 +41,18 @@ describe("primary rail", () => {
 		expect(ProfitPage).toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
 	});
 	test("keeps the approved order and drops the modules without a menu", () => {
+		expect(
+			visibleRailItems(false).some((item) => item.href === "/pdf-tools"),
+		).toBe(false);
+		expect(visibleRailItems(true)).toEqual(railItems);
+		expect(activeRail(url("/pdf-tools"), url)).toBe("nav.pdfTools");
 		expect(railItems.map((item) => item.title)).toEqual([
 			"nav.overview",
 			"nav.mailbox",
 			"nav.customers",
 			"nav.deals",
 			"nav.suppliers",
+			"nav.pdfTools",
 			"nav.administration",
 		]);
 		expect(railItems.map((item) => item.href)).toEqual([
@@ -54,6 +61,7 @@ describe("primary rail", () => {
 			"/companies",
 			"/orders",
 			"/suppliers",
+			"/pdf-tools",
 			"/settings",
 		]);
 	});

@@ -557,6 +557,7 @@ export function SupplierDetail({ id }: { id: string }) {
 											const previewItems: AttachmentPreviewItem[] =
 												supplier.documents.map((item) => ({
 													label: item.title || item.name,
+													pdfSource: { kind: "supplierDocument", documentId: item.id },
 													filename: item.name,
 													mimeType: item.mimeType,
 													url: `/api/supplier-documents/${encodeURIComponent(id)}/${encodeURIComponent(item.id)}`,
