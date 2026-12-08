@@ -55,6 +55,13 @@ import {
 } from "./payment-requests.logic";
 
 type Tx = Prisma.TransactionClient;
+type PaymentDocumentUpload = {
+	storageKey: string;
+	byteSize: number;
+	sha256: string;
+	name: string;
+	contentType: string;
+};
 type Access = Awaited<ReturnType<typeof AccessService.effective>>;
 type RequestPermission = "read" | "create" | "update" | "approve" | "export";
 const named = { id: true, name: true } as const;
@@ -882,50 +889,11 @@ export class PaymentRequestsService {
 
 	async authorizeDocumentWrite(userId: string, id: string) {
 		const access = await this.access.effective(userId);
-		return this.documentTarget(this.db, access, id);
+		return paymentDocumentTarget(this.db, access, id);
 	}
 
-	async addDocument(
-		userId: string,
-		id: string,
-		file: {
-			storageKey: string;
-			byteSize: number;
-			sha256: string;
-			name: string;
-			contentType: string;
-		},
-	) {
-		return this.write(async (tx) => {
-			const access = await AccessService.effective(tx, userId);
-			const target = await this.documentTarget(tx, access, id);
-			const document = await tx.paymentRequestDocument.create({
-				data: {
-					paymentRequestId: target.id,
-					name: file.name,
-					mimeType: file.contentType || null,
-					storageKey: file.storageKey,
-					byteSize: BigInt(file.byteSize),
-					sha256: file.sha256,
-					createdById: userId,
-				},
-				select: { id: true, name: true },
-			});
-			await tx.accessAudit.create({
-				data: {
-					action: "paymentRequest.document.add",
-					targetId: target.id,
-					actorId: userId,
-					before: Prisma.JsonNull,
-					after: {
-						documentId: document.id,
-						name: document.name,
-						byteSize: file.byteSize,
-					},
-				},
-			});
-			return document;
-		});
+	async addDocument(userId: string, id: string, file: PaymentDocumentUpload) {
+		return this.write((tx) => addPaymentDocument(tx, userId, id, file));
 	}
 
 	async document(userId: string, id: string, documentId: string) {
@@ -954,7 +922,7 @@ export class PaymentRequestsService {
 	) {
 		return this.write(async (tx) => {
 			const access = await AccessService.effective(tx, userId);
-			const target = await this.documentTarget(tx, access, input.id);
+			const target = await paymentDocumentTarget(tx, access, input.id);
 			const document = await tx.paymentRequestDocument.findFirst({
 				where: { id: input.documentId, paymentRequestId: target.id },
 				select: { id: true, name: true, storageKey: true },
@@ -972,24 +940,6 @@ export class PaymentRequestsService {
 			});
 			return { storageKey: document.storageKey };
 		});
-	}
-
-	private async documentTarget(
-		db: Pick<Db, "paymentRequest">,
-		access: Access,
-		id: string,
-	) {
-		const row = await db.paymentRequest.findFirst({
-			where: { AND: [{ id }, paymentRequestReadScope(access)] },
-			select: { id: true, ownerId: true, legacySource: true, status: true },
-		});
-		if (!row) throw new NotFoundException("找不到请款单");
-		if (row.legacySource) throw new ForbiddenException("孚盟历史请款单为只读");
-		if (!canRequest(access, "update", row.ownerId))
-			throw new ForbiddenException("没有管理该请款单附件的权限");
-		if (row.status === "CANCELLED")
-			throw new ConflictException("已取消的请款单不能修改附件");
-		return row;
 	}
 
 	async submit(
@@ -1590,4 +1540,58 @@ export class PaymentRequestsService {
 			}
 		}
 	}
+}
+
+async function paymentDocumentTarget(
+	db: Pick<Db, "paymentRequest">,
+	access: Access,
+	id: string,
+) {
+	const row = await db.paymentRequest.findFirst({
+		where: { AND: [{ id }, paymentRequestReadScope(access)] },
+		select: { id: true, ownerId: true, legacySource: true, status: true },
+	});
+	if (!row) throw new NotFoundException("找不到请款单");
+	if (row.legacySource) throw new ForbiddenException("孚盟历史请款单为只读");
+	if (!canRequest(access, "update", row.ownerId))
+		throw new ForbiddenException("没有管理该请款单附件的权限");
+	if (row.status === "CANCELLED")
+		throw new ConflictException("已取消的请款单不能修改附件");
+	return row;
+}
+
+export async function addPaymentDocument(
+	tx: Tx,
+	userId: string,
+	id: string,
+	file: PaymentDocumentUpload,
+) {
+	const access = await AccessService.effective(tx, userId);
+	const target = await paymentDocumentTarget(tx, access, id);
+	const document = await tx.paymentRequestDocument.create({
+		data: {
+			paymentRequestId: target.id,
+			name: file.name,
+			mimeType: file.contentType || null,
+			storageKey: file.storageKey,
+			byteSize: BigInt(file.byteSize),
+			sha256: file.sha256,
+			createdById: userId,
+		},
+		select: { id: true, name: true },
+	});
+	await tx.accessAudit.create({
+		data: {
+			action: "paymentRequest.document.add",
+			targetId: target.id,
+			actorId: userId,
+			before: Prisma.JsonNull,
+			after: {
+				documentId: document.id,
+				name: document.name,
+				byteSize: file.byteSize,
+			},
+		},
+	});
+	return document;
 }

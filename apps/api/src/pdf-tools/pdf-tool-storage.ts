@@ -1,0 +1,93 @@
+import { resolve } from "node:path";
+import {
+	PDF_TOOL_ERROR_CODES,
+	type PdfToolErrorCode,
+} from "@crm/db/pdf-tools-contracts";
+import { HttpException } from "@nestjs/common";
+import {
+	deleteCustomerDocumentStorage,
+	readVerifiedCustomerDocument,
+	writeCustomerDocument,
+} from "../companies/customer-document-storage";
+
+export const PDF_TOOL_MAX_BYTES = 100 * 1024 * 1024;
+export const PDF_TOOL_MAX_PAGES = 2000;
+const status: Record<PdfToolErrorCode, number> = {
+	PDF_TOOL_DISABLED: 503,
+	PDF_EDITING_UNAVAILABLE: 503,
+	FILE_NOT_FOUND: 404,
+	FILE_CHANGED: 409,
+	NOT_A_PDF: 400,
+	PDF_ENCRYPTED: 400,
+	PDF_DAMAGED: 400,
+	PDF_SIGNED: 409,
+	PDF_TOO_LARGE: 413,
+	TOO_MANY_PAGES: 400,
+	ELEMENT_OUT_OF_PAGE: 400,
+	IMAGE_INVALID: 400,
+	SOURCE_FORBIDDEN: 403,
+	SOURCE_GONE: 404,
+};
+export class PdfToolFailure extends HttpException {
+	constructor(readonly code: PdfToolErrorCode) {
+		super({ message: code, code }, status[code]);
+	}
+}
+export function externalFailure(error: unknown, fallback: PdfToolErrorCode) {
+	if (error instanceof PdfToolFailure) return error;
+	const code =
+		error && typeof error === "object" && "code" in error
+			? PDF_TOOL_ERROR_CODES.find((code) => code === error.code)
+			: undefined;
+	return new PdfToolFailure(code ?? fallback);
+}
+export function pdfStorageRoot() {
+	const root = process.env.PDF_TOOL_STORAGE_DIR?.trim();
+	return root ? resolve(root) : null;
+}
+export function requirePdfStorage() {
+	const root = pdfStorageRoot();
+	if (!root) throw new PdfToolFailure("PDF_TOOL_DISABLED");
+	return root;
+}
+export type StoredPdf = Awaited<ReturnType<typeof writeCustomerDocument>>;
+export async function readPdf(
+	root: string,
+	row: { storageKey: string; byteSize: bigint; sha256: string },
+	missing: "FILE_NOT_FOUND" | "SOURCE_GONE",
+) {
+	if (row.byteSize > BigInt(PDF_TOOL_MAX_BYTES))
+		throw new PdfToolFailure("PDF_TOO_LARGE");
+	try {
+		return await readVerifiedCustomerDocument(
+			root,
+			row.storageKey,
+			row,
+			PDF_TOOL_MAX_BYTES,
+		);
+	} catch (error) {
+		if (
+			error &&
+			typeof error === "object" &&
+			"code" in error &&
+			error.code === "ENOENT"
+		)
+			throw new PdfToolFailure(missing);
+		throw new PdfToolFailure("FILE_CHANGED");
+	}
+}
+export async function storePdf<T>(
+	root: string,
+	bytes: Uint8Array,
+	commit: (file: StoredPdf) => Promise<T>,
+) {
+	if (bytes.length > PDF_TOOL_MAX_BYTES)
+		throw new PdfToolFailure("PDF_TOO_LARGE");
+	const file = await writeCustomerDocument(root, bytes, PDF_TOOL_MAX_BYTES);
+	try {
+		return await commit(file);
+	} catch (error) {
+		await deleteCustomerDocumentStorage(root, file.storageKey);
+		throw error;
+	}
+}

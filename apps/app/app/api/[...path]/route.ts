@@ -94,6 +94,7 @@ async function handler(request: Request): Promise<Response> {
 		request.method === "GET" &&
 		upstream.status === 200 &&
 		(/^\/api\/mail\/attachments\/[^/]+$/.test(url.pathname) ||
+			/^\/api\/pdf-tools\/files\/[^/]+$/.test(url.pathname) ||
 			/^\/api\/(payment-request|supplier)-documents\/[^/]+\/[^/]+$/.test(
 				url.pathname,
 			) ||

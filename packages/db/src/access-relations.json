@@ -2208,6 +2208,23 @@
 		}
 	},
 	"PaymentRequestSequence": {},
+	"PdfToolFile": {
+		"owner": {
+			"model": "User",
+			"list": false,
+			"optional": false
+		},
+		"parent": {
+			"model": "PdfToolFile",
+			"list": false,
+			"optional": true
+		},
+		"results": {
+			"model": "PdfToolFile",
+			"list": true,
+			"optional": false
+		}
+	},
 	"ProductBundleItem": {
 		"parent": {
 			"model": "ProductCatalogEntry",
@@ -3157,6 +3174,11 @@
 		}
 	},
 	"User": {
+		"pdfToolFiles": {
+			"model": "PdfToolFile",
+			"list": true,
+			"optional": false
+		},
 		"customerAnalysisReports": {
 			"model": "CustomerAnalysisReport",
 			"list": true,

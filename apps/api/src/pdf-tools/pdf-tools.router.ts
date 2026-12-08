@@ -1,0 +1,80 @@
+import {
+	pdfToolListInput,
+	pdfToolRenameInput,
+	pdfToolFileInput,
+	pdfToolSendInput,
+	pdfToolSaveEditsInput,
+} from "@crm/db/pdf-tools-contracts";
+import { Inject } from "@nestjs/common";
+import {
+	Ctx,
+	Input,
+	Mutation,
+	Query,
+	Router,
+	UseMiddlewares,
+} from "nestjs-trpc";
+import type { z } from "zod";
+import type { AuthedTrpcContext } from "../trpc/context.types";
+import { AuthMiddleware } from "../trpc/middlewares/auth.middleware";
+import { PdfToolsService } from "./pdf-tools.service";
+@Router({ alias: "pdfTools" })
+@UseMiddlewares(AuthMiddleware)
+export class PdfToolsRouter {
+	constructor(
+		@Inject(PdfToolsService) private readonly service: PdfToolsService,
+	) {}
+	@Query()
+	capabilities() {
+		return this.service.capabilities();
+	}
+	@Query({ input: pdfToolListInput })
+	list(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolListInput>,
+	) {
+		return this.service.list(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfToolRenameInput })
+	rename(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolRenameInput>,
+	) {
+		return this.service.rename(ctx.user.id, input.fileId, input.name);
+	}
+	@Mutation({ input: pdfToolFileInput })
+	delete(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.delete(ctx.user.id, input.fileId);
+	}
+	@Mutation({ input: pdfToolSendInput })
+	sendToToolbox(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSendInput>,
+	) {
+		return this.service.sendToToolbox(ctx.user.id, input);
+	}
+	@Query({ input: pdfToolFileInput })
+	getEditSession(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.getEditSession(ctx.user.id, input.fileId);
+	}
+	@Mutation({ input: pdfToolSaveEditsInput })
+	saveEdits(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSaveEditsInput>,
+	) {
+		return this.service.saveEdits(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfToolFileInput })
+	saveBack(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.saveBack(ctx.user.id, input.fileId);
+	}
+}

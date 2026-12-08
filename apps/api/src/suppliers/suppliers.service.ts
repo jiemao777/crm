@@ -680,12 +680,12 @@ export class SuppliersService {
 	}
 
 	async document(userId: string, supplierId: string, id: string) {
-		const grants = await authorize(this.db, userId, "supplier", "read");
-		if (
-			!has(grants, "supplier_document", "read") ||
-			!has(grants, "supplier_document", "download")
-		)
-			throw new ForbiddenException("没有读取供应商附件的权限");
+		await requireSupplierDocumentAccess(
+			this.db,
+			userId,
+			supplierId,
+			"download",
+		);
 		const row = await this.db.supplierDocument.findUnique({
 			where: { id, supplierId },
 			select: {
@@ -741,5 +741,28 @@ export class SuppliersService {
 				throw new ConflictException("记录已变更，请刷新后重试");
 			throw error;
 		}
+	}
+}
+
+export async function requireSupplierDocumentAccess(
+	tx: Tx,
+	userId: string,
+	supplierId: string,
+	action: "download" | "update",
+) {
+	const grants = await authorize(tx, userId, "supplier", "read");
+	if (
+		!has(grants, "supplier_document", "read") ||
+		(action === "download" && !has(grants, "supplier_document", "download"))
+	)
+		throw new ForbiddenException("没有读取供应商附件的权限");
+
+	if (action === "update") {
+		if (
+			!has(grants, "supplier", "update") ||
+			!(await canEditPartner(tx, "supplier", supplierId, userId))
+		)
+			throw new ForbiddenException("没有修改该供应商的权限");
+		requireCurrent(await supplierIdentity(tx, supplierId), "供应商");
 	}
 }

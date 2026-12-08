@@ -13,6 +13,7 @@ generator client {
 }
 
 model User {
+  pdfToolFiles PdfToolFile[]
   customerAnalysisReports CustomerAnalysisReport[]
   websiteInquiryReminderReads WebsiteInquiryReminderRead[]
   createdQuotations Quotation[]
@@ -926,6 +927,35 @@ enum CustomerDocumentSource {
   MANUAL
   MAIL
   SALES_ORDER
+}
+
+model PdfToolFile {
+  id               String       @id @default(cuid())
+  organizationId   String
+  ownerId          String
+  owner            User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  name             String
+  contentType      String
+  byteSize         BigInt
+  sha256           String
+  storageKey       String       @unique
+  pageCount        Int
+  sourceKind       String
+  attachmentKind   String?
+  sourceDocumentId String?
+  sourceSha256     String?
+  parentId         String?
+  parent           PdfToolFile? @relation("PdfToolEdits", fields: [parentId], references: [id], onDelete: SetNull)
+  results          PdfToolFile[] @relation("PdfToolEdits")
+  edits            Json?
+  lastUsedAt       DateTime     @default(now())
+  createdAt        DateTime     @default(now())
+  deletedAt        DateTime?
+
+  @@index([organizationId, ownerId, deletedAt, id])
+  @@index([deletedAt, lastUsedAt])
+  @@index([parentId])
+  @@map("pdfToolFile")
 }
 
 model CustomerDocument {

@@ -5,6 +5,7 @@ import {
 	type NestExpressApplication,
 } from "@nestjs/platform-express";
 import helmet from "helmet";
+import { configurePdfEditBodyParser } from "./pdf-tools/pdf-tools.controller";
 import { AppModule } from "./app.module";
 import { ContextLogger } from "./logging/context-logger";
 
@@ -16,6 +17,7 @@ export async function createApp(): Promise<NestExpressApplication> {
 	);
 
 	app.use(helmet());
+	configurePdfEditBodyParser(app);
 	app.useGlobalPipes(
 		new ValidationPipe({
 			whitelist: true,

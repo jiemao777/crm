@@ -65,6 +65,15 @@ export class EnvironmentVariables {
 	CUSTOMER_EXPORT_STORAGE_DIR?: string;
 	@IsOptional()
 	@IsString()
+	PDF_TOOL_STORAGE_DIR?: string;
+	@IsOptional()
+	@Type(() => Number)
+	@IsInt()
+	@Min(1)
+	@Max(1000000)
+	PDF_TOOL_RETENTION_DAYS?: number;
+	@IsOptional()
+	@IsString()
 	PRODUCT_IMAGE_STORAGE_DIR?: string;
 	@IsOptional()
 	@IsString()

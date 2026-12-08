@@ -102,6 +102,7 @@ import { mailboxAccountScopeInput, mailNotificationInput, desktopNotificationInp
 import { pendingListInput, pendingChangeInput, workListInput, workIdInput, workChangeInput } from "../mail-work/mail-work.service";
 import { partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
 import { paymentRequestListInput, paymentRequestDetailInput, paymentRequestOptionsInput, paymentRequestSaveInput, paymentRequestSubmitInput, paymentRequestTransitionInput, supplierPaymentInput, supplierPaymentVoidInput, paymentRequestDocumentInput } from "../payment-requests/payment-requests.contracts";
+import { pdfToolListInput, pdfToolRenameInput, pdfToolFileInput, pdfToolSendInput, pdfToolSaveEditsInput } from "@crm/db/pdf-tools-contracts";
 import { productCategoryCatalogSaveInput, productCategoryCatalogReadInput } from "../products/product-categories.contracts";
 import { productVariantUpdateInput, productVariantsCreateInput, productVariantPreviewInput } from "../products/product-variants.contracts";
 import { productConfigurationVersionInput, productSpecificationValueDeleteInput, productSpecificationValueCreateInput, productSpecificationValueUpdateInput, productSpecificationUpdateInput, productSpecificationGroupUpdateInput, productSpecificationDefinition, productSpecificationGroupDefinition } from "../products/product-configuration.contracts";
@@ -162,6 +163,7 @@ import type { MailSettingsRouter } from "../mail-settings/mail-settings.router";
 import type { MailWorkRouter } from "../mail-work/mail-work.router";
 import type { PartnerReviewsRouter } from "../partner-reviews/partner-reviews.router";
 import type { PaymentRequestsRouter } from "../payment-requests/payment-requests.router";
+import type { PdfToolsRouter } from "../pdf-tools/pdf-tools.router";
 import type { ProductsRouter } from "../products/products.router";
 import type { PurchaseOrdersRouter } from "../purchase-orders/purchase-orders.router";
 import type { QuotationsRouter } from "../quotations/quotations.router";
@@ -1918,6 +1920,31 @@ const appRouter = t.router({
     deleteDocument: publicProcedure
       .input(paymentRequestDocumentInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PaymentRequestsRouter["deleteDocument"]>>)
+    }),
+  pdfTools: t.router({
+    capabilities: publicProcedure
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["capabilities"]>>),
+    list: publicProcedure
+      .input(pdfToolListInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["list"]>>),
+    rename: publicProcedure
+      .input(pdfToolRenameInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["rename"]>>),
+    delete: publicProcedure
+      .input(pdfToolFileInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["delete"]>>),
+    sendToToolbox: publicProcedure
+      .input(pdfToolSendInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["sendToToolbox"]>>),
+    getEditSession: publicProcedure
+      .input(pdfToolFileInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["getEditSession"]>>),
+    saveEdits: publicProcedure
+      .input(pdfToolSaveEditsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["saveEdits"]>>),
+    saveBack: publicProcedure
+      .input(pdfToolFileInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["saveBack"]>>)
     }),
   products: t.router({
     saveCategoryCatalog: publicProcedure

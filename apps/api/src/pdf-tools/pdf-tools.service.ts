@@ -1,0 +1,411 @@
+import type { Db, Prisma } from "@crm/db";
+import {
+	PDF_EDIT_MAX_IMAGE_BYTES,
+	PDF_EDIT_MAX_TOTAL_IMAGE_BYTES,
+	pdfEditDocument,
+	pdfToolAttachmentKind,
+	type pdfToolListInput,
+	type pdfToolSaveEditsInput,
+	type pdfToolSendInput,
+} from "@crm/db/pdf-tools-contracts";
+import { isTransactionWriteConflict } from "@crm/db/transaction-conflict";
+import { WORKSPACE_ID } from "@crm/db/workspace";
+import { Inject, Injectable } from "@nestjs/common";
+import type { z } from "zod";
+import {
+	customerDocumentStorageRoot,
+	deleteCustomerDocumentStorage,
+} from "../companies/customer-document-storage";
+import { requireWorkspaceRole } from "../crm/access";
+import { InjectDatabase } from "../database/database.constants";
+import { PDF_ENGINE, type PdfEngine } from "./pdf-engine.port";
+import { pdfSource, savePdfAttachment } from "./pdf-tool-sources";
+import {
+	externalFailure,
+	PDF_TOOL_MAX_BYTES,
+	PDF_TOOL_MAX_PAGES,
+	PdfToolFailure,
+	pdfStorageRoot,
+	readPdf,
+	requirePdfStorage,
+	storePdf,
+	type StoredPdf,
+} from "./pdf-tool-storage";
+
+type Tx = Prisma.TransactionClient;
+const metadata = {
+	id: true,
+	name: true,
+	contentType: true,
+	byteSize: true,
+	pageCount: true,
+	sha256: true,
+	sourceKind: true,
+	attachmentKind: true,
+	sourceDocumentId: true,
+	sourceSha256: true,
+	parentId: true,
+	lastUsedAt: true,
+	createdAt: true,
+} satisfies Prisma.PdfToolFileSelect;
+type Metadata = Prisma.PdfToolFileGetPayload<{ select: typeof metadata }>;
+function present(row: Metadata) {
+	return { ...row, byteSize: Number(row.byteSize) };
+}
+function owned(ownerId: string) {
+	return { ownerId, organizationId: WORKSPACE_ID, deletedAt: null };
+}
+async function fileFor(tx: Tx, ownerId: string, id: string) {
+	const row = await tx.pdfToolFile.findFirst({
+		where: { ...owned(ownerId), id },
+		select: { ...metadata, storageKey: true },
+	});
+	if (!row) throw new PdfToolFailure("FILE_NOT_FOUND");
+	return row;
+}
+function attachmentRoot() {
+	const root = customerDocumentStorageRoot();
+	if (!root) throw new PdfToolFailure("PDF_TOOL_DISABLED");
+	return root;
+}
+async function touch(tx: Tx, ownerId: string, id: string) {
+	const { count } = await tx.pdfToolFile.updateMany({
+		where: { id, ...owned(ownerId) },
+		data: { lastUsedAt: new Date() },
+	});
+	if (!count) throw new PdfToolFailure("FILE_NOT_FOUND");
+}
+@Injectable()
+export class PdfToolsService {
+	constructor(
+		@InjectDatabase() private readonly db: Db,
+		@Inject(PDF_ENGINE) private readonly engine: PdfEngine,
+	) {}
+	async capabilities() {
+		const enabled = !!pdfStorageRoot();
+		return {
+			enabled,
+			editingEnabled:
+				enabled && !!(await this.engine.loadCjkFont().catch(() => null)),
+			maxBytes: PDF_TOOL_MAX_BYTES,
+			maxPages: PDF_TOOL_MAX_PAGES,
+		};
+	}
+	private async transaction<T>(userId: string, run: (tx: Tx) => Promise<T>) {
+		requirePdfStorage();
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await this.db.$transaction(
+					async (tx) => {
+						await requireWorkspaceRole(tx, userId).catch((error) => {
+							throw externalFailure(error, "SOURCE_FORBIDDEN");
+						});
+						return run(tx);
+					},
+					{ isolationLevel: "Serializable" },
+				);
+			} catch (error) {
+				if (attempt >= 4 || !isTransactionWriteConflict(error)) throw error;
+			}
+		}
+	}
+	private async inspect(bytes: Uint8Array) {
+		if (bytes.byteLength > PDF_TOOL_MAX_BYTES)
+			throw new PdfToolFailure("PDF_TOO_LARGE");
+		if (Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-")
+			throw new PdfToolFailure("NOT_A_PDF");
+		const inspection = await this.engine.inspectPdf(bytes).catch((error) => {
+			throw externalFailure(error, "PDF_DAMAGED");
+		});
+		if (inspection.encrypted) throw new PdfToolFailure("PDF_ENCRYPTED");
+		if (inspection.pageCount > PDF_TOOL_MAX_PAGES)
+			throw new PdfToolFailure("TOO_MANY_PAGES");
+		if (!Number.isInteger(inspection.pageCount) || inspection.pageCount < 1)
+			throw new PdfToolFailure("PDF_DAMAGED");
+		return inspection;
+	}
+	async upload(userId: string, file: StoredPdf & { name: string }) {
+		const root = requirePdfStorage();
+		try {
+			const bytes = await readPdf(
+				root,
+				{ ...file, byteSize: BigInt(file.byteSize) },
+				"FILE_NOT_FOUND",
+			);
+			const { pageCount } = await this.inspect(bytes);
+			return await this.transaction(userId, async (tx) =>
+				present(
+					await tx.pdfToolFile.create({
+						data: {
+							...owned(userId),
+							storageKey: file.storageKey,
+							sha256: file.sha256,
+							byteSize: file.byteSize,
+							name: file.name,
+							contentType: "application/pdf",
+							pageCount,
+							sourceKind: "upload",
+						},
+						select: metadata,
+					}),
+				),
+			);
+		} catch (error) {
+			await deleteCustomerDocumentStorage(root, file.storageKey);
+			throw error;
+		}
+	}
+	async list(userId: string, input: z.output<typeof pdfToolListInput>) {
+		return this.transaction(userId, async (tx) => {
+			const rows = await tx.pdfToolFile.findMany({
+				where: {
+					...owned(userId),
+					id: input.cursor ? { lt: input.cursor } : undefined,
+				},
+				select: metadata,
+				orderBy: { id: "desc" },
+				take: input.limit + 1,
+			});
+			const items = rows.slice(0, input.limit).map(present);
+			return {
+				items,
+				nextCursor:
+					rows.length > input.limit ? (items.at(-1)?.id ?? null) : null,
+			};
+		});
+	}
+	async rename(userId: string, id: string, name: string) {
+		return this.transaction(userId, async (tx) => {
+			await fileFor(tx, userId, id);
+			return present(
+				await tx.pdfToolFile.update({
+					where: { id, ...owned(userId) },
+					data: { name },
+					select: metadata,
+				}),
+			);
+		});
+	}
+	async delete(userId: string, id: string) {
+		const root = requirePdfStorage();
+		const file = await this.transaction(userId, async (tx) => {
+			const row = await fileFor(tx, userId, id);
+			await tx.pdfToolFile.update({
+				where: { id, ...owned(userId) },
+				data: { deletedAt: new Date() },
+			});
+			return row;
+		});
+		await this.purge(root, file);
+		return { id };
+	}
+	async download(userId: string, id: string) {
+		const root = requirePdfStorage();
+		const file = await this.transaction(userId, (tx) =>
+			fileFor(tx, userId, id),
+		);
+		const bytes = await readPdf(root, file, "FILE_NOT_FOUND");
+		const current = await this.transaction(userId, async (tx) => {
+			await touch(tx, userId, id);
+			const row = await fileFor(tx, userId, id);
+			if (row.parentId)
+				await tx.pdfToolFile.updateMany({
+					where: { ...owned(userId), id: row.parentId },
+					data: { lastUsedAt: new Date() },
+				});
+			return row;
+		});
+		return { bytes, name: current.name };
+	}
+	async getEditSession(userId: string, id: string) {
+		return this.transaction(userId, async (tx) => {
+			await touch(tx, userId, id);
+			const file = await tx.pdfToolFile.findFirstOrThrow({
+				where: { id, ...owned(userId) },
+				select: { sourceKind: true, parentId: true, sha256: true, edits: true },
+			});
+			if (file.sourceKind !== "edit")
+				return { fileId: id, sha256: file.sha256, elements: [] };
+			if (!file.parentId) throw new PdfToolFailure("FILE_NOT_FOUND");
+			await touch(tx, userId, file.parentId);
+			const parent = await fileFor(tx, userId, file.parentId);
+			return {
+				fileId: parent.id,
+				sha256: parent.sha256,
+				elements: pdfEditDocument.parse(file.edits).elements,
+			};
+		});
+	}
+	async sendToToolbox(
+		userId: string,
+		input: z.output<typeof pdfToolSendInput>,
+	) {
+		const root = requirePdfStorage();
+		const resolve = (tx: Tx) =>
+			pdfSource(tx, userId, input.kind, input.documentId);
+		const source = await this.transaction(userId, resolve);
+		const bytes = await readPdf(attachmentRoot(), source, "SOURCE_GONE");
+		const { pageCount } = await this.inspect(bytes);
+		return storePdf(root, bytes, (file) =>
+			this.transaction(userId, async (tx) => {
+				const current = await resolve(tx);
+				if (
+					current.sha256 !== file.sha256 ||
+					current.storageKey !== source.storageKey
+				)
+					throw new PdfToolFailure("FILE_CHANGED");
+				return present(
+					await tx.pdfToolFile.create({
+						data: {
+							...owned(userId),
+							...file,
+							name: current.name,
+							contentType: "application/pdf",
+							pageCount,
+							sourceKind: input.kind,
+							attachmentKind: input.kind,
+							sourceDocumentId: input.documentId,
+							sourceSha256: file.sha256,
+						},
+						select: metadata,
+					}),
+				);
+			}),
+		);
+	}
+	async saveEdits(
+		userId: string,
+		input: z.output<typeof pdfToolSaveEditsInput>,
+	) {
+		const root = requirePdfStorage();
+		const base = await this.transaction(userId, (tx) =>
+			fileFor(tx, userId, input.fileId),
+		);
+		if (base.sha256 !== input.baseSha256)
+			throw new PdfToolFailure("FILE_CHANGED");
+		const bytes = await readPdf(root, base, "FILE_NOT_FOUND");
+		let imageBytes = 0;
+		for (const element of input.edits.elements) {
+			if (element.page >= base.pageCount)
+				throw new PdfToolFailure("ELEMENT_OUT_OF_PAGE");
+			if (element.kind === "image") {
+				const data = element.dataUrl.slice(element.dataUrl.indexOf(",") + 1);
+				const size = Buffer.from(data, "base64").length;
+				imageBytes += size;
+				if (
+					!size ||
+					size > PDF_EDIT_MAX_IMAGE_BYTES ||
+					imageBytes > PDF_EDIT_MAX_TOTAL_IMAGE_BYTES
+				)
+					throw new PdfToolFailure("IMAGE_INVALID");
+			}
+		}
+		const fontBytes = await this.engine.loadCjkFont().catch((error) => {
+			throw externalFailure(error, "PDF_EDITING_UNAVAILABLE");
+		});
+		if (!fontBytes) throw new PdfToolFailure("PDF_EDITING_UNAVAILABLE");
+		const edited = await this.engine
+			.applyPdfEdits(bytes, input.edits, {
+				fontBytes,
+				acknowledgeSignatureLoss: input.acknowledgeSignatureLoss,
+				maxPages: PDF_TOOL_MAX_PAGES,
+			})
+			.catch((error) => {
+				throw externalFailure(error, "PDF_DAMAGED");
+			});
+		return storePdf(root, edited, (file) =>
+			this.transaction(userId, async (tx) => {
+				const current = await fileFor(tx, userId, input.fileId);
+				if (current.sha256 !== input.baseSha256)
+					throw new PdfToolFailure("FILE_CHANGED");
+				await touch(tx, userId, current.id);
+				return present(
+					await tx.pdfToolFile.create({
+						data: {
+							...owned(userId),
+							...file,
+							sourceKind: "edit",
+							parentId: current.id,
+							attachmentKind: current.attachmentKind,
+							sourceDocumentId: current.sourceDocumentId,
+							sourceSha256: current.sourceSha256,
+							pageCount: current.pageCount,
+							contentType: "application/pdf",
+							edits: input.edits,
+							name: current.name.replace(/\.pdf$/i, "") + "（已编辑）.pdf",
+						},
+						select: metadata,
+					}),
+				);
+			}),
+		);
+	}
+	async saveBack(userId: string, id: string) {
+		const root = requirePdfStorage();
+		const item = await this.transaction(userId, (tx) =>
+			fileFor(tx, userId, id),
+		);
+		const kind = pdfToolAttachmentKind.safeParse(item.attachmentKind);
+		const sourceId = item.sourceDocumentId;
+		if (!sourceId || !kind.success) throw new PdfToolFailure("SOURCE_GONE");
+		const bytes = await readPdf(root, item, "FILE_NOT_FOUND");
+		return storePdf(attachmentRoot(), bytes, (file) =>
+			this.transaction(userId, async (tx) => {
+				await touch(tx, userId, id);
+				const source = await pdfSource(
+					tx,
+					userId,
+					kind.data,
+					sourceId,
+					"update",
+				);
+				return savePdfAttachment(tx, userId, source, file);
+			}),
+		);
+	}
+	private async purge(root: string, row: { id: string; storageKey: string }) {
+		await deleteCustomerDocumentStorage(root, row.storageKey);
+		await this.db.pdfToolFile.deleteMany({
+			where: {
+				id: row.id,
+				storageKey: row.storageKey,
+				deletedAt: { not: null },
+			},
+		});
+	}
+	async cleanup(now = new Date()) {
+		const root = pdfStorageRoot();
+		if (!root) return;
+		const days = Number(process.env.PDF_TOOL_RETENTION_DAYS ?? 30);
+		const cutoff = new Date(now.getTime() - days * 86400000);
+		const expired = {
+			OR: [{ deletedAt: { not: null } }, { lastUsedAt: { lt: cutoff } }],
+		};
+		let firstFailure: unknown;
+		let cursor: string | undefined;
+		for (;;) {
+			const rows = await this.db.pdfToolFile.findMany({
+				where: { ...expired, id: cursor ? { gt: cursor } : undefined },
+				orderBy: { id: "asc" },
+				select: { id: true, storageKey: true },
+				take: 100,
+			});
+			for (const row of rows) {
+				const marked = await this.db.pdfToolFile.updateMany({
+					where: { id: row.id, ...expired },
+					data: { deletedAt: now },
+				});
+				if (marked.count) {
+					try {
+						await this.purge(root, row);
+					} catch (error) {
+						firstFailure ??= error;
+					}
+				}
+			}
+			if (rows.length < 100) break;
+			cursor = rows.at(-1)?.id;
+		}
+		if (firstFailure) throw firstFailure;
+	}
+}

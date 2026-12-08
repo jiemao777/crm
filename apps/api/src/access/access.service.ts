@@ -568,6 +568,8 @@ export class AccessService {
 		effective: Awaited<ReturnType<AccessService["effective"]>>,
 	): Promise<AccessContext | null> {
 		const [requestAlias, requestProcedure] = path.split(".");
+		if (requestAlias === "pdfTools")
+			return { userId, grants: effective.grants, scopes: {} };
 		if (requestAlias === "websiteInquiry") {
 			const procedures = mutation
 				? ["change", "saveSettings", "markReminderRead"]

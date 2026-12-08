@@ -2,6 +2,7 @@ import {
 	type CustomerDuplicateRejection,
 	customerDuplicateRejection,
 } from "@crm/db/customer-duplicate-policy";
+import { PDF_TOOL_ERROR_CODES } from "@crm/db/pdf-tools-contracts";
 import { ConflictException } from "@nestjs/common";
 import type { TRPCDefaultErrorShape, TRPCErrorFormatter } from "@trpc/server";
 import { CustomerImportDuplicateConflict } from "../companies/customer-import-duplicate-conflict";
@@ -71,7 +72,19 @@ type CrmErrorShape = Omit<TRPCDefaultErrorShape, "data"> & {
 export const formatTrpcError: TRPCErrorFormatter<object, CrmErrorShape> = ({
 	shape,
 	error,
+	path,
 }) => {
+	if (path?.startsWith("pdfTools.")) {
+		const message =
+			PDF_TOOL_ERROR_CODES.find((code) => code === shape.message) ??
+			(error.code === "UNAUTHORIZED" || error.code === "FORBIDDEN"
+				? "SOURCE_FORBIDDEN"
+				: error.code === "BAD_REQUEST"
+					? "PDF_DAMAGED"
+					: "PDF_TOOL_DISABLED");
+		const { stack, ...data } = shape.data;
+		return { ...shape, message, data };
+	}
 	const readable = readableInputError(shape.message, error.cause);
 	const result = readable ? { ...shape, message: readable } : shape;
 	if (error.code !== "CONFLICT" || !(error.cause instanceof ConflictException))

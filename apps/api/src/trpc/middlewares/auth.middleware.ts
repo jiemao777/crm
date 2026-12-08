@@ -54,6 +54,7 @@ export class AuthMiddleware implements TRPCMiddleware {
 			opts.path === "mailSharing.grantMessage" ||
 			opts.path.startsWith("customerRecycle.") ||
 			opts.path.startsWith("customerExportJobs.") ||
+			opts.path.startsWith("pdfTools.") ||
 			opts.path.startsWith("products.") ||
 			opts.path.startsWith("suppliers.") ||
 			opts.path.startsWith("partnerReviews.") ||

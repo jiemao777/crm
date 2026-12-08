@@ -30,6 +30,7 @@ import { MailPushModule } from "./mail-push/mail-push.module";
 import { MailSettingsModule } from "./mail-settings/mail-settings.module";
 import { PartnerReviewsModule } from "./partner-reviews/partner-reviews.module";
 import { PaymentRequestsModule } from "./payment-requests/payment-requests.module";
+import { PdfToolsModule } from "./pdf-tools/pdf-tools.module";
 import { ProductsModule } from "./products/products.module";
 import { PurchaseOrdersModule } from "./purchase-orders/purchase-orders.module";
 import { QuotationsModule } from "./quotations/quotations.module";
@@ -69,6 +70,7 @@ import { WorkspaceModule } from "./workspace/workspace.module";
 		PartnerReviewsModule,
 		PurchaseOrdersModule,
 		PaymentRequestsModule,
+		PdfToolsModule,
 		ReceiptsModule,
 		SamplesModule,
 		FinanceModule,
