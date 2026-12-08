@@ -2,6 +2,9 @@
 
 import {
 	PDF_TOOL_ERROR_CODES,
+	PDF_REDACT_DPI_DEFAULT,
+	PDF_REDACT_DPI_MIN,
+	PDF_REDACT_DPI_MAX,
 	PDF_EDIT_MAX_ELEMENTS,
 	type PdfEditDocumentInput,
 	type PdfEditElement,
@@ -16,6 +19,7 @@ import {
 	DialogTitle,
 } from "@crm/ui/components/dialog";
 import {
+	ShieldMinus,
 	Calendar,
 	Check,
 	CheckCheck,
@@ -44,13 +48,14 @@ import {
 	editorState,
 	imagesFit,
 	serializeEdits,
+	redactedPages,
 	type ImageAsset,
 	type Tool,
 } from "./editor-state";
-import { clamp, transformElement, type Point } from "./geometry";
+import { clamp, transformElement, type Point, type Size } from "./geometry";
 import { useLocalDraft } from "./local-draft";
 import { PageThumbnails, usePage, usePdf } from "./pdf-pages";
-import { DateFormat, Properties } from "./properties";
+import { DateFormat, NumberField, Properties } from "./properties";
 
 const tools = {
 	select: MousePointer2,
@@ -61,6 +66,7 @@ const tools = {
 	signature: PenLine,
 	image: ImageIcon,
 	whiteout: SquareDashed,
+	redact: ShieldMinus,
 	highlight: Highlighter,
 	rectangle: Square,
 	line: Minus,
@@ -73,8 +79,12 @@ export type PdfEditorProps = {
 	pdfUrl: string;
 	initialElements?: PdfEditElement[];
 	saving?: boolean;
+	redactionAvailable?: boolean;
 	draftKey?: string;
-	onSave: (edits: PdfEditDocumentInput) => void | Promise<void>;
+	onSave: (
+		edits: PdfEditDocumentInput,
+		redactDpi?: number,
+	) => void | Promise<void>;
 	onClose: () => void;
 };
 
@@ -92,6 +102,7 @@ function EditorSession({
 	pdfUrl,
 	initialElements = empty,
 	saving = false,
+	redactionAvailable = false,
 	draftKey,
 	onSave,
 	onClose,
@@ -146,12 +157,13 @@ function EditorSession({
 		setAsset(undefined);
 		if (next !== "select") setSelection(null);
 	}
-	function place(position: Point) {
+	function place(position: Point, bounds?: Size) {
 		if (!size || tool === "select" || busy) return;
 		if (state.elements.length >= PDF_EDIT_MAX_ELEMENTS) {
 			setError("pdfEditor.elementLimit");
 			return;
 		}
+		if (tool === "redact" && !redactionAvailable) return;
 		const element = createElement(
 			tool,
 			index,
@@ -165,7 +177,13 @@ function EditorSession({
 			setError("pdfEditor.imageLimit");
 			return;
 		}
-		dispatch({ type: "add", element });
+		dispatch({
+			type: "add",
+			element:
+				element.kind === "redact" && bounds
+					? { ...element, ...position, ...bounds }
+					: element,
+		});
 		setSelection(element.id);
 		setTool("select");
 		setAsset(undefined);
@@ -177,18 +195,30 @@ function EditorSession({
 	function close() {
 		if (!busy && (!dirty || window.confirm(t("pdfEditor.discard")))) onClose();
 	}
-	async function save() {
+	const [confirmRedaction, setConfirmRedaction] = useState(false);
+	const [redactDpi, setRedactDpi] = useState<number>(PDF_REDACT_DPI_DEFAULT);
+	const affectedPages = redactedPages(state.elements);
+	async function save(confirmed = false) {
 		if (busy || saveLock.current) return;
 		const edits = serializeEdits(state.elements);
 		if (!edits) {
 			setError("pdfEditor.invalid");
 			return;
 		}
+		if (affectedPages.length && !redactionAvailable) {
+			setError("pdfEditor.REDACTION_UNAVAILABLE");
+			return;
+		}
+		if (affectedPages.length && !confirmed) {
+			setConfirmRedaction(true);
+			return;
+		}
+		setConfirmRedaction(false);
 		saveLock.current = true;
 		setSubmitting(true);
 		setError(null);
 		try {
-			await onSave(edits);
+			await onSave(edits, affectedPages.length ? redactDpi : undefined);
 			setSaved(state.elements);
 			draft.clearSaved();
 		} catch (error) {
@@ -206,6 +236,7 @@ function EditorSession({
 		if (
 			busy ||
 			dialog ||
+			confirmRedaction ||
 			draft.pending ||
 			event.defaultPrevented ||
 			event.isComposing
@@ -274,6 +305,7 @@ function EditorSession({
 				</div>
 				<div className="flex items-center gap-1 overflow-x-auto">
 					{toolNames.map((name) => {
+						if (name === "redact" && !redactionAvailable) return null;
 						const Icon = tools[name];
 						const label = t(`pdfEditor.${name}`);
 						return (
@@ -281,6 +313,7 @@ function EditorSession({
 								key={name}
 								size="sm"
 								variant={tool === name ? "outline" : "ghost"}
+								title={name === "redact" ? t("pdfEditor.redactHint") : label}
 								aria-label={label}
 								aria-pressed={tool === name}
 								disabled={busy || !page}
@@ -395,6 +428,9 @@ function EditorSession({
 				<aside className="max-h-[28dvh] overflow-auto border-t p-3 sm:max-h-none sm:border-t-0 sm:border-l">
 					<fieldset disabled={busy} className="grid min-w-0 gap-3">
 						<legend>{t("pdfEditor.properties")}</legend>
+						{(tool === "redact" || selected?.kind === "redact") && (
+							<p>{t("pdfEditor.redactHint")}</p>
+						)}
 						{tool === "date" && (
 							<DateFormat date={new Date()} iso={iso} onChange={setIso} />
 						)}
@@ -411,7 +447,9 @@ function EditorSession({
 								{t(
 									tool === "select"
 										? "pdfEditor.chooseElement"
-										: "pdfEditor.place",
+										: tool === "redact"
+											? "pdfEditor.redactDraw"
+											: "pdfEditor.place",
 								)}
 							</p>
 						)}
@@ -429,6 +467,43 @@ function EditorSession({
 						setDialog(null);
 					}}
 				/>
+			)}
+			{confirmRedaction && (
+				<Dialog open onOpenChange={setConfirmRedaction}>
+					<DialogContent showCloseButton={false} scrollable>
+						<DialogTitle>{t("pdfEditor.redactConfirm")}</DialogTitle>
+						<DialogDescription>{t("pdfEditor.redactHint")}</DialogDescription>
+						<ul>
+							{affectedPages.map((page) => (
+								<li key={page}>{t("pdfEditor.redactPage", { page })}</li>
+							))}
+						</ul>
+						<NumberField
+							label={t("pdfEditor.redactDpi")}
+							integer
+							value={redactDpi}
+							min={PDF_REDACT_DPI_MIN}
+							max={PDF_REDACT_DPI_MAX}
+							step={1}
+							onChange={setRedactDpi}
+						/>
+						<DialogFooter>
+							<Button
+								variant="outline"
+								aria-label={t("common.cancel")}
+								onClick={() => setConfirmRedaction(false)}
+							>
+								{t("common.cancel")}
+							</Button>
+							<Button
+								aria-label={t("common.confirm")}
+								onClick={() => void save(true)}
+							>
+								{t("common.confirm")}
+							</Button>
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
 			)}
 			{draft.pending && (
 				<Dialog

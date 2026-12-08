@@ -1,4 +1,9 @@
 import type { PdfEditElement } from "@crm/db/pdf-tools-contracts";
+import {
+	RedactionMark,
+	RedactionSurface,
+	RedactionOutline,
+} from "@crm/ui/components/pdf-page-grid";
 import type { PDFPageProxy } from "pdfjs-dist";
 import {
 	useRef,
@@ -10,7 +15,9 @@ import {
 import { useLanguage } from "@/lib/i18n";
 import type { Tool } from "./editor-state";
 import {
+	clamp,
 	elementBox,
+	type Box,
 	screenSize,
 	screenToDisplay,
 	transformElement,
@@ -47,7 +54,12 @@ export function arrowDelta(
 }
 
 function Content({ element }: { element: PdfEditElement }) {
+	const { t } = useLanguage();
 	switch (element.kind) {
+		case "redact":
+			return (
+				<RedactionMark color={element.color} label={t("pdfEditor.redact")} />
+			);
 		case "text":
 			return (
 				<span
@@ -177,7 +189,7 @@ export function EditLayer({
 	tool: Tool;
 	disabled: boolean;
 	onSelect: (id: string | null) => void;
-	onPlace: (point: Point) => void;
+	onPlace: (point: Point, bounds?: Size) => void;
 	onReplace: (element: PdfEditElement) => void;
 	onEditText: (id: string) => void;
 }) {
@@ -185,9 +197,14 @@ export function EditLayer({
 	const surface = useRef<HTMLDivElement>(null);
 	const gesture = useRef<Gesture | null>(null);
 	const [preview, setPreview] = useState<PdfEditElement | null>(null);
-	const displayed = elements.map((el) =>
-		preview?.id === el.id ? preview : el,
-	);
+	const [drawing, setDrawing] = useState<Box | null>(null);
+	const start = useRef<{ point: Point; pointer: number } | null>(null);
+	const skipClick = useRef(false);
+	const ordered = [
+		...elements.filter((el) => el.kind === "redact"),
+		...elements.filter((el) => el.kind !== "redact"),
+	];
+	const displayed = ordered.map((el) => (preview?.id === el.id ? preview : el));
 	const active = displayed.find((el) => el.id === selected);
 	const screen = screenSize(size, scale);
 	const pageLabel = t("pdfEditor.page", { page: page.pageNumber });
@@ -198,6 +215,19 @@ export function EditLayer({
 			{ x: bounds.left, y: bounds.top },
 			scale,
 		);
+	}
+	function drawnBox(event: PointerEvent) {
+		const origin = start.current;
+		if (!origin || origin.pointer !== event.pointerId) return null;
+		const cursor = point(event.clientX, event.clientY);
+		const x = clamp(cursor.x, 0, size.width),
+			y = clamp(cursor.y, 0, size.height);
+		return {
+			x: Math.min(origin.point.x, x),
+			y: Math.min(origin.point.y, y),
+			width: Math.abs(x - origin.point.x),
+			height: Math.abs(y - origin.point.y),
+		};
 	}
 	function begin(
 		event: PointerEvent<HTMLElement>,
@@ -238,6 +268,9 @@ export function EditLayer({
 			style={screen}
 			tabIndex={0}
 			aria-label={pageLabel}
+			onPointerDownCapture={() => {
+				skipClick.current = false;
+			}}
 			onPointerMove={(e) => update(e, false)}
 			onPointerUp={(e) => update(e, true)}
 			onLostPointerCapture={() => {
@@ -245,7 +278,7 @@ export function EditLayer({
 				setPreview(null);
 			}}
 			onClick={(event) => {
-				if (disabled) return;
+				if (disabled || skipClick.current) return;
 				if (tool === "select") onSelect(null);
 				else onPlace(point(event.clientX, event.clientY));
 			}}
@@ -325,6 +358,40 @@ export function EditLayer({
 						</div>
 					);
 				})}
+				{tool === "redact" && !disabled && (
+					<RedactionSurface
+						onPointerDown={(event) => {
+							if (event.button !== 0 || start.current) return;
+							event.currentTarget.setPointerCapture(event.pointerId);
+							start.current = {
+								point: point(event.clientX, event.clientY),
+								pointer: event.pointerId,
+							};
+						}}
+						onPointerMove={(event) => {
+							if (start.current) setDrawing(drawnBox(event));
+						}}
+						onPointerUp={(event) => {
+							const box = drawnBox(event);
+							if (!box || !start.current) return;
+							skipClick.current = true;
+							onPlace(
+								box,
+								box.width * scale >= 2 && box.height * scale >= 2
+									? { width: box.width, height: box.height }
+									: undefined,
+							);
+							start.current = null;
+							setDrawing(null);
+						}}
+						onLostPointerCapture={() => {
+							start.current = null;
+							setDrawing(null);
+						}}
+					>
+						{drawing && <RedactionOutline {...drawing} />}
+					</RedactionSurface>
+				)}
 				{active &&
 					tool === "select" &&
 					grips(active).map(([handle, x, y]) => (

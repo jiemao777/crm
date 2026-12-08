@@ -82,6 +82,16 @@ export const pdfEditLine = z.object({
 	strokeWidth: strokeWidth.default(1.5),
 });
 
+export const pdfEditRedact = z.object({
+	...box,
+	kind: z.literal("redact"),
+	color: color.default("#ffffff"),
+});
+
+export const PDF_REDACT_DPI_DEFAULT = 200;
+export const PDF_REDACT_DPI_MIN = 100;
+export const PDF_REDACT_DPI_MAX = 300;
+
 export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditText,
 	pdfEditMark,
@@ -90,6 +100,7 @@ export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditHighlight,
 	pdfEditRectangle,
 	pdfEditLine,
+	pdfEditRedact,
 ]);
 
 export const pdfEditDocument = z.object({
@@ -108,6 +119,8 @@ export const PDF_TOOL_SOURCE_KINDS = [
 	"supplierDocument",
 	"paymentRequestDocument",
 	"edit",
+	"organize",
+	"split",
 ] as const;
 export type PdfToolSourceKind = (typeof PDF_TOOL_SOURCE_KINDS)[number];
 
@@ -131,7 +144,98 @@ export const pdfToolSaveEditsInput = z.object({
 	baseSha256: sha256,
 	edits: pdfEditDocument,
 	acknowledgeSignatureLoss: z.boolean().default(false),
+	redactDpi: z
+		.number()
+		.int()
+		.min(PDF_REDACT_DPI_MIN)
+		.max(PDF_REDACT_DPI_MAX)
+		.default(PDF_REDACT_DPI_DEFAULT),
 });
+
+export const PDF_PAGE_PLAN_MAX_SOURCES = 20;
+export const PDF_PAGE_PLAN_MAX_PAGES = 2000;
+export const PDF_SPLIT_MAX_PARTS = 50;
+
+const rotation = z.union([
+	z.literal(0),
+	z.literal(90),
+	z.literal(180),
+	z.literal(270),
+]);
+
+export const pdfPagePlanSource = z.object({
+	fileId,
+	sha256,
+});
+
+export const pdfPagePlanPage = z.discriminatedUnion("type", [
+	z.object({
+		type: z.literal("source"),
+		source: z
+			.number()
+			.int()
+			.min(0)
+			.max(PDF_PAGE_PLAN_MAX_SOURCES - 1),
+		page: pageIndex,
+		rotate: rotation.default(0),
+	}),
+	z.object({
+		type: z.literal("blank"),
+		width: length,
+		height: length,
+	}),
+]);
+
+export const pdfWatermark = z.object({
+	text: z.string().trim().min(1).max(100),
+	fontSize: z.number().min(8).max(200).default(48),
+	color: color.default("#888888"),
+	opacity: opacity.default(0.2),
+	angle: z.number().min(-90).max(90).default(45),
+});
+
+export const PDF_PAGE_NUMBER_FORMATS = [
+	"n",
+	"n_of_total",
+	"chinese_n_of_total",
+] as const;
+
+export const pdfPageNumbers = z.object({
+	format: z.enum(PDF_PAGE_NUMBER_FORMATS).default("chinese_n_of_total"),
+	position: z
+		.enum(["bottom-center", "bottom-right", "top-right"])
+		.default("bottom-center"),
+	fontSize: z.number().min(6).max(36).default(10),
+	startAt: z.number().int().min(1).max(100_000).default(1),
+});
+
+export const pdfToolPagePlanInput = z.object({
+	sources: z.array(pdfPagePlanSource).min(1).max(PDF_PAGE_PLAN_MAX_SOURCES),
+	pages: z.array(pdfPagePlanPage).min(1).max(PDF_PAGE_PLAN_MAX_PAGES),
+	watermark: pdfWatermark.optional(),
+	pageNumbers: pdfPageNumbers.optional(),
+	name: z.string().trim().min(1).max(200).optional(),
+	acknowledgeSignatureLoss: z.boolean().default(false),
+});
+
+export const pdfToolSplitInput = z.object({
+	fileId,
+	baseSha256: sha256,
+	ranges: z
+		.array(
+			z.object({
+				start: pageIndex,
+				end: pageIndex,
+			}),
+		)
+		.min(1)
+		.max(PDF_SPLIT_MAX_PARTS),
+});
+
+export type PdfPagePlanPage = z.infer<typeof pdfPagePlanPage>;
+export type PdfToolPagePlanInput = z.input<typeof pdfToolPagePlanInput>;
+export type PdfToolPagePlan = z.infer<typeof pdfToolPagePlanInput>;
+export type PdfToolSplitInput = z.input<typeof pdfToolSplitInput>;
 
 export const pdfToolRenameInput = z.object({
 	fileId,
@@ -160,5 +264,7 @@ export const PDF_TOOL_ERROR_CODES = [
 	"IMAGE_INVALID",
 	"SOURCE_FORBIDDEN",
 	"SOURCE_GONE",
+	"PAGE_PLAN_INVALID",
+	"REDACTION_UNAVAILABLE",
 ] as const;
 export type PdfToolErrorCode = (typeof PDF_TOOL_ERROR_CODES)[number];

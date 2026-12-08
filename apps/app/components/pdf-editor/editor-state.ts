@@ -106,6 +106,14 @@ export function serializeEdits(elements: PdfEditElement[]) {
 	return result.success ? result.data : null;
 }
 
+export function redactedPages(elements: PdfEditElement[]) {
+	return [
+		...new Set(
+			elements.filter((el) => el.kind === "redact").map((el) => el.page + 1),
+		),
+	].sort((a, b) => a - b);
+}
+
 export function dateText(date: Date, iso: boolean) {
 	const year = date.getFullYear();
 	const month = date.getMonth() + 1;
@@ -179,6 +187,7 @@ export function createElement(
 				dataUrl: asset.dataUrl,
 			};
 		}
+		case "redact":
 		case "whiteout":
 			return { ...box(110, 24), kind: tool, color: "#ffffff" };
 		case "highlight":
