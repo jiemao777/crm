@@ -248,3 +248,39 @@ test("every stable PDF tool error has a distinct Chinese message", () => {
 	expect(new Set(messages).size).toBe(PDF_TOOL_ERROR_CODES.length);
 	for (const message of messages) expect(message).toMatch(/[\u3400-\u9fff]/);
 });
+
+test("seals retain only the library reference and placement when resized and serialized", () => {
+	const page = { width: 180, height: 240 };
+	const element = createElement(
+		"seal",
+		0,
+		{ x: 30, y: 40 },
+		page,
+		"",
+		undefined,
+		{ id: "official", name: "合同章", width: 100, height: 50 },
+	);
+	expect(element).toMatchObject({
+		kind: "seal",
+		sealId: "official",
+		width: 120,
+		height: 60,
+	});
+	if (!element || element.kind !== "seal") throw new Error("印章创建失败");
+	const resized = transformElement(
+		{ ...element, rotation: 35, opacity: 0.5 },
+		"se",
+		{ x: 10, y: 10 },
+		page,
+	);
+	const saved = serializeEdits([resized]);
+	expect(saved?.elements[0]).toMatchObject({
+		kind: "seal",
+		sealId: "official",
+		width: 130,
+		height: 70,
+		rotation: 35,
+		opacity: 0.5,
+	});
+	expect(saved?.elements[0]).not.toHaveProperty("dataUrl");
+});

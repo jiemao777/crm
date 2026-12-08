@@ -1,5 +1,8 @@
 import {
 	pdfToolListInput,
+	pdfToolSealInput,
+	pdfToolSealCreateInput,
+	pdfToolSealRenameInput,
 	pdfToolSignatureInput,
 	pdfToolSignatureCreateInput,
 	pdfToolPagePlanInput,
@@ -32,8 +35,8 @@ export class PdfToolsRouter {
 		@Inject(PdfToolsService) private readonly service: PdfToolsService,
 	) {}
 	@Query()
-	capabilities() {
-		return this.service.capabilities();
+	capabilities(@Ctx() ctx: AuthedTrpcContext) {
+		return this.service.capabilities(ctx.user.id);
 	}
 	@Query({ input: pdfToolFileInput })
 	pageImages(
@@ -48,6 +51,38 @@ export class PdfToolsRouter {
 		@Input() input: z.infer<typeof pdfToolFileInput>,
 	) {
 		return this.service.formFields(ctx.user.id, input.fileId);
+	}
+	@Query()
+	"seals.list"(@Ctx() ctx: AuthedTrpcContext) {
+		return this.service.seals.list(ctx.user.id);
+	}
+	@Mutation({ input: pdfToolSealCreateInput })
+	"seals.create"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSealCreateInput>,
+	) {
+		return this.service.seals.create(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfToolSealRenameInput })
+	"seals.rename"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSealRenameInput>,
+	) {
+		return this.service.seals.rename(ctx.user.id, input.sealId, input.name);
+	}
+	@Mutation({ input: pdfToolSealInput })
+	"seals.delete"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSealInput>,
+	) {
+		return this.service.seals.remove(ctx.user.id, input.sealId);
+	}
+	@Query({ input: pdfToolListInput })
+	"seals.logs"(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolListInput>,
+	) {
+		return this.service.seals.logs(ctx.user.id, input);
 	}
 	@Query()
 	"signatures.list"(@Ctx() ctx: AuthedTrpcContext) {

@@ -59,6 +59,7 @@ export const ACCESS_ACTIONS = [
 	"bulk_followup",
 	"purge",
 	"manage_orders",
+	"use_company_seal",
 	"upload_attachment",
 	"delete_attachment",
 	"approve",
@@ -163,6 +164,7 @@ export const RESOURCE_ACTIONS: Record<AccessResource, readonly AccessAction[]> =
 			"manage_pool_groups",
 			"manage_recycle_bin",
 			"manage_orders",
+			"use_company_seal",
 		],
 		sales_order: [
 			"read",
@@ -212,6 +214,7 @@ export function validGrant(value: unknown): value is AccessGrant {
 			"manage_pool_groups",
 			"create_public_group_customer",
 			"manage_orders",
+			"use_company_seal",
 		].includes(grant.action) ||
 			grant.scope === "all") &&
 		((grant.resource !== "product" &&

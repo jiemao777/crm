@@ -1,4 +1,17 @@
 export const pdfToolsPhase4Messages = {
+	"pdfEditor.seal": { zh: "公司印章", en: "Company seal" },
+	"pdfEditor.SEAL_LIMIT": {
+		zh: "工作区印章数量已达上限，请先删除不用的印章。",
+		en: "The workspace seal library is full.",
+	},
+	"pdfEditor.SEAL_FORBIDDEN": {
+		zh: "你没有此项印章权限，请联系工作区管理员。",
+		en: "Ask your workspace administrator for seal access.",
+	},
+	"pdfEditor.SEAL_NOT_FOUND": {
+		zh: "印章已删除或不存在，请移除后重新选择。",
+		en: "This seal is unavailable. Remove it and select another.",
+	},
 	"pdfEditor.pendingRemoval": { zh: "将删除", en: "Marked for removal" },
 	"pdfEditor.useUploadedSignature": {
 		zh: "使用上传的签名",

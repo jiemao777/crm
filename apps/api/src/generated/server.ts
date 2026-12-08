@@ -102,7 +102,7 @@ import { mailboxAccountScopeInput, mailNotificationInput, desktopNotificationInp
 import { pendingListInput, pendingChangeInput, workListInput, workIdInput, workChangeInput } from "../mail-work/mail-work.service";
 import { partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
 import { paymentRequestListInput, paymentRequestDetailInput, paymentRequestOptionsInput, paymentRequestSaveInput, paymentRequestSubmitInput, paymentRequestTransitionInput, supplierPaymentInput, supplierPaymentVoidInput, paymentRequestDocumentInput } from "../payment-requests/payment-requests.contracts";
-import { pdfToolSignatureCreateInput, pdfToolSignatureInput, pdfToolListInput, pdfToolRenameInput, pdfToolFileInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput } from "@crm/db/pdf-tools-contracts";
+import { pdfToolSealCreateInput, pdfToolSealInput, pdfToolSealRenameInput, pdfToolSignatureCreateInput, pdfToolSignatureInput, pdfToolListInput, pdfToolRenameInput, pdfToolFileInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput } from "@crm/db/pdf-tools-contracts";
 import { productCategoryCatalogSaveInput, productCategoryCatalogReadInput } from "../products/product-categories.contracts";
 import { productVariantUpdateInput, productVariantsCreateInput, productVariantPreviewInput } from "../products/product-variants.contracts";
 import { productConfigurationVersionInput, productSpecificationValueDeleteInput, productSpecificationValueCreateInput, productSpecificationValueUpdateInput, productSpecificationUpdateInput, productSpecificationGroupUpdateInput, productSpecificationDefinition, productSpecificationGroupDefinition } from "../products/product-configuration.contracts";
@@ -1924,6 +1924,13 @@ const appRouter = t.router({
   pdfTools: t.router({
     pageImages: publicProcedure.input(pdfToolFileInput).query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["pageImages"]>>),
     formFields: publicProcedure.input(pdfToolFileInput).query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["formFields"]>>),
+    seals: t.router({
+      list: publicProcedure.query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["seals.list"]>>),
+      create: publicProcedure.input(pdfToolSealCreateInput).mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["seals.create"]>>),
+      rename: publicProcedure.input(pdfToolSealRenameInput).mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["seals.rename"]>>),
+      delete: publicProcedure.input(pdfToolSealInput).mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["seals.delete"]>>),
+      logs: publicProcedure.input(pdfToolListInput).query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["seals.logs"]>>)
+    }),
     signatures: t.router({
       list: publicProcedure.query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["signatures.list"]>>),
       create: publicProcedure.input(pdfToolSignatureCreateInput).mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["signatures.create"]>>),

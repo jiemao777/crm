@@ -5,6 +5,8 @@ import {
 } from "@crm/db/pdf-tools-contracts";
 import {
 	concatTransformationMatrix,
+	degrees,
+	type PDFImage,
 	type PDFPage,
 	popGraphicsState,
 	pushGraphicsState,
@@ -85,7 +87,10 @@ function drawText(
 function drawShape(
 	page: PDFPage,
 	height: number,
-	element: Exclude<PdfEditElement, { kind: "text" | "image" | "removeImage" }>,
+	element: Exclude<
+		PdfEditElement,
+		{ kind: "text" | "image" | "removeImage" | "seal" }
+	>,
 ) {
 	const ink = color(element.color);
 	if (element.kind === "line") {
@@ -154,6 +159,7 @@ export async function applyPdfEdits(
 		acknowledgeSignatureLoss: boolean;
 		maxPages: number;
 		redactDpi?: number;
+		sealImages?: ReadonlyMap<string, Uint8Array>;
 	},
 ): Promise<Uint8Array> {
 	const parsed = parseEdits(edits);
@@ -195,6 +201,7 @@ export async function applyPdfEdits(
 			)
 		: null;
 	const pages = doc.getPages();
+	const seals = new Map<string, PDFImage>();
 	const active = new Map<PDFPage, ReturnType<typeof pageGeometry>>();
 	try {
 		for (const element of elements) {
@@ -215,6 +222,26 @@ export async function applyPdfEdits(
 				throw new PdfToolError("ELEMENT_OUT_OF_PAGE");
 			if (element.kind === "text") {
 				if (textFont) drawText(page, height, element, textFont);
+			} else if (element.kind === "seal") {
+				let image = seals.get(element.sealId);
+				if (!image) {
+					const png = options.sealImages?.get(element.sealId);
+					if (!png) throw new PdfToolError("SEAL_NOT_FOUND");
+					image = await doc.embedPng(png);
+					seals.set(element.sealId, image);
+				}
+				const { width: w, height: h, rotation, opacity } = element;
+				const angle = (-rotation * Math.PI) / 180;
+				const cos = Math.cos(angle),
+					sin = Math.sin(angle);
+				page.drawImage(image, {
+					x: element.x + (w - w * cos + h * sin) / 2,
+					y: height - element.y - (h + w * sin + h * cos) / 2,
+					width: w,
+					height: h,
+					rotate: degrees(-rotation),
+					opacity,
+				});
 			} else if (element.kind === "image") {
 				const { image, totalBytes } = await embedImage(
 					doc,

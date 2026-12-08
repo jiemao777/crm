@@ -1,3 +1,10 @@
+import {
+	PdfToolSeals,
+	activeSeal,
+	requireSealAccess,
+	sealAccess,
+	sealRoot,
+} from "./pdf-tool-seals";
 import type { Db, Prisma } from "@crm/db";
 import {
 	PDF_TOOL_MAX_SIGNATURES,
@@ -18,6 +25,7 @@ import type { z } from "zod";
 import {
 	customerDocumentStorageRoot,
 	deleteCustomerDocumentStorage,
+	writeCustomerDocument,
 } from "../companies/customer-document-storage";
 import { requireWorkspaceRole } from "../crm/access";
 import { InjectDatabase } from "../database/database.constants";
@@ -109,11 +117,18 @@ export class PdfToolsService {
 		@InjectDatabase() private readonly db: Db,
 		@Inject(PDF_ENGINE) private readonly engine: PdfEngine,
 	) {}
-	async capabilities() {
+	readonly seals = new PdfToolSeals((userId, run) =>
+		this.transaction(userId, run),
+	);
+
+	async capabilities(userId?: string) {
 		const enabled = !!pdfStorageRoot();
 		const editingEnabled =
 			enabled && !!(await this.engine.loadCjkFont().catch(() => null));
 		return {
+			...(enabled && userId
+				? await this.transaction(userId, (tx) => sealAccess(tx, userId))
+				: { seals: false, manageSeals: false }),
 			enabled,
 			editingEnabled,
 			organize: enabled,
@@ -126,20 +141,31 @@ export class PdfToolsService {
 			maxPages: PDF_TOOL_MAX_PAGES,
 		};
 	}
-	private async transaction<T>(userId: string, run: (tx: Tx) => Promise<T>) {
+	private async transaction<T>(
+		userId: string,
+		run: (
+			tx: Tx,
+			onRollback: (cleanup: () => Promise<unknown>) => void,
+		) => Promise<T>,
+		timeout?: number,
+	) {
 		requirePdfStorage();
 		for (let attempt = 1; ; attempt++) {
+			let rollback: (() => Promise<unknown>) | undefined;
 			try {
 				return await this.db.$transaction(
 					async (tx) => {
 						await requireWorkspaceRole(tx, userId).catch((error) => {
 							throw externalFailure(error, "SOURCE_FORBIDDEN");
 						});
-						return run(tx);
+						return run(tx, (cleanup) => {
+							rollback = cleanup;
+						});
 					},
-					{ isolationLevel: "Serializable" },
+					{ isolationLevel: "Serializable", timeout },
 				);
 			} catch (error) {
+				await rollback?.();
 				if (attempt >= 4 || !isTransactionWriteConflict(error)) throw error;
 			}
 		}
@@ -340,10 +366,15 @@ export class PdfToolsService {
 			});
 			if (file.sourceKind !== "edit")
 				return { fileId: id, sha256: file.sha256, elements: [] };
+			const edits = pdfEditDocument.parse(file.edits);
+			if (
+				edits.elements.some((el) => el.kind === "seal") &&
+				!(await sealAccess(tx, userId)).seals
+			)
+				return { fileId: id, sha256: file.sha256, elements: [] };
 			if (!file.parentId) throw new PdfToolFailure("FILE_NOT_FOUND");
 			await touch(tx, userId, file.parentId);
 			const parent = await fileFor(tx, userId, file.parentId);
-			const edits = pdfEditDocument.parse(file.edits);
 			return {
 				fileId: parent.id,
 				sha256: parent.sha256,
@@ -403,9 +434,11 @@ export class PdfToolsService {
 		input: z.output<typeof pdfToolSaveEditsInput>,
 	) {
 		const root = requirePdfStorage();
-		const base = await this.transaction(userId, (tx) =>
-			fileFor(tx, userId, input.fileId),
-		);
+		const placements = input.edits.elements.filter((el) => el.kind === "seal");
+		const base = await this.transaction(userId, async (tx) => {
+			if (placements.length) await requireSealAccess(tx, userId, "seals");
+			return fileFor(tx, userId, input.fileId);
+		});
 		if (base.sha256 !== input.baseSha256)
 			throw new PdfToolFailure("FILE_CHANGED");
 		const bytes = await readPdf(root, base, "FILE_NOT_FOUND");
@@ -442,42 +475,97 @@ export class PdfToolsService {
 			input.edits.elements.some((e) => e.kind !== "removeImage")
 		)
 			throw new PdfToolFailure("PDF_EDITING_UNAVAILABLE");
-		const edited = await this.engine
-			.applyPdfEdits(bytes, input.edits, {
-				fontBytes,
-				redactDpi: input.redactDpi,
-				acknowledgeSignatureLoss: input.acknowledgeSignatureLoss,
-				maxPages: PDF_TOOL_MAX_PAGES,
-			})
-			.catch((error) => {
-				throw externalFailure(error, "PDF_DAMAGED");
-			});
-		return storePdf(root, edited, (file) =>
-			this.transaction(userId, async (tx) => {
-				const current = await fileFor(tx, userId, input.fileId);
-				if (current.sha256 !== input.baseSha256)
-					throw new PdfToolFailure("FILE_CHANGED");
-				await touch(tx, userId, current.id);
-				return present(
-					await tx.pdfToolFile.create({
-						data: {
-							...owned(userId),
-							...file,
-							sourceKind: "edit",
-							parentId: current.id,
-							attachmentKind: current.attachmentKind,
-							sourceDocumentId: current.sourceDocumentId,
-							sourceLabel: current.sourceLabel,
-							sourceSha256: current.sourceSha256,
-							pageCount: current.pageCount,
-							contentType: "application/pdf",
-							edits: input.edits,
-							name: current.name.replace(/\.pdf$/i, "") + "（已编辑）.pdf",
-						},
-						select: metadata,
-					}),
+		const render = (sealImages?: ReadonlyMap<string, Uint8Array>) =>
+			this.engine
+				.applyPdfEdits(bytes, input.edits, {
+					fontBytes,
+					sealImages,
+					redactDpi: input.redactDpi,
+					acknowledgeSignatureLoss: input.acknowledgeSignatureLoss,
+					maxPages: PDF_TOOL_MAX_PAGES,
+				})
+				.catch((error) => {
+					throw externalFailure(error, "PDF_DAMAGED");
+				});
+		const saveOutput = async (tx: Tx, file: StoredPdf) => {
+			const current = await fileFor(tx, userId, input.fileId);
+			if (current.sha256 !== input.baseSha256)
+				throw new PdfToolFailure("FILE_CHANGED");
+			await touch(tx, userId, current.id);
+			return present(
+				await tx.pdfToolFile.create({
+					data: {
+						...owned(userId),
+						...file,
+						sourceKind: "edit",
+						parentId: current.id,
+						attachmentKind: current.attachmentKind,
+						sourceDocumentId: current.sourceDocumentId,
+						sourceLabel: current.sourceLabel,
+						sourceSha256: current.sourceSha256,
+						pageCount: current.pageCount,
+						contentType: "application/pdf",
+						edits: input.edits,
+						name: current.name.replace(/\.pdf$/i, "") + "（已编辑）.pdf",
+					},
+					select: metadata,
+				}),
+			);
+		};
+		if (!placements.length) {
+			return storePdf(root, await render(), (file) =>
+				this.transaction(userId, (tx) => saveOutput(tx, file)),
+			);
+		}
+		return this.transaction(
+			userId,
+			async (tx, onRollback) => {
+				await requireSealAccess(tx, userId, "seals");
+				const images = new Map<string, Uint8Array>();
+				const names = new Map<string, string>();
+				for (const id of new Set(placements.map((el) => el.sealId))) {
+					const row = await activeSeal(tx, id);
+					images.set(id, await readPdf(sealRoot(), row, "SEAL_NOT_FOUND"));
+					names.set(id, row.name);
+				}
+				const rendered = await render(images);
+				if (rendered.byteLength > PDF_TOOL_MAX_BYTES)
+					throw new PdfToolFailure("PDF_TOO_LARGE");
+				await checkedSource(tx, userId, {
+					fileId: input.fileId,
+					sha256: input.baseSha256,
+				});
+				const staged = writeCustomerDocument(
+					root,
+					rendered,
+					PDF_TOOL_MAX_BYTES,
 				);
-			}),
+				onRollback(async () => {
+					const file = await staged;
+					await deleteCustomerDocumentStorage(root, file.storageKey);
+				});
+				const output = await saveOutput(tx, await staged);
+				const actor = await tx.user.findUniqueOrThrow({
+					where: { id: userId },
+					select: { name: true },
+				});
+				await tx.pdfToolSealLog.createMany({
+					data: placements.map((el) => ({
+						organizationId: WORKSPACE_ID,
+						actorId: userId,
+						actorName: actor.name,
+						sealId: el.sealId,
+						sealName: names.get(el.sealId)!,
+						sourceFileId: base.id,
+						sourceFileName: output.parent!.name,
+						outputFileId: output.id,
+						outputFileName: output.name,
+						pageNumber: el.page + 1,
+					})),
+				});
+				return output;
+			},
+			120000,
 		);
 	}
 	private async deriveFiles(

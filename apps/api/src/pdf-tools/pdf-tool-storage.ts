@@ -34,6 +34,9 @@ const status: Record<PdfToolErrorCode, number> = {
 	FORM_UNSUPPORTED: 400,
 	FORM_VALUE_INVALID: 400,
 	SIGNATURE_LIMIT: 409,
+	SEAL_LIMIT: 409,
+	SEAL_FORBIDDEN: 403,
+	SEAL_NOT_FOUND: 404,
 	SOURCE_FORBIDDEN: 403,
 	SOURCE_GONE: 404,
 };
@@ -68,7 +71,7 @@ export type StoredPdf = Awaited<ReturnType<typeof writeCustomerDocument>>;
 export async function readPdf(
 	root: string,
 	row: { storageKey: string; byteSize: bigint; sha256: string },
-	missing: "FILE_NOT_FOUND" | "SOURCE_GONE",
+	missing: "FILE_NOT_FOUND" | "SOURCE_GONE" | "SEAL_NOT_FOUND",
 ) {
 	if (row.byteSize > BigInt(PDF_TOOL_MAX_BYTES))
 		throw new PdfToolFailure("PDF_TOO_LARGE");

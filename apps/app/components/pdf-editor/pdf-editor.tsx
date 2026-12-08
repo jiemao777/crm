@@ -20,6 +20,7 @@ import {
 } from "@crm/ui/components/dialog";
 import {
 	ShieldMinus,
+	Stamp,
 	ImageMinus,
 	Calendar,
 	Check,
@@ -40,6 +41,7 @@ import {
 } from "lucide-react";
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 import { useLanguage, type TranslationKey } from "@/lib/i18n";
+import { SealPicker } from "./seal-library";
 import { AssetDialog } from "./asset-dialog";
 import { arrowDelta, EditLayer } from "./edit-layer";
 import {
@@ -51,6 +53,7 @@ import {
 	serializeEdits,
 	redactedPages,
 	type ImageAsset,
+	type SealAsset,
 	type Tool,
 } from "./editor-state";
 import { clamp, transformElement, type Point, type Size } from "./geometry";
@@ -77,6 +80,7 @@ const tools = {
 	check: Check,
 	cross: X,
 	signature: PenLine,
+	seal: Stamp,
 	image: ImageIcon,
 	removeImage: ImageMinus,
 	whiteout: SquareDashed,
@@ -104,6 +108,7 @@ export type PdfEditorProps = {
 	imageLoadError?: boolean;
 	refreshImages?: () => void;
 	library?: SignatureLibrary;
+	sealsAvailable?: boolean;
 	saving?: boolean;
 	redactionAvailable?: boolean;
 	draftKey?: string;
@@ -137,6 +142,7 @@ function EditorSession({
 	imageLoadError,
 	refreshImages,
 	library,
+	sealsAvailable,
 	saving = false,
 	redactionAvailable = false,
 	draftKey,
@@ -170,10 +176,16 @@ function EditorSession({
 	const size = page?.getViewport({ scale: 1 });
 	const [selection, setSelection] = useState<string | null>(null);
 	const selected = state.elements.find(
-		(el) => el.id === selection && el.page === index,
+		(el) =>
+			el.id === selection &&
+			el.page === index &&
+			(el.kind !== "seal" || sealsAvailable),
 	);
 	const [tool, setTool] = useState<Tool>("select");
-	const [dialog, setDialog] = useState<"image" | "signature" | null>(null);
+	const [dialog, setDialog] = useState<"image" | "signature" | "seal" | null>(
+		null,
+	);
+	const [seal, setSeal] = useState<SealAsset>();
 	const [asset, setAsset] = useState<ImageAsset>();
 	const [iso, setIso] = useState(false);
 	const [zoom, setZoom] = useState<number | null>(null);
@@ -200,7 +212,7 @@ function EditorSession({
 		setImageNotice(null);
 		setActiveField(null);
 		setError(null);
-		if (next === "image" || next === "signature") {
+		if (next === "image" || next === "signature" || next === "seal") {
 			setDialog(next);
 			return;
 		}
@@ -216,6 +228,7 @@ function EditorSession({
 			setError("pdfEditor.elementLimit");
 			return;
 		}
+		if (placing === "seal" && !sealsAvailable) return;
 		if (tool === "redact" && !redactionAvailable) return;
 		const element = createElement(
 			placing,
@@ -224,6 +237,7 @@ function EditorSession({
 			size,
 			tool === "date" ? dateText(new Date(), iso) : t("pdfEditor.text"),
 			savedSignature ?? asset,
+			seal,
 		);
 		if (!element) return;
 		if (element.kind === "image" && !imagesFit([...state.elements, element])) {
@@ -242,7 +256,9 @@ function EditorSession({
 		setAsset(undefined);
 		setError(null);
 	}
-	const pageElements = state.elements.filter((el) => el.page === index);
+	const pageElements = state.elements.filter(
+		(el) => el.page === index && (el.kind !== "seal" || sealsAvailable),
+	);
 	const pageImages = images?.pages.find((p) => p.page === index)?.images ?? [];
 	function pickImage(image: PageImage, confirmed = false) {
 		setImageNotice(null);
@@ -404,6 +420,7 @@ function EditorSession({
 				</div>
 				<div className="flex items-center gap-1 overflow-x-auto">
 					{toolNames.map((name) => {
+						if (name === "seal" && !sealsAvailable) return null;
 						if (name === "redact" && !redactionAvailable) return null;
 						if (name === "removeImage" && !removeImageAvailable) return null;
 						const Icon = tools[name];
@@ -647,7 +664,18 @@ function EditorSession({
 					)}
 				</aside>
 			</PageEditorLayout>
-			{dialog && (
+			{dialog === "seal" && sealsAvailable && (
+				<SealPicker
+					onClose={() => setDialog(null)}
+					onPick={(value) => {
+						setSeal(value);
+						setTool("seal");
+						setSelection(null);
+						setDialog(null);
+					}}
+				/>
+			)}
+			{(dialog === "image" || dialog === "signature") && (
 				<AssetDialog
 					signature={dialog === "signature"}
 					library={dialog === "signature" ? library : undefined}
@@ -761,7 +789,9 @@ function EditorSession({
 									if (draft.pending) {
 										dispatch({
 											type: "restore",
-											elements: draft.pending.elements,
+											elements: draft.pending.elements.filter(
+												(el) => el.kind !== "seal" || sealsAvailable,
+											),
 										});
 										setValues(draft.pending.formValues ?? initialFormValues);
 										setFlatten(draft.pending.flattenForm ?? initialFlattenForm);

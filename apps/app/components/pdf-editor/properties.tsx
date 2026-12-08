@@ -201,7 +201,17 @@ export function Properties({
 					onChange={(strokeWidth) => onChange({ ...element, strokeWidth })}
 				/>
 			)}
-			{element.kind === "highlight" && (
+			{element.kind === "seal" && (
+				<NumberField
+					label="旋转角度（度）"
+					min={-180}
+					max={180}
+					step={1}
+					value={element.rotation}
+					onChange={(rotation) => onChange({ ...element, rotation })}
+				/>
+			)}
+			{"opacity" in element && (
 				<NumberField
 					label={t("pdfEditor.opacity")}
 					min={0.05}

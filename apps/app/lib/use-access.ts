@@ -32,6 +32,7 @@ export function useAccess() {
 				resource !== "website_inquiry" &&
 				action !== "approve" &&
 				action !== "track" &&
+				action !== "use_company_seal" &&
 				action !== "manage_recycle_bin" &&
 				action !== "duplicate_search" &&
 				action !== "merge" &&

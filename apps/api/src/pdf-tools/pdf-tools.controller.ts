@@ -65,6 +65,21 @@ export class PdfToolsController {
 		);
 		response.send(bytes);
 	}
+	@Get("seals/:sealId")
+	async seal(
+		@Param("sealId") id: string,
+		@Session() session: UserSession<typeof auth> | null,
+		@Res() response: Response,
+	) {
+		if (!session?.user.id) throw new UnauthorizedException();
+		const { bytes, name } = await this.tools.seals.read(session.user.id, id);
+		setMailFileHeaders(
+			{ filename: name, mimeType: "image/png", size: bytes.length },
+			response,
+			true,
+		);
+		response.send(bytes);
+	}
 	@Get("files/:fileId")
 	async download(
 		@Param("fileId") fileId: string,
@@ -89,7 +104,7 @@ export class PdfToolsController {
 
 export function configurePdfEditBodyParser(app: NestExpressApplication) {
 	app.use(
-		/^\/api\/trpc\/(?:[^/,]+,)*pdfTools\.(?:saveEdits|organize|signatures\.create)(?:,[^/,]+)*$/,
+		/^\/api\/trpc\/(?:[^/,]+,)*pdfTools\.(?:saveEdits|organize|(?:signatures|seals)\.create)(?:,[^/,]+)*$/,
 		json({ limit: "18mb" }),
 	);
 }

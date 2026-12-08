@@ -2040,6 +2040,16 @@
 		}
 	},
 	"Organization": {
+		"pdfToolSeals": {
+			"model": "PdfToolSeal",
+			"list": true,
+			"optional": false
+		},
+		"pdfToolSealLogs": {
+			"model": "PdfToolSealLog",
+			"list": true,
+			"optional": false
+		},
 		"partnerReviewPolicy": {
 			"model": "PartnerReviewPolicy",
 			"list": false,
@@ -2222,6 +2232,20 @@
 		"results": {
 			"model": "PdfToolFile",
 			"list": true,
+			"optional": false
+		}
+	},
+	"PdfToolSeal": {
+		"organization": {
+			"model": "Organization",
+			"list": false,
+			"optional": false
+		}
+	},
+	"PdfToolSealLog": {
+		"organization": {
+			"model": "Organization",
+			"list": false,
 			"optional": false
 		}
 	},

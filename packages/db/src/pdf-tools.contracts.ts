@@ -50,6 +50,16 @@ export const pdfEditImage = z.object({
 		.regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/),
 });
 
+const sealId = z.string().trim().min(1).max(100);
+
+export const pdfEditSeal = z.strictObject({
+	...box,
+	kind: z.literal("seal"),
+	sealId,
+	rotation: z.number().min(-180).max(180).default(0),
+	opacity: opacity.default(1),
+});
+
 export const pdfEditWhiteout = z.object({
 	...box,
 	kind: z.literal("whiteout"),
@@ -102,6 +112,7 @@ export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditText,
 	pdfEditMark,
 	pdfEditImage,
+	pdfEditSeal,
 	pdfEditWhiteout,
 	pdfEditHighlight,
 	pdfEditRectangle,
@@ -190,6 +201,22 @@ export const pdfToolSignatureCreateInput = z.object({
 
 export const pdfToolSignatureInput = z.object({
 	signatureId: z.string().trim().min(1).max(100),
+});
+
+export const PDF_TOOL_MAX_SEALS = 20;
+export const PDF_TOOL_MAX_SEAL_BYTES = 512 * 1024;
+export const PDF_TOOL_MAX_SEAL_DIMENSION = 2000;
+const sealName = z.string().trim().min(1).max(50);
+export const pdfToolSealInput = z.object({ sealId });
+export const pdfToolSealRenameInput = pdfToolSealInput.extend({
+	name: sealName,
+});
+export const pdfToolSealCreateInput = z.object({
+	name: sealName,
+	dataUrl: z
+		.string()
+		.max(Math.ceil((PDF_TOOL_MAX_SEAL_BYTES * 4) / 3) + 64)
+		.regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/),
 });
 
 export const PDF_FORM_FIELD_TYPES = [
@@ -336,5 +363,8 @@ export const PDF_TOOL_ERROR_CODES = [
 	"FORM_UNSUPPORTED",
 	"FORM_VALUE_INVALID",
 	"SIGNATURE_LIMIT",
+	"SEAL_LIMIT",
+	"SEAL_FORBIDDEN",
+	"SEAL_NOT_FOUND",
 ] as const;
 export type PdfToolErrorCode = (typeof PDF_TOOL_ERROR_CODES)[number];

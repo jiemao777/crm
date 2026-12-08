@@ -28,6 +28,7 @@ import {
 	PageShellTitle,
 } from "@/components/page-shell";
 import { useCrmCache } from "@/lib/trpc/cache";
+import { SealLibraryManager } from "@/components/pdf-editor/seal-library";
 import { PdfEditor } from "@/components/pdf-editor/pdf-editor";
 import {
 	downloadPdf,
@@ -37,6 +38,7 @@ import {
 } from "@/components/pdf-editor/pdf-tool-client";
 import { pdfToolErrorMessage } from "@/components/pdf-editor/pdf-tool-errors";
 import { PdfUpload } from "@/components/pdf-editor/pdf-upload";
+import { useAccess } from "@/lib/use-access";
 import { useLanguage } from "@/lib/i18n";
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
 
@@ -58,6 +60,7 @@ type EditSession = {
 export default function PdfToolsPage() {
 	const { t, language, locale } = useLanguage();
 	const capabilities = usePdfCapabilities();
+	const access = useAccess();
 	const trpc = useTRPC();
 	const client = useTRPCClient();
 	const api = client.pdfTools;
@@ -144,7 +147,10 @@ export default function PdfToolsPage() {
 				setEditingUnavailable(true);
 				void capabilities.refetch();
 			}
-			if (cause instanceof Error && cause.message === "REDACTION_UNAVAILABLE")
+			if (
+				cause instanceof Error &&
+				["REDACTION_UNAVAILABLE", "SEAL_FORBIDDEN"].includes(cause.message)
+			)
 				void capabilities.refetch();
 			throw cause;
 		}
@@ -162,6 +168,9 @@ export default function PdfToolsPage() {
 	if (session)
 		return (
 			<PdfEditor
+				sealsAvailable={
+					available.seals && access.can("settings", "use_company_seal")
+				}
 				redactionAvailable={available.redaction}
 				fileName={session.name}
 				pdfUrl={fileUrl(session.fileId) + "?preview=1"}
@@ -238,6 +247,10 @@ export default function PdfToolsPage() {
 			<PageShellHeader>
 				<PageShellTitle>{t("nav.pdfTools")}</PageShellTitle>
 			</PageShellHeader>
+			{available.manageSeals &&
+				["admin", "owner"].includes(access.permission?.systemRole ?? "") && (
+					<SealLibraryManager />
+				)}
 			<PdfUpload maxBytes={capabilities.data.maxBytes} onUploaded={refresh} />
 			<Card>
 				<CardHeader>
@@ -380,7 +393,11 @@ export default function PdfToolsPage() {
 																setSession({
 																	...base,
 																	name: file.name,
-																	draftKey: file.id,
+																	draftKey:
+																		file.sourceKind === "edit" &&
+																		base.fileId === file.id
+																			? file.id + ":output"
+																			: file.id,
 																});
 															})
 														}

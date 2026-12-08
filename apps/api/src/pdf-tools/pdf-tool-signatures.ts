@@ -26,11 +26,19 @@ export function signatureOwner(ownerId: string) {
 export function signatureImage(input: { name: string; dataUrl: string }) {
 	const parsed = pdfToolSignatureCreateInput.safeParse(input);
 	if (!parsed.success) throw new PdfToolFailure("IMAGE_INVALID");
-	const encoded = parsed.data.dataUrl.slice("data:image/png;base64,".length);
+	return validatedPng(parsed.data, PDF_TOOL_MAX_SIGNATURE_BYTES, 2000);
+}
+
+export function validatedPng(
+	input: { name: string; dataUrl: string },
+	maxBytes: number,
+	maxDimension: number,
+) {
+	const encoded = input.dataUrl.slice("data:image/png;base64,".length);
 	const bytes = Buffer.from(encoded, "base64");
 	try {
 		if (
-			bytes.length > PDF_TOOL_MAX_SIGNATURE_BYTES ||
+			bytes.length > maxBytes ||
 			bytes.toString("base64").replace(/=+$/, "") !==
 				encoded.replace(/=+$/, "") ||
 			!bytes
@@ -41,10 +49,11 @@ export function signatureImage(input: { name: string; dataUrl: string }) {
 			throw new Error();
 		const width = bytes.readUInt32BE(16),
 			height = bytes.readUInt32BE(20);
-		if (!width || !height || Math.max(width, height) > 2000) throw new Error();
+		if (!width || !height || Math.max(width, height) > maxDimension)
+			throw new Error();
 		const decoded = PNG.sync.read(bytes);
 		if (decoded.width !== width || decoded.height !== height) throw new Error();
-		return { bytes, width, height, name: parsed.data.name };
+		return { bytes, width, height, name: input.name };
 	} catch {
 		throw new PdfToolFailure("IMAGE_INVALID");
 	}

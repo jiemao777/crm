@@ -27,6 +27,7 @@ import {
 	type Point,
 	type Size,
 } from "./geometry";
+import { sealUrl } from "./seal-library";
 import { PageCanvas } from "./pdf-pages";
 
 type Grip = Exclude<Handle, "move">;
@@ -75,6 +76,22 @@ function Content({ element }: { element: PdfEditElement }) {
 				>
 					{element.text}
 				</span>
+			);
+		case "seal":
+			return (
+				<img
+					src={sealUrl(element.sealId)}
+					alt={t("pdfEditor.seal")}
+					draggable={false}
+					width={element.width}
+					height={element.height}
+					style={{
+						width: element.width,
+						height: element.height,
+						opacity: element.opacity,
+						transform: `rotate(${element.rotation}deg)`,
+					}}
+				/>
 			);
 		case "image":
 			return (

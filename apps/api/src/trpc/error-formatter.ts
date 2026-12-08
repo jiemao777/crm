@@ -92,7 +92,8 @@ export const formatTrpcError: TRPCErrorFormatter<object, CrmErrorShape> = ({
 				: error.code === "BAD_REQUEST"
 					? invalidField
 						? "FORM_VALUE_INVALID"
-						: path === "pdfTools.signatures.create"
+						: path === "pdfTools.signatures.create" ||
+								path === "pdfTools.seals.create"
 							? "IMAGE_INVALID"
 							: "PDF_DAMAGED"
 					: "PDF_TOOL_DISABLED");

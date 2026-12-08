@@ -65,6 +65,28 @@ export function intersectsPage(
 	height: number,
 ) {
 	if (width <= 0 || height <= 0) return false;
+	if (element.kind === "seal" && element.rotation !== 0) {
+		const angle = (element.rotation * Math.PI) / 180;
+		const cos = Math.cos(angle),
+			sin = Math.sin(angle);
+		const dx = element.x + element.width / 2 - width / 2;
+		const dy = element.y + element.height / 2 - height / 2;
+		const axes = [
+			[1, 0],
+			[0, 1],
+			[cos, sin],
+			[-sin, cos],
+		] as const;
+		return axes.every(([ax, ay]) => {
+			const centers = Math.abs(dx * ax + dy * ay);
+			const pageRadius = (width * Math.abs(ax) + height * Math.abs(ay)) / 2;
+			const sealRadius =
+				(element.width * Math.abs(ax * cos + ay * sin) +
+					element.height * Math.abs(-ax * sin + ay * cos)) /
+				2;
+			return centers < pageRadius + sealRadius;
+		});
+	}
 	if (element.kind !== "line") {
 		return (
 			element.x < width &&

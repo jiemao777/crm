@@ -9,6 +9,7 @@ import {
 import { fitBox, type Point, type Size } from "./geometry";
 
 export type Tool = PdfEditElement["kind"] | "select" | "date" | "signature";
+export type SealAsset = Size & { id: string; name: string };
 export type ImageAsset = Size & { dataUrl: string };
 export type EditorAction =
 	| { type: "add" | "replace"; element: PdfEditElement }
@@ -142,6 +143,7 @@ export function createElement(
 	size: Size,
 	text: string,
 	asset?: ImageAsset,
+	seal?: SealAsset,
 ): PdfEditElement | null {
 	const id = elementId();
 	const color = "#171717";
@@ -152,6 +154,21 @@ export function createElement(
 		...fitBox(position, { width, height }, size),
 	});
 	switch (tool) {
+		case "seal": {
+			if (!seal) return null;
+			const scale = Math.min(
+				120 / Math.max(seal.width, seal.height),
+				size.width / seal.width,
+				size.height / seal.height,
+			);
+			return {
+				...box(seal.width * scale, seal.height * scale),
+				kind: "seal",
+				sealId: seal.id,
+				rotation: 0,
+				opacity: 1,
+			};
+		}
 		case "removeImage":
 			return null;
 		case "text":

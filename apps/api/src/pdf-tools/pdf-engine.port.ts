@@ -26,6 +26,7 @@ export interface PdfEngine {
 			acknowledgeSignatureLoss: boolean;
 			maxPages: number;
 			redactDpi?: number;
+			sealImages?: ReadonlyMap<string, Uint8Array>;
 		},
 	): Promise<Uint8Array>;
 	loadCjkFont(): Promise<Uint8Array | null>;

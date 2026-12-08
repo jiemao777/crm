@@ -120,6 +120,7 @@ const actions: Record<string, string> = {
 	manage_customer: "客户设置",
 	manage_duplicate: "客户判重设置",
 	manage_pool_groups: "公海分组设置",
+	use_company_seal: "使用公司印章",
 	manage_orders: "销售订单设置",
 	upload_attachment: "上传附件",
 	delete_attachment: "删除附件",

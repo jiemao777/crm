@@ -372,6 +372,7 @@ export class AccessService {
 				(action) =>
 					(effective.enabled ||
 						resource === "website_inquiry" ||
+						action === "use_company_seal" ||
 						action === "manage_recycle_bin" ||
 						action === "duplicate_search" ||
 						action === "merge" ||
