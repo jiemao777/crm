@@ -86,7 +86,7 @@ else if (command === "build") {
       if (!fs.existsSync(link)) fs.symlinkSync(path.join(source, name), link, "junction");
     }
     for (const name of ["package.json", "tsconfig.json"]) fs.copyFileSync(path.join(source, name), path.join(agentDirectory, name));
-    start("agent", process.execPath, ["node_modules/eve/bin/eve.js", "dev", "--host", "127.0.0.1", "--port", String(agentPort), "--no-ui"], agentDirectory, { ...agentBridge, PORT: String(agentPort), NITRO_PRESET: "node-server" });
+    start("agent", process.execPath, ["node_modules/eve/bin/eve.js", "dev", "--host", "127.0.0.1", "--port", String(agentPort), "--no-ui"], agentDirectory, { ...agentBridge, PORT: String(agentPort), NITRO_PRESET: "node-server", PDF_LAYOUT_MODEL_DIR: path.join(source, ".models") });
   }
   const mailSync = currentApi ? { MAIL_AUTO_SYNC_ENABLED: "true", MAIL_DRAFT_SYNC_ENABLED: "false" } : {};
   start("api", "C:/Users/Chen/AppData/Roaming/npm/node_modules/bun/bin/bun.exe", [path.join(root, "tools/local-runtime", apiEntry)], path.join(root, "apps/api"), { ...agentBridge, ...mailSync, NODE_ENV: currentApi ? "production" : "test", PORT: "3301", PGOPTIONS: "-c jit=off" });

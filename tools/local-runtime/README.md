@@ -13,6 +13,8 @@
 
 Pangoo 启动时会自动创建 `PDF_TOOL_STORAGE_DIR` 指向的 `.scratch/pangoo-local-runtime/pdf-tools`，用于存放工具箱文件。文件默认保留 30 天。
 
+在仓库根目录运行 `bun run --filter=agent layout:models` 下载 PDF 版面检测模型，Pangoo Agent 启动时通过 `PDF_LAYOUT_MODEL_DIR` 读取 `apps/agent/.models/`。
+
 本机 Pangoo 的迁移前数据库备份存放在 `D:\AIcrm-backups\pangoo\`，文件名包含数据库名和备份时间。
 
 PDF 编辑器通过 `PDF_EDITOR_CJK_FONT_PATH` 加载本机字体。部署时将 `NotoSansSC[wght].ttf` 放入 `.scratch/pangoo-local-runtime/fonts/`。该字体来自 [Google Fonts 的 Noto Sans SC 目录](https://github.com/google/fonts/tree/main/ofl/notosanssc)，采用 SIL Open Font License 1.1。本机部署使用的文件为 17,772,300 字节，SHA-256 为 `a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da`。
