@@ -1,6 +1,11 @@
 import type { Db, Prisma } from "@crm/db";
 import {
 	PDF_TOOL_MAX_SIGNATURES,
+	PDF_OCR_KIND,
+	PDF_OCR_MAX_PAGES,
+	PDF_TOOL_ERROR_CODES,
+	pdfOcrInput,
+	type PdfOcrResult,
 	PDF_EDIT_MAX_IMAGE_BYTES,
 	PDF_EDIT_MAX_TOTAL_IMAGE_BYTES,
 	pdfEditDocument,
@@ -12,6 +17,9 @@ import {
 	type pdfToolSendInput,
 } from "@crm/db/pdf-tools-contracts";
 import { isTransactionWriteConflict } from "@crm/db/transaction-conflict";
+import { readWorkspaceAiEnabled } from "@crm/db/settings";
+import { addOcrLayer } from "./engine/ocr";
+import { ocrAgentAvailable, dispatchOcr } from "./pdf-ocr-bridge";
 import { WORKSPACE_ID } from "@crm/db/workspace";
 import { Inject, Injectable } from "@nestjs/common";
 import type { z } from "zod";
@@ -116,6 +124,7 @@ export class PdfToolsService {
 		return {
 			enabled,
 			editingEnabled,
+			ocr: editingEnabled && (await ocrAgentAvailable()),
 			organize: enabled,
 			signatures: enabled,
 			forms: enabled,
@@ -159,6 +168,179 @@ export class PdfToolsService {
 			throw new PdfToolFailure("PDF_DAMAGED");
 		return inspection;
 	}
+	async startOcr(userId: string, input: z.output<typeof pdfOcrInput>) {
+		if (!(await this.capabilities()).ocr)
+			throw new PdfToolFailure("OCR_UNAVAILABLE");
+		const resolve = (tx: Tx) =>
+			checkedSource(tx, userId, {
+				fileId: input.fileId,
+				sha256: input.baseSha256,
+			});
+		const base = await this.transaction(userId, resolve);
+		const end = input.end ?? base.pageCount - 1;
+		if (
+			end < input.start ||
+			end >= base.pageCount ||
+			end - input.start + 1 > PDF_OCR_MAX_PAGES
+		)
+			throw new PdfToolFailure("OCR_PAGE_LIMIT");
+		const bytes = await readPdf(requirePdfStorage(), base, "FILE_NOT_FOUND");
+		if ((await this.inspect(bytes)).signed && !input.acknowledgeSignatureLoss)
+			throw new PdfToolFailure("PDF_SIGNED");
+		const task = await this.transaction(userId, async (tx) => {
+			await resolve(tx);
+			if (!(await readWorkspaceAiEnabled(tx)))
+				throw new PdfToolFailure("OCR_UNAVAILABLE");
+			await touch(tx, userId, base.id);
+			const where = {
+				userId,
+				pdfFileId: base.id,
+				kind: PDF_OCR_KIND,
+				finishedAt: null,
+			};
+			const pending = await tx.agentTask.findFirst({
+				where,
+				select: { id: true },
+			});
+			if (pending) return pending;
+			return tx.agentTask.create({
+				data: {
+					...where,
+					reason: "PDF 文字识别",
+					dueAt: new Date(),
+					ocrRequest: { ...input, end },
+				},
+				select: { id: true },
+			});
+		});
+		void dispatchOcr().catch(() => {});
+		return task;
+	}
+	async ocrStatus(userId: string, fileId: string) {
+		return this.transaction(userId, async (tx) => {
+			await fileFor(tx, userId, fileId);
+			const task = await tx.agentTask.findFirst({
+				where: { userId, pdfFileId: fileId, kind: PDF_OCR_KIND },
+				orderBy: { createdAt: "desc" },
+			});
+			if (!task) return null;
+			const request = pdfOcrInput.parse(task.ocrRequest);
+			const state = task.finishedAt
+				? task.outcome === "completed"
+					? "completed"
+					: task.outcome === "cancelled"
+						? "cancelled"
+						: "failed"
+				: task.startedAt
+					? "processing"
+					: "queued";
+			return {
+				id: task.id,
+				start: request.start,
+				end: request.end!,
+				force: request.force,
+				state,
+				current: Math.max(
+					1,
+					(task.ocrPage ?? request.start) - request.start + 1,
+				),
+				total: request.end! - request.start + 1,
+				error:
+					PDF_TOOL_ERROR_CODES.find((code) => code === task.outcome) ??
+					"OCR_FAILED",
+			};
+		});
+	}
+	async cancelOcr(userId: string, taskId: string) {
+		return this.transaction(userId, async (tx) => {
+			const where = { id: taskId, userId, kind: PDF_OCR_KIND };
+			const task = await tx.agentTask.findFirst({ where });
+			if (!task?.pdfFileId) throw new PdfToolFailure("FILE_NOT_FOUND");
+			await fileFor(tx, userId, task.pdfFileId);
+			await tx.agentTask.updateMany({
+				where: { ...where, finishedAt: null },
+				data: { finishedAt: new Date(), outcome: "cancelled" },
+			});
+			return { id: taskId };
+		});
+	}
+	private async activeOcr(tx: Tx, userId: string, id: string, attempt: number) {
+		const task = await tx.agentTask.findFirst({
+			where: {
+				id,
+				kind: PDF_OCR_KIND,
+				userId,
+				attempts: attempt,
+				startedAt: { not: null },
+				leasedUntil: { gt: new Date() },
+				finishedAt: null,
+			},
+		});
+		if (!task?.pdfFileId) throw new PdfToolFailure("FILE_NOT_FOUND");
+		if (!(await readWorkspaceAiEnabled(tx)))
+			throw new PdfToolFailure("OCR_UNAVAILABLE");
+		const request = pdfOcrInput.parse(task.ocrRequest);
+		const file = await checkedSource(tx, userId, {
+			fileId: task.pdfFileId,
+			sha256: request.baseSha256,
+		});
+		return { file, request };
+	}
+	async ocrSource(id: string, attempt: number) {
+		const task = await this.db.agentTask.findFirst({
+			where: { id, kind: PDF_OCR_KIND },
+			select: { userId: true },
+		});
+		if (!task?.userId) throw new PdfToolFailure("FILE_NOT_FOUND");
+		const userId = task.userId;
+		const { file, request } = await this.transaction(userId, (tx) =>
+			this.activeOcr(tx, userId, id, attempt),
+		);
+		return {
+			bytes: await readPdf(requirePdfStorage(), file, "FILE_NOT_FOUND"),
+			request,
+			userId,
+		};
+	}
+	async finishOcr(id: string, attempt: number, result: PdfOcrResult) {
+		const { bytes, request, userId } = await this.ocrSource(id, attempt);
+		if (
+			result.length !== request.end! - request.start + 1 ||
+			result.some((p, i) => p.page !== request.start + i)
+		)
+			throw new PdfToolFailure("OCR_INVALID_RESULT");
+		const font = await this.engine.loadCjkFont();
+		if (!font) throw new PdfToolFailure("OCR_UNAVAILABLE");
+		const output = await addOcrLayer(bytes, result, font).catch((error) => {
+			throw externalFailure(error, "OCR_FAILED");
+		});
+		return storePdf(requirePdfStorage(), output, (blob) =>
+			this.transaction(userId, async (tx) => {
+				const { file } = await this.activeOcr(tx, userId, id, attempt);
+				await tx.agentTask.update({
+					where: { id, finishedAt: null, attempts: attempt },
+					data: { finishedAt: new Date(), outcome: "completed" },
+				});
+				await touch(tx, userId, file.id);
+				return tx.pdfToolFile.create({
+					data: {
+						...owned(userId),
+						...blob,
+						name: file.name.replace(/\.pdf$/i, "") + "（文字识别）.pdf",
+						sourceKind: "ocr",
+						parentId: file.id,
+						pageCount: file.pageCount,
+						contentType: "application/pdf",
+						attachmentKind: file.attachmentKind,
+						sourceDocumentId: file.sourceDocumentId,
+						sourceSha256: file.sourceSha256,
+						sourceLabel: file.sourceLabel,
+					},
+					select: { id: true },
+				});
+			}),
+		);
+	}
 	async upload(userId: string, file: StoredPdf & { name: string }) {
 		const root = requirePdfStorage();
 		try {
@@ -197,11 +379,23 @@ export class PdfToolsService {
 					...owned(userId),
 					id: input.cursor ? { lt: input.cursor } : undefined,
 				},
-				select: metadata,
+				select: {
+					...metadata,
+					ocrTasks: {
+						where: { userId, kind: PDF_OCR_KIND, finishedAt: null },
+						take: 1,
+						select: { id: true },
+					},
+				},
 				orderBy: { id: "desc" },
 				take: input.limit + 1,
 			});
-			const items = rows.slice(0, input.limit).map(present);
+			const items = rows
+				.slice(0, input.limit)
+				.map(({ ocrTasks, ...row }) => ({
+					...present(row),
+					ocrPending: ocrTasks.length > 0,
+				}));
 			return {
 				items,
 				nextCursor:

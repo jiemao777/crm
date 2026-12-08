@@ -124,6 +124,11 @@
 		}
 	},
 	"AgentTask": {
+		"pdfFile": {
+			"model": "PdfToolFile",
+			"list": false,
+			"optional": true
+		},
 		"deal": {
 			"model": "Deal",
 			"list": false,
@@ -2209,6 +2214,11 @@
 	},
 	"PaymentRequestSequence": {},
 	"PdfToolFile": {
+		"ocrTasks": {
+			"model": "AgentTask",
+			"list": true,
+			"optional": false
+		},
 		"owner": {
 			"model": "User",
 			"list": false,

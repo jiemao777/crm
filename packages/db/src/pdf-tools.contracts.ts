@@ -149,6 +149,7 @@ export const PDF_TOOL_SOURCE_KINDS = [
 	"paymentRequestDocument",
 	"edit",
 	"organize",
+	"ocr",
 	"split",
 	"emailAttachment",
 ] as const;
@@ -308,12 +309,50 @@ export const pdfToolRenameInput = z.object({
 
 export const pdfToolFileInput = z.object({ fileId });
 
+export const PDF_OCR_KIND = "pdf-ocr";
+export const PDF_OCR_MAX_PAGES = 20;
+export const PDF_OCR_PAGE_TIMEOUT_MS = 60_000;
+export const PDF_OCR_CONCURRENCY = 2;
+export const pdfOcrInput = z.object({
+	fileId,
+	baseSha256: sha256,
+	start: pageIndex.default(0),
+	end: pageIndex.optional(),
+	force: z.boolean().default(false),
+	acknowledgeSignatureLoss: z.boolean().default(false),
+});
+export const pdfOcrTaskInput = z.object({ taskId: fileId });
+export const pdfOcrLine = z.object({
+	text: z
+		.string()
+		.trim()
+		.min(1)
+		.max(1000)
+		.regex(/^[^\r\n\u0000]+$/),
+	x: coordinate.nonnegative(),
+	y: coordinate.nonnegative(),
+	width: length,
+	height: length,
+});
+export const pdfOcrLines = z.object({ lines: z.array(pdfOcrLine).max(400) });
+export const pdfOcrResult = z
+	.array(pdfOcrLines.extend({ page: pageIndex }))
+	.min(1)
+	.max(PDF_OCR_MAX_PAGES);
+export type PdfOcrRequest = z.output<typeof pdfOcrInput> & { end: number };
+export type PdfOcrResult = z.infer<typeof pdfOcrResult>;
+
 export const pdfToolListInput = z.object({
 	cursor: z.string().max(200).optional(),
 	limit: z.number().int().min(1).max(100).default(50),
 });
 
 export const PDF_TOOL_ERROR_CODES = [
+	"OCR_UNAVAILABLE",
+	"OCR_FAILED",
+	"OCR_PAGE_LIMIT",
+	"OCR_TIMEOUT",
+	"OCR_INVALID_RESULT",
 	"PDF_TOOL_DISABLED",
 	"PDF_EDITING_UNAVAILABLE",
 	"FILE_NOT_FOUND",

@@ -36,6 +36,8 @@ import {
 	usePdfCapabilities,
 } from "@/components/pdf-editor/pdf-tool-client";
 import { pdfToolErrorMessage } from "@/components/pdf-editor/pdf-tool-errors";
+import { OcrDialog } from "@/components/pdf-editor/ocr-dialog";
+import { OcrAction } from "@/components/pdf-editor/ocr-action";
 import { PdfUpload } from "@/components/pdf-editor/pdf-upload";
 import { useLanguage } from "@/lib/i18n";
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
@@ -72,6 +74,12 @@ export default function PdfToolsPage() {
 			{ limit: 50 },
 			{
 				enabled: !!capabilities.data?.enabled,
+				refetchInterval: (query) =>
+					query.state.data?.pages.some((page) =>
+						page.items.some((file) => file.ocrPending),
+					)
+						? 3000
+						: false,
 				getNextPageParam: (page) => page.nextCursor ?? undefined,
 			},
 		),
@@ -80,6 +88,8 @@ export default function PdfToolsPage() {
 		await downloadPdf(id, name);
 		await refresh();
 	}
+	const [ocrFile, setOcrFile] = useState<SourceFile | null>(null);
+	const [ocrOpen, setOcrOpen] = useState(false);
 	const [session, setSession] = useState<EditSession | null>(null);
 	const fileId = session?.fileId;
 	const images = useQuery({
@@ -238,6 +248,15 @@ export default function PdfToolsPage() {
 			<PageShellHeader>
 				<PageShellTitle>{t("nav.pdfTools")}</PageShellTitle>
 			</PageShellHeader>
+			{ocrFile && (
+				<OcrDialog
+					key={ocrFile.id}
+					file={ocrFile}
+					open={ocrOpen}
+					onClose={() => setOcrOpen(false)}
+					refresh={refresh}
+				/>
+			)}
 			<PdfUpload maxBytes={capabilities.data.maxBytes} onUploaded={refresh} />
 			<Card>
 				<CardHeader>
@@ -366,6 +385,18 @@ export default function PdfToolsPage() {
 														{t(`pdfPlan.${key}`)}
 													</Button>
 												))}
+											<OcrAction
+												available={available.ocr || file.ocrPending}
+												label={t(
+													file.ocrPending
+														? "pdfOcr.viewStatus"
+														: "pdfOcr.title",
+												)}
+												onOpen={() => {
+													setOcrFile(file);
+													setOcrOpen(true);
+												}}
+											/>
 											{capabilities.data.editingEnabled &&
 												!editingUnavailable && (
 													<Button

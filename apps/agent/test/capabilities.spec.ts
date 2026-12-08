@@ -8,6 +8,8 @@ import {
 } from "../agent/lib/capabilities";
 
 const KEYS = [
+	"AI_GATEWAY_API_KEY",
+	"PDF_OCR_MODEL",
 	"RAPIDAPI_KEY",
 	"PERPLEXITY_API_KEY",
 	"BLOB_READ_WRITE_TOKEN",
@@ -128,6 +130,7 @@ describe("the capability briefing", () => {
 
 	it("does not warn about missing sources when everything is on", () => {
 		for (const key of KEYS) process.env[key] = "key";
+		process.env.PDF_OCR_MODEL = "vendor/vision";
 
 		expect(markdownFor(capabilitiesFrom("context"))).not.toContain(
 			"Not configured here",

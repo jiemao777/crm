@@ -88,6 +88,7 @@ export class PdfToolsController {
 }
 
 export function configurePdfEditBodyParser(app: NestExpressApplication) {
+	app.use(/^\/internal\/pdf-ocr\/[^/]+\/\d+\/result$/, json({ limit: "8mb" }));
 	app.use(
 		/^\/api\/trpc\/(?:[^/,]+,)*pdfTools\.(?:saveEdits|organize|signatures\.create)(?:,[^/,]+)*$/,
 		json({ limit: "18mb" }),

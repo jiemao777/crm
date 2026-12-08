@@ -1,6 +1,7 @@
 import "@crm/env/load";
 
 import type { ResearchProviderKind } from "@crm/db/research-provider";
+import { visionModel } from "./pdf-ocr-model";
 import { activeResearchProviderKind } from "./research-provider";
 
 export const RESEARCH_PROVIDER = "RESEARCH_PROVIDER";
@@ -27,6 +28,13 @@ export function capabilitiesFrom(
 	});
 
 	return [
+		{
+			id: "PDF_OCR_MODEL",
+			from: "PDF_OCR_MODEL",
+			enabled: !!visionModel(),
+			label: "PDF OCR",
+			gives: "transcribe scanned PDF pages in the PDF toolbox",
+		},
 		{
 			...fromEnv("RAPIDAPI_KEY"),
 			label: "LinkedIn",

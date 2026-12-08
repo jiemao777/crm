@@ -77,6 +77,17 @@ export const formatTrpcError: TRPCErrorFormatter<object, CrmErrorShape> = ({
 	path,
 }) => {
 	if (path?.startsWith("pdfTools.")) {
+		if (
+			path === "pdfTools.startOcr" &&
+			error.code === "BAD_REQUEST" &&
+			issuesIn(error.cause)?.some(
+				(issue) =>
+					Array.isArray(issue.path) && ["start", "end"].includes(issue.path[0]),
+			)
+		) {
+			const { stack, ...data } = shape.data;
+			return { ...shape, message: "OCR_PAGE_LIMIT", data };
+		}
 		const invalidField =
 			path === "pdfTools.saveEdits" &&
 			issuesIn(error.cause)?.some(

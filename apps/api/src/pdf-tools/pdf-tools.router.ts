@@ -1,5 +1,7 @@
 import {
 	pdfToolListInput,
+	pdfOcrInput,
+	pdfOcrTaskInput,
 	pdfToolSignatureInput,
 	pdfToolSignatureCreateInput,
 	pdfToolPagePlanInput,
@@ -31,6 +33,27 @@ export class PdfToolsRouter {
 	constructor(
 		@Inject(PdfToolsService) private readonly service: PdfToolsService,
 	) {}
+	@Mutation({ input: pdfOcrInput })
+	startOcr(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfOcrInput>,
+	) {
+		return this.service.startOcr(ctx.user.id, input);
+	}
+	@Query({ input: pdfToolFileInput })
+	ocrStatus(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolFileInput>,
+	) {
+		return this.service.ocrStatus(ctx.user.id, input.fileId);
+	}
+	@Mutation({ input: pdfOcrTaskInput })
+	cancelOcr(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfOcrTaskInput>,
+	) {
+		return this.service.cancelOcr(ctx.user.id, input.taskId);
+	}
 	@Query()
 	capabilities() {
 		return this.service.capabilities();
