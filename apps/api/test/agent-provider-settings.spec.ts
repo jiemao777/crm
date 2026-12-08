@@ -22,10 +22,11 @@ type Provider = {
 	updatedAt: Date;
 };
 
-function settingsHarness() {
+function settingsHarness(transactionRole = "owner") {
 	let activeProviderId: string | null = null;
 	const providers: Provider[] = [];
 	let verified: AgentProviderRuntimeConfig | null = null;
+	let testedOcr: string | null | undefined;
 	const now = new Date("2026-08-27T10:00:00.000Z");
 
 	const providerTable = {
@@ -90,7 +91,11 @@ function settingsHarness() {
 				return { id: "app", agentProviderId: activeProviderId };
 			},
 		},
-		$transaction: async (run: (tx: unknown) => Promise<unknown>) => run(db),
+		$transaction: async (run: (tx: unknown) => Promise<unknown>) =>
+			run({
+				...db,
+				member: { findUnique: async () => ({ role: transactionRole }) },
+			}),
 	} as unknown as Db;
 	const credentials = {
 		isConfigured: () => true,
@@ -98,7 +103,11 @@ function settingsHarness() {
 		decrypt: (value: string) => value.replace(/^encrypted:/, ""),
 	} as SettingsCredentialsService;
 	const verification = {
-		verify: async (provider: AgentProviderRuntimeConfig) => {
+		verify: async (
+			provider: AgentProviderRuntimeConfig,
+			ocr?: { ocrModelId: string | null },
+		) => {
+			testedOcr = ocr?.ocrModelId;
 			verified = provider;
 			return { outcome: "valid" as const };
 		},
@@ -115,6 +124,7 @@ function settingsHarness() {
 		service,
 		providers,
 		verified: () => verified,
+		testedOcr: () => testedOcr,
 		activeProviderId: () => activeProviderId,
 	};
 }
@@ -126,6 +136,7 @@ const openai: AgentProviderInput = {
 	baseUrl: null,
 	apiKey: "sk-test-provider",
 	modelId: "gpt-test",
+	ocrModelId: "vision-test",
 	contextWindowTokens: 128_000,
 };
 
@@ -145,6 +156,15 @@ describe("Agent provider settings", () => {
 		const provider = harness.providers[0];
 		if (!provider) throw new Error("The provider was not saved.");
 		expect(result.activeProviderId).toBe(provider.id);
+		expect(result.providers[0]?.ocrModelId).toBe("vision-test");
+	});
+
+	it("rejects saving an OCR model after admin access was revoked in the transaction", async () => {
+		const harness = settingsHarness("member");
+		await expect(
+			harness.service.saveAgentProvider(openai, "user"),
+		).rejects.toMatchObject({ status: 403 });
+		expect(harness.providers).toHaveLength(0);
 	});
 
 	it("reuses the encrypted key when testing an edited provider", async () => {
@@ -162,6 +182,29 @@ describe("Agent provider settings", () => {
 			apiKey: "sk-test-provider",
 			protocol: "openai-responses",
 		});
+	});
+
+	it("tests the draft OCR ID with the stored key without saving changes", async () => {
+		const harness = settingsHarness();
+		const { activeProviderId } = await harness.service.saveAgentProvider(
+			openai,
+			"owner",
+		);
+		await harness.service.testAgentProvider(
+			{
+				...openai,
+				id: activeProviderId!,
+				apiKey: null,
+				ocrModelId: "other-vision",
+				testMode: "ocr",
+			},
+			"owner",
+		);
+		expect(harness.testedOcr()).toBe("other-vision");
+		expect(harness.verified()?.apiKey).toBe(openai.apiKey);
+		expect(
+			(await harness.service.agentProviders()).providers[0]?.ocrModelId,
+		).toBe("vision-test");
 	});
 
 	it("activates saved providers and can return to the legacy fallback", async () => {

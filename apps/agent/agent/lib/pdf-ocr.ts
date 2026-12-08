@@ -13,11 +13,10 @@ import {
 } from "@crm/db/pdf-tools-contracts";
 import { readWorkspaceAiEnabled } from "@crm/db/settings";
 import { WORKSPACE_ID } from "@crm/db/workspace";
-import { backgroundTasksEnabled } from "./background-tasks";
 import { collapsing } from "./pool";
 import { recognizeLines, visionModel } from "./pdf-ocr-model";
 import { ocrRenderer, openOcrPages } from "./pdf-ocr-render";
-import { claimDue, type LeasedTask } from "./tasks";
+import { claimDue, type LeasedTask, retireExhausted } from "./tasks";
 import { workspaceAiEnabled } from "./workspace-ai";
 
 const leaseMs = PDF_OCR_PAGE_TIMEOUT_MS * 3;
@@ -32,12 +31,11 @@ function callbackBase() {
 }
 export async function ocrAvailable() {
 	return Boolean(
-		visionModel() &&
-			backgroundTasksEnabled() &&
-			callbackBase() &&
+		callbackBase() &&
 			process.env.AGENT_BRIDGE_SECRET?.trim() &&
-			(await ocrRenderer()) &&
-			(await workspaceAiEnabled()),
+			(await workspaceAiEnabled()) &&
+			(await visionModel()) &&
+			(await ocrRenderer()),
 	);
 }
 
@@ -199,6 +197,7 @@ async function runTask(task: LeasedTask) {
 					});
 				},
 				controller.signal,
+				(image, signal) => recognizeLines(image, signal, task.id),
 			);
 			await fetchApi("/result", {
 				method: "POST",
@@ -223,7 +222,8 @@ async function runTask(task: LeasedTask) {
 }
 
 export const drainOcr = collapsing(async () => {
-	if (!backgroundTasksEnabled()) return;
+	if (!(await workspaceAiEnabled())) return;
+	await retireExhausted("ocr");
 	for (;;) {
 		const tasks = await claimDue(
 			PDF_OCR_CONCURRENCY,

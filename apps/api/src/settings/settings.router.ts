@@ -14,6 +14,7 @@ import {
 	activateAgentProviderInput,
 	agentProviderInput,
 	deleteAgentProviderInput,
+	testAgentProviderInput,
 	saveMailTranslationInput,
 	setResearchProviderInput,
 	setWorkspaceAiInput,
@@ -66,10 +67,10 @@ export class SettingsRouter {
 		return this.settings.saveAgentProvider(input, ctx.user.id);
 	}
 
-	@Mutation({ input: agentProviderInput })
+	@Mutation({ input: testAgentProviderInput })
 	async testAgentProvider(
 		@Ctx() ctx: AuthedTrpcContext,
-		@Input() input: z.infer<typeof agentProviderInput>,
+		@Input() input: z.infer<typeof testAgentProviderInput>,
 	) {
 		return this.settings.testAgentProvider(input, ctx.user.id);
 	}

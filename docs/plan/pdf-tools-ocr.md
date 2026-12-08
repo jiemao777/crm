@@ -2,13 +2,15 @@
 
 在「我的文件」中选择「文字识别」，按从 1 开始的页码指定首尾页，然后开始识别。默认跳过能提取到非空文字的页面；混合扫描件可勾选「重新识别已有文字的页面」。完成后出现「原名（文字识别）.pdf」，可以搜索、复制、下载和继续编辑。签名文件需要先确认派生件的数字签名会失效。
 
-## 部署
+## Pangoo 部署
 
-1. 在维护窗口先应用 Prisma 迁移 `20261208030100_pdf_ocr`，并生成 Prisma Client。迁移在 `agentTask` 上增加来源文件关联、请求参数和当前页，删除工具箱原件时会级联清除其 OCR 任务。
+1. 在维护窗口按 Pangoo 部署操作手册对目标实例执行 `prisma migrate deploy`，应用 `20261208030100_pdf_ocr` 和 `20261208040000_agent_provider_ocr_model`，构建时运行 `prisma generate`。前者在 `agentTask` 上增加来源文件关联、请求参数和当前页，删除工具箱原件时会级联清除其 OCR 任务。
 2. 同步部署 API、app 和 agent。执行 `bun install --frozen-lockfile` 时保留平台可选依赖，agent 的操作系统及架构须能加载 `@napi-rs/canvas`、pdf.js legacy 模块和 worker。Eve 将这两个运行时依赖连同平台原生库作为外部依赖随构建产物发布，请在与生产相同的平台构建。Windows 编译检查可在 `apps/agent` 执行 `bun --bun node_modules/eve/bin/eve.js build --skip-sandbox-prewarm`；正式发布按实例流程完成沙箱准备。API 继续使用 `PDF_TOOL_STORAGE_DIR` 与 `PDF_EDITOR_CJK_FONT_PATH`（Noto Sans SC 可变字体）。agent 通过 HTTP 读取特定任务的 PDF，可与 API 分机部署。
-3. agent 上设置 `PDF_OCR_MODEL`。以 `zai/` 开头的名称使用现有 `ZAI_API_BASE_URL` 和 `ZAI_API_KEY` 访问 OpenAI 兼容的视觉模型，发送时去掉前缀。其他模型 ID 使用 AI Gateway，需要 `AI_GATEWAY_API_KEY` 或平台 OIDC 凭据。所选模型须支持图片输入和结构化 JSON 输出。此配置独立于对话模型。
-4. API 的 `AGENT_URL` 指向本实例的 agent；agent 的 `API_URL` 指向同一实例 API 的 HTTP(S) 源地址。双方配置相同的 `AGENT_BRIDGE_SECRET`，跨主机使用受保护的网络及 HTTPS。工作区 AI、agent 进程与 agent 后台任务均须启用。能力探测只检查配置、工作区开关和渲染库，不发送模型请求。缺少能力时工具箱隐藏入口，提交返回 `OCR_UNAVAILABLE`。
+3. 确认 API 和 Agent 使用同一套凭据加密密钥（`CREDENTIALS_ENCRYPTION_KEY` 或兼容的邮件凭据密钥）。管理员打开 CRM 设置页的「研究助手」模型提供方配置，编辑当前提供方，在「文字识别（OCR）模型」填写支持图片输入和结构化 JSON 输出的原生模型 ID，点击「测试 OCR 模型」，核对返回的中英文样本文字后保存。测试只调用一次模型，保存会激活该提供方。
+4. API 的 `AGENT_URL` 指向本实例的 agent；agent 的 `API_URL` 指向同一实例 API 的 HTTP(S) 源地址。双方配置相同的 `AGENT_BRIDGE_SECRET`，跨主机使用受保护的网络及 HTTPS。保持 Agent 进程运行并启用工作区 AI。Pangoo 可以保持 `AGENT_BACKGROUND_TASKS_ENABLED=false`，用户提交的 OCR 任务和每分钟的 OCR 补领照常执行，联系人识别、邮件归档、询盘评分和公司研究等自动任务保持暂停。能力探测只检查配置、工作区开关和渲染库，不发送模型请求。缺少能力时工具箱隐藏入口，提交返回 `OCR_UNAVAILABLE`。
 5. 上线验收可用已授权的测试扫描件，观察排队、逐页处理、完成和列表刷新，并在下载件中查找样本文字。开发验收使用假提供方与本地字体夹具。配置模型 ID 本身无法验证其服务端权限或识别质量。
+
+OCR 优先读取当前提供方的 OCR 模型 ID，留空时才读取 Agent 的 `PDF_OCR_MODEL`。两者都为空时关闭 OCR。使用 CRM 提供方时，两种来源的模型 ID 都走该提供方的协议、地址和已保存密钥；OpenCode Go 使用同一任务的会话头。仅在旧版环境配置模式下，`zai/<模型>` 使用 `ZAI_API_BASE_URL` 和 `ZAI_API_KEY`（移除前缀），其他 ID 使用 AI Gateway 凭据。删除当前提供方或无法解密其密钥时关闭 OCR；管理员可重新选择有效提供方，或显式选择旧版环境配置。
 
 ## 执行与数据
 

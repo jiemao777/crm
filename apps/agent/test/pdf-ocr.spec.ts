@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 import { recognizePages } from "../agent/lib/pdf-ocr";
 import { openOcrPages } from "../agent/lib/pdf-ocr-render";
-import { recognizeLines, visionModel } from "../agent/lib/pdf-ocr-model";
+import { credentialCipher } from "@crm/db/credentials";
+import {
+	legacyVisionModel,
+	verifyOcrModel,
+	transcribe,
+	visionModel,
+} from "../agent/lib/pdf-ocr-model";
 
 function textPdf() {
 	const stream = "BT /F1 12 Tf 8 15 Td (Sample) Tj ET";
@@ -53,13 +59,16 @@ const image = { image: new Uint8Array([1]), width: 100, height: 200 };
 const lines = [{ text: "中文", x: 10, y: 12, width: 60, height: 10 }];
 const pages = { render: async () => image };
 test("vision configuration requires a model and matching credentials", () => {
-	expect(visionModel({})).toBeNull();
+	expect(legacyVisionModel({})).toBeNull();
 	expect(
-		visionModel({ PDF_OCR_MODEL: "zai/vision", AI_GATEWAY_API_KEY: "fake" }),
+		legacyVisionModel({
+			PDF_OCR_MODEL: "zai/vision",
+			AI_GATEWAY_API_KEY: "fake",
+		}),
 	).toBeNull();
-	expect(visionModel({ PDF_OCR_MODEL: "vendor/vision" })).toBeNull();
+	expect(legacyVisionModel({ PDF_OCR_MODEL: "vendor/vision" })).toBeNull();
 	expect(
-		visionModel({
+		legacyVisionModel({
 			PDF_OCR_MODEL: "zai/vision",
 			ZAI_API_BASE_URL: "http://localhost:1",
 			ZAI_API_KEY: "fake",
@@ -105,10 +114,12 @@ test("the configured vision adapter sends a page image and rejects malformed str
 			const signal = new AbortController().signal;
 			const rendered = await doc.render(0, true, signal);
 			if (!rendered) throw new Error("missing test page");
-			expect(await recognizeLines(rendered, signal)).toEqual({ lines });
+			const model = legacyVisionModel();
+			if (!model) throw new Error("missing fixture model");
+			expect(await transcribe(model, rendered, signal)).toEqual({ lines });
 			expect(JSON.stringify(received[0])).toContain("data:image/jpeg;base64,");
 			malformed = true;
-			await expect(recognizeLines(rendered, signal)).rejects.toThrow(
+			await expect(transcribe(model, rendered, signal)).rejects.toThrow(
 				"OCR_INVALID_RESULT",
 			);
 		} finally {
@@ -174,4 +185,132 @@ test("skipped pages advance progress without calling the model", async () => {
 		{ page: 0, lines: [] },
 		{ page: 1, lines },
 	]);
+});
+
+test("OCR resolves the active encrypted provider before the environment and fails closed on loss", async () => {
+	const env = {
+		PDF_OCR_MODEL: "fallback",
+		AI_GATEWAY_API_KEY: "obsolete",
+		CREDENTIALS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+	};
+	const provider = {
+		id: "active",
+		name: "CRM",
+		kind: "opencode",
+		protocol: "openai-chat",
+		baseUrl: "https://opencode.ai/zen/go/v1",
+		modelId: "chat",
+		ocrModelId: "db-vision",
+		encryptedApiKey: credentialCipher(env.CREDENTIALS_ENCRYPTION_KEY)!.encrypt(
+			"crm-key",
+		),
+		apiKeyHint: null,
+		contextWindowTokens: 4096,
+		createdAt: new Date(),
+		updatedAt: new Date(),
+	};
+	const read = async () => ({
+		agentProvider: provider,
+		useLegacyOcrProvider: false,
+	});
+	expect((await visionModel("task", env, read))?.modelId).toBe("db-vision");
+	provider.ocrModelId = "";
+	expect((await visionModel("task", env, read))?.modelId).toBe("fallback");
+	expect((await visionModel("task", env, read))?.provider).toContain(
+		"crm.opencode",
+	);
+	expect(
+		await visionModel("task", { ...env, PDF_OCR_MODEL: "" }, read),
+	).toBeNull();
+	provider.encryptedApiKey = "corrupt";
+	expect(await visionModel("task", env, read)).toBeNull();
+	expect(
+		await visionModel("task", env, async () => ({
+			agentProvider: null,
+			useLegacyOcrProvider: false,
+		})),
+	).toBeNull();
+	expect((await visionModel("task", env, async () => null))?.modelId).toBe(
+		"fallback",
+	);
+});
+
+test("the OCR probe sends one bilingual image through the Go session adapter and hides upstream secrets", async () => {
+	const original = globalThis.fetch;
+	const key = "short-key";
+	const received: {
+		session: string | null;
+		auth: string | null;
+		body: string;
+	}[] = [];
+	let fail = false;
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(req) {
+			received.push({
+				session: req.headers.get("x-opencode-session"),
+				auth: req.headers.get("authorization"),
+				body: await req.text(),
+			});
+			if (fail)
+				return Response.json(
+					{ error: { message: "bad credential " + key } },
+					{ status: 401 },
+				);
+			return Response.json({
+				id: "local",
+				object: "chat.completion",
+				created: 0,
+				model: "ocr",
+				choices: [
+					{
+						index: 0,
+						finish_reason: "stop",
+						message: {
+							role: "assistant",
+							content: JSON.stringify({
+								lines: [{ ...lines[0], text: "文字识别 PDF OCR" }],
+							}),
+						},
+					},
+				],
+			});
+		},
+	});
+	try {
+		globalThis.fetch = new Proxy(original, {
+			apply(target, receiver, [url, init]: Parameters<typeof fetch>) {
+				if (!String(url).startsWith("https://opencode.ai/zen/go/v1/"))
+					throw new Error("Unexpected fixture URL");
+				return Reflect.apply(target, receiver, [server.url, init]);
+			},
+		});
+		const config = {
+			kind: "opencode",
+			protocol: "openai-chat",
+			baseUrl: "https://opencode.ai/zen/go/v1",
+			apiKey: key,
+			modelId: "chat",
+			contextWindowTokens: 4096,
+		} as const;
+		expect(await verifyOcrModel(config, "ocr")).toEqual({
+			outcome: "valid",
+			text: "文字识别 PDF OCR",
+		});
+		expect(received).toHaveLength(1);
+		expect(received[0]?.session).toMatch(/^ses_[a-f0-9]{32}$/);
+		expect(received[0]?.auth).toBe("Bearer " + key);
+		expect(received[0]?.body).toContain('"model":"ocr"');
+		expect(received[0]?.body).toContain("data:image/png;base64,");
+		fail = true;
+		expect(await verifyOcrModel(config, "ocr")).toEqual({
+			outcome: "invalid",
+			reason: "provider-invalid-key",
+		});
+		expect(received).toHaveLength(2);
+	} finally {
+		globalThis.fetch = original;
+		await server.stop(true);
+	}
 });

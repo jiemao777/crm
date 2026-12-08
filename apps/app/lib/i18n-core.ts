@@ -2511,6 +2511,20 @@ export const DICT = {
 	},
 	"settings.keyStored": { zh: "已保存密钥 {hint}", en: "Stored key {hint}" },
 	"settings.keyless": { zh: "无需密钥", en: "Keyless" },
+	"settings.ocrModel": { zh: "文字识别（OCR）模型", en: "OCR model" },
+	"settings.ocrModelDescription": {
+		zh: "可选。填写支持图片输入和结构化输出的模型 ID。留空时使用 Agent 的 PDF_OCR_MODEL，两者都为空时隐藏文字识别入口。",
+		en: "Optional. Enter a model ID with image input and structured output. An empty field uses the agent’s PDF_OCR_MODEL. OCR is hidden if both are empty.",
+	},
+	"settings.testOcrModel": { zh: "测试 OCR 模型", en: "Test OCR model" },
+	"settings.ocrTestSuccess": { zh: "文字识别成功", en: "OCR succeeded" },
+	"settings.ocrTestFailed": { zh: "文字识别测试失败", en: "OCR test failed" },
+	"settings.ocrProviderDeleted": {
+		zh: "旧版环境配置（OCR 提供方已删除）",
+		en: "Legacy environment (OCR provider deleted)",
+	},
+	"settings.verificationOcrEmpty": { zh: "模型未从测试图中识别出文字", en: "The model found no text in the test image" },
+	"settings.verificationOcrInvalid": { zh: "模型未返回有效的文字和行坐标", en: "The model did not return valid text and line coordinates" },
 	"settings.modelId": { zh: "模型 ID", en: "Model ID" },
 	"settings.modelIdDescription": {
 		zh: "填写厂商接口实际接收的原生模型 ID。",

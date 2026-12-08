@@ -8,6 +8,8 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { db } from "@crm/db";
 import {
 	type AgentProviderRuntimeConfig,
+	type StoredAgentProvider,
+	agentProviderPreset,
 	type AgentProviderVerificationReason,
 	isAgentProviderKind,
 	isAgentProviderProtocol,
@@ -49,7 +51,7 @@ function openCodeGoOptions(baseUrl: string | null, sessionId?: string) {
 export function modelForProvider(
 	config: AgentProviderRuntimeConfig,
 	sessionId?: string,
-): LanguageModel {
+): Exclude<LanguageModel, string> {
 	const goOptions = openCodeGoOptions(config.baseUrl, sessionId);
 	if (config.protocol === "gateway") {
 		return createGateway({
@@ -88,7 +90,7 @@ export function modelForProvider(
 }
 
 export type ModelProviderVerification =
-	| { outcome: "valid" }
+	| { outcome: "valid"; text?: string }
 	| {
 			outcome: "invalid" | "unknown";
 			reason: AgentProviderVerificationReason;
@@ -179,40 +181,46 @@ function describeVerificationError(error: unknown, status: number | null) {
 	return status ? `status ${status}: ${scrubbed}` : scrubbed;
 }
 
+export function providerConfig(
+	provider: StoredAgentProvider,
+	env = process.env,
+): AgentProviderRuntimeConfig {
+	if (
+		!isAgentProviderKind(provider.kind) ||
+		!isAgentProviderProtocol(provider.protocol)
+	) {
+		throw new Error("The active provider has an unsupported adapter.");
+	}
+	const apiKey = provider.encryptedApiKey
+		? credentialCipher(credentialEncryptionKey(env))?.decrypt(
+				provider.encryptedApiKey,
+			)
+		: null;
+	if (
+		(provider.encryptedApiKey ||
+			agentProviderPreset(provider.kind).apiKeyRequired) &&
+		!apiKey
+	) {
+		throw new Error("Provider credentials unavailable.");
+	}
+	return {
+		kind: provider.kind,
+		protocol: provider.protocol,
+		baseUrl: provider.baseUrl,
+		apiKey: apiKey ?? null,
+		modelId: provider.modelId,
+		contextWindowTokens: provider.contextWindowTokens,
+	};
+}
+
 export async function configuredAgentModel(
 	sessionId?: string,
 ): Promise<ResolvedAgentModel | null> {
 	try {
 		const provider = await readActiveAgentProvider(db);
 		if (!provider) return null;
-		if (
-			!isAgentProviderKind(provider.kind) ||
-			!isAgentProviderProtocol(provider.protocol)
-		) {
-			throw new Error("The active provider has an unsupported adapter.");
-		}
-
-		let apiKey: string | null = null;
-		if (provider.encryptedApiKey) {
-			const cipher = credentialCipher(credentialEncryptionKey());
-			if (!cipher) {
-				throw new Error("CREDENTIALS_ENCRYPTION_KEY is not configured.");
-			}
-			apiKey = cipher.decrypt(provider.encryptedApiKey);
-		}
-
 		return {
-			model: modelForProvider(
-				{
-					kind: provider.kind,
-					protocol: provider.protocol,
-					baseUrl: provider.baseUrl,
-					apiKey,
-					modelId: provider.modelId,
-					contextWindowTokens: provider.contextWindowTokens,
-				},
-				sessionId,
-			),
+			model: modelForProvider(providerConfig(provider), sessionId),
 			modelContextWindowTokens: provider.contextWindowTokens,
 		};
 	} catch (error) {
@@ -230,7 +238,7 @@ function requireApiKey(config: AgentProviderRuntimeConfig): string {
 	throw new Error(`${config.kind} requires an API key.`);
 }
 
-function statusCodeOf(error: unknown): number | null {
+export function statusCodeOf(error: unknown): number | null {
 	let current: unknown = error;
 	for (let depth = 0; depth < 5; depth += 1) {
 		if (!current || typeof current !== "object") return null;

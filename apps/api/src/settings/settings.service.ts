@@ -50,6 +50,7 @@ export interface ResearchProviderSettings {
 
 export interface AgentProviderSettings {
 	activeProviderId: string | null;
+	useLegacyOcrProvider: boolean;
 	credentialStorageAvailable: boolean;
 	legacyModelId: string;
 	presets: typeof AGENT_PROVIDER_PRESETS;
@@ -60,6 +61,7 @@ export interface AgentProviderSettings {
 		protocol: string;
 		baseUrl: string | null;
 		apiKeyHint: string | null;
+		ocrModelId: string | null;
 		modelId: string;
 		contextWindowTokens: number;
 		updatedAt: string;
@@ -193,7 +195,7 @@ export class SettingsService {
 		const [setting, providers, model] = await Promise.all([
 			this.db.appSetting.findUnique({
 				where: { id: SETTINGS_ID },
-				select: { agentProviderId: true },
+				select: { agentProviderId: true, useLegacyOcrProvider: true },
 			}),
 			this.db.agentModelProvider.findMany({ orderBy: { createdAt: "asc" } }),
 			readAgentModel(this.db),
@@ -201,6 +203,7 @@ export class SettingsService {
 
 		return {
 			activeProviderId: setting?.agentProviderId ?? null,
+			useLegacyOcrProvider: setting?.useLegacyOcrProvider ?? true,
 			credentialStorageAvailable: this.credentials.isConfigured(),
 			legacyModelId: process.env.ZAI_MODEL?.trim() || model.id,
 			presets: AGENT_PROVIDER_PRESETS,
@@ -211,6 +214,7 @@ export class SettingsService {
 				protocol: provider.protocol,
 				baseUrl: provider.baseUrl,
 				apiKeyHint: provider.apiKeyHint,
+				ocrModelId: provider.ocrModelId,
 				modelId: provider.modelId,
 				contextWindowTokens: provider.contextWindowTokens,
 				updatedAt: provider.updatedAt.toISOString(),
@@ -222,80 +226,90 @@ export class SettingsService {
 		input: AgentProviderInput,
 		actingUserId: string,
 	): Promise<AgentProviderSettings> {
-		await requireWorkspaceAdmin(this.db, actingUserId);
-		const normalized = await this.normalizeProvider(input);
-		const encryptedApiKey = normalized.apiKey
-			? this.credentials.encrypt(normalized.apiKey)
-			: null;
-		const apiKeyHint = normalized.apiKey ? maskKey(normalized.apiKey) : null;
-
 		await this.db.$transaction(async (tx) => {
+			await requireWorkspaceAdmin(tx, actingUserId);
+			const { runtime, apiKey } = await this.normalizeProvider(input, tx);
+			const data = {
+				name: input.name,
+				kind: runtime.kind,
+				protocol: runtime.protocol,
+				baseUrl: runtime.baseUrl,
+				encryptedApiKey: apiKey ? this.credentials.encrypt(apiKey) : null,
+				apiKeyHint: apiKey ? maskKey(apiKey) : null,
+				modelId: runtime.modelId,
+				ocrModelId:
+					input.ocrModelId === undefined ? undefined : input.ocrModelId || null,
+				contextWindowTokens: runtime.contextWindowTokens,
+			};
 			const provider = input.id
-				? await tx.agentModelProvider.update({
-						where: { id: input.id },
-						data: {
-							name: input.name,
-							kind: normalized.runtime.kind,
-							protocol: normalized.runtime.protocol,
-							baseUrl: normalized.runtime.baseUrl,
-							encryptedApiKey,
-							apiKeyHint,
-							modelId: normalized.runtime.modelId,
-							contextWindowTokens: normalized.runtime.contextWindowTokens,
-						},
-					})
-				: await tx.agentModelProvider.create({
-						data: {
-							name: input.name,
-							kind: normalized.runtime.kind,
-							protocol: normalized.runtime.protocol,
-							baseUrl: normalized.runtime.baseUrl,
-							encryptedApiKey,
-							apiKeyHint,
-							modelId: normalized.runtime.modelId,
-							contextWindowTokens: normalized.runtime.contextWindowTokens,
-						},
-					});
+				? await tx.agentModelProvider.update({ where: { id: input.id }, data })
+				: await tx.agentModelProvider.create({ data });
 
 			await tx.appSetting.upsert({
 				where: { id: SETTINGS_ID },
-				create: { id: SETTINGS_ID, agentProviderId: provider.id },
-				update: { agentProviderId: provider.id },
+				create: {
+					id: SETTINGS_ID,
+					agentProviderId: provider.id,
+					useLegacyOcrProvider: false,
+				},
+				update: { agentProviderId: provider.id, useLegacyOcrProvider: false },
 			});
 		});
 
 		this.logger.log({
 			message: "Agent model provider saved",
 			providerId: input.id ?? "new",
-			kind: normalized.runtime.kind,
-			modelId: normalized.runtime.modelId,
+			kind: input.kind,
+			modelId: input.modelId,
 		});
 		return this.agentProviders();
 	}
 
-	async testAgentProvider(input: AgentProviderInput, actingUserId: string) {
+	async testAgentProvider(
+		input: AgentProviderInput & { testMode?: "ocr" },
+		actingUserId: string,
+	) {
 		await requireWorkspaceAdmin(this.db, actingUserId);
-		const normalized = await this.normalizeProvider(input);
-		return this.providerVerification.verify(normalized.runtime);
+		if (input.testMode === "ocr") {
+			try {
+				const { runtime } = await this.normalizeProvider(input);
+				return this.providerVerification.verify(runtime, {
+					ocrModelId: input.ocrModelId ?? null,
+				});
+			} catch {
+				return { outcome: "invalid", reason: "invalid-configuration" } as const;
+			}
+		}
+		const { runtime } = await this.normalizeProvider(input);
+		return this.providerVerification.verify(runtime);
 	}
 
 	async activateAgentProvider(
 		providerId: string | null,
 		actingUserId: string,
 	): Promise<AgentProviderSettings> {
-		await requireWorkspaceAdmin(this.db, actingUserId);
-		if (providerId) {
-			const provider = await this.db.agentModelProvider.findUnique({
-				where: { id: providerId },
-				select: { id: true },
+		await this.db.$transaction(async (tx) => {
+			await requireWorkspaceAdmin(tx, actingUserId);
+			if (providerId) {
+				const provider = await tx.agentModelProvider.findUnique({
+					where: { id: providerId },
+					select: { id: true },
+				});
+				if (!provider)
+					throw new BadRequestException("That provider no longer exists.");
+			}
+			await tx.appSetting.upsert({
+				where: { id: SETTINGS_ID },
+				create: {
+					id: SETTINGS_ID,
+					agentProviderId: providerId,
+					useLegacyOcrProvider: !providerId,
+				},
+				update: {
+					agentProviderId: providerId,
+					useLegacyOcrProvider: !providerId,
+				},
 			});
-			if (!provider)
-				throw new BadRequestException("That provider no longer exists.");
-		}
-		await this.db.appSetting.upsert({
-			where: { id: SETTINGS_ID },
-			create: { id: SETTINGS_ID, agentProviderId: providerId },
-			update: { agentProviderId: providerId },
 		});
 		this.logger.log({ message: "Agent model provider changed", providerId });
 		return this.agentProviders();
@@ -305,14 +319,16 @@ export class SettingsService {
 		providerId: string,
 		actingUserId: string,
 	): Promise<AgentProviderSettings> {
-		await requireWorkspaceAdmin(this.db, actingUserId);
-		const provider = await this.db.agentModelProvider.findUnique({
-			where: { id: providerId },
-			select: { id: true },
+		await this.db.$transaction(async (tx) => {
+			await requireWorkspaceAdmin(tx, actingUserId);
+			const provider = await tx.agentModelProvider.findUnique({
+				where: { id: providerId },
+				select: { id: true },
+			});
+			if (!provider)
+				throw new BadRequestException("That provider no longer exists.");
+			await tx.agentModelProvider.delete({ where: { id: providerId } });
 		});
-		if (!provider)
-			throw new BadRequestException("That provider no longer exists.");
-		await this.db.agentModelProvider.delete({ where: { id: providerId } });
 		this.logger.log({ message: "Agent model provider removed", providerId });
 		return this.agentProviders();
 	}
@@ -336,13 +352,16 @@ export class SettingsService {
 		};
 	}
 
-	private async normalizeProvider(input: AgentProviderInput): Promise<{
+	private async normalizeProvider(
+		input: AgentProviderInput,
+		db: Pick<Db, "agentModelProvider"> = this.db,
+	): Promise<{
 		runtime: AgentProviderRuntimeConfig;
 		apiKey: string | null;
 	}> {
 		const preset = agentProviderPreset(input.kind);
 		const existing = input.id
-			? await this.db.agentModelProvider.findUnique({ where: { id: input.id } })
+			? await db.agentModelProvider.findUnique({ where: { id: input.id } })
 			: null;
 		if (input.id && !existing) {
 			throw new BadRequestException("That provider no longer exists.");

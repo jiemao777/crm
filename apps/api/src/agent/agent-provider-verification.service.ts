@@ -9,7 +9,10 @@ import { bridge } from "./bridge";
 const VERIFY_TIMEOUT_MS = 45_000;
 
 const verificationSchema = z.discriminatedUnion("outcome", [
-	z.object({ outcome: z.literal("valid") }),
+	z.object({
+		outcome: z.literal("valid"),
+		text: z.string().max(1000).optional(),
+	}),
 	z.object({
 		outcome: z.literal("invalid"),
 		reason: z.enum(AGENT_PROVIDER_VERIFICATION_REASONS),
@@ -28,6 +31,7 @@ export class AgentProviderVerificationService {
 
 	async verify(
 		provider: AgentProviderRuntimeConfig,
+		ocr?: { ocrModelId: string | null },
 	): Promise<AgentProviderVerification> {
 		const agent = bridge();
 		if (!agent) {
@@ -46,14 +50,27 @@ export class AgentProviderVerificationService {
 						authorization: `Bearer ${agent.secret}`,
 						"content-type": "application/json",
 					},
-					body: JSON.stringify(provider),
+					body: JSON.stringify({
+						...provider,
+						...(ocr && { ...ocr, testMode: "ocr" }),
+					}),
+					redirect: "error",
 					signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
 				},
 			);
 			const parsed = verificationSchema.safeParse(
 				await response.json().catch(() => null),
 			);
-			if (response.ok && parsed.success) return parsed.data;
+			if (response.ok && parsed.success) {
+				const result = parsed.data;
+				if (result.outcome !== "valid") return result;
+				if (!ocr) return { outcome: "valid" };
+				if (
+					result.text?.trim() &&
+					!(provider.apiKey && result.text.includes(provider.apiKey))
+				)
+					return result;
+			}
 
 			this.logger.warn({
 				message: "Agent provider verification failed",
@@ -63,10 +80,9 @@ export class AgentProviderVerificationService {
 				outcome: "unknown",
 				reason: "verification-failed",
 			};
-		} catch (error) {
+		} catch {
 			this.logger.warn({
 				message: "Agent provider verification was unavailable",
-				reason: error instanceof Error ? error.message : String(error),
 			});
 			return {
 				outcome: "unknown",

@@ -1,7 +1,7 @@
 import "@crm/env/load";
 
 import type { ResearchProviderKind } from "@crm/db/research-provider";
-import { visionModel } from "./pdf-ocr-model";
+import { ocrAvailable } from "./pdf-ocr";
 import { activeResearchProviderKind } from "./research-provider";
 
 export const RESEARCH_PROVIDER = "RESEARCH_PROVIDER";
@@ -15,11 +15,16 @@ export type Capability = {
 };
 
 export async function capabilities(): Promise<readonly Capability[]> {
-	return capabilitiesFrom(await activeResearchProviderKind());
+	const [research, ocr] = await Promise.all([
+		activeResearchProviderKind(),
+		ocrAvailable(),
+	]);
+	return capabilitiesFrom(research, ocr);
 }
 
 export function capabilitiesFrom(
 	researchProvider: ResearchProviderKind | null,
+	ocrEnabled = false,
 ): readonly Capability[] {
 	const fromEnv = (id: string) => ({
 		id,
@@ -30,8 +35,8 @@ export function capabilitiesFrom(
 	return [
 		{
 			id: "PDF_OCR_MODEL",
-			from: "PDF_OCR_MODEL",
-			enabled: !!visionModel(),
+			from: "Settings → Agent model provider / PDF_OCR_MODEL",
+			enabled: ocrEnabled,
 			label: "PDF OCR",
 			gives: "transcribe scanned PDF pages in the PDF toolbox",
 		},

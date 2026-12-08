@@ -112,7 +112,7 @@ import { mailQuoteSource, mailQuoteAttachment, confirmMailQuote, suggestColumnsI
 import { quotationList, quotationLookup, quotationKey, revisionInput, convertCustomerQuotationInput } from "../quotations/quotations.contracts";
 import { receiptListInput, receiptDetailInput, receiptOptionsInput, receiptCreateInput, receiptAllocateInput, receiptVoidInput, sampleFeeDetailInput, sampleCreditOptionsInput, sampleFeeConfigureInput, sampleReceiptLinkInput, sampleCreditQueueInput, sampleCreditFulfillInput, sampleCreditRejectInput, sampleCreditReverseInput } from "../receipts/receipts.contracts";
 import { sampleList, sampleKey, sampleCompany, createSample, editSampleRevision, sampleVersion, sampleShipment, sampleDelivery, sampleFeedback } from "../samples/samples.contracts";
-import { setWorkspaceAiInput, saveMailTranslationInput, agentProviderInput, activateAgentProviderInput, deleteAgentProviderInput, setResearchProviderInput } from "../settings/settings.contracts";
+import { setWorkspaceAiInput, saveMailTranslationInput, agentProviderInput, testAgentProviderInput, activateAgentProviderInput, deleteAgentProviderInput, setResearchProviderInput } from "../settings/settings.contracts";
 import { shipmentListInput, shipmentDetailInput, shipmentOptionsInput, shipmentSaveInput, shipmentTransitionInput, logisticsListInput, logisticsDetailInput, logisticsSaveInput, logisticsDeleteInput } from "../shipments/shipments.contracts";
 import { ssoProviderListInput, registerSsoProviderInput, deleteSsoProviderInput } from "../sso/sso.contracts";
 import { supplierListInput, supplierDetailInput, supplierSaveInput, supplierDeleteInput, supplierContactInput, supplierChildDeleteInput, supplierBankInput, supplierAccountNumberInput, supplierQuoteInput, supplierQuoteListInput, supplierComparisonInput } from "../suppliers/suppliers.contracts";
@@ -2219,7 +2219,7 @@ const appRouter = t.router({
       .input(agentProviderInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["saveAgentProvider"]>>),
     testAgentProvider: publicProcedure
-      .input(agentProviderInput)
+      .input(testAgentProviderInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["testAgentProvider"]>>),
     activateAgentProvider: publicProcedure
       .input(activateAgentProviderInput)

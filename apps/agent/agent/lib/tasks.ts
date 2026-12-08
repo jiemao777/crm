@@ -1,6 +1,7 @@
 import { db, Prisma } from "@crm/db";
 import { withTaskKindLock } from "@crm/db/agent-tasks";
 import { customerTaskIsActive } from "@crm/db/customer-task-lifecycle";
+import { PDF_OCR_KIND } from "@crm/db/pdf-tools-contracts";
 import { taskAccessAllowed } from "./access";
 
 export type LeasedTask = {
@@ -79,14 +80,25 @@ export async function claimDue(
 	);
 }
 
-export async function retireExhausted(): Promise<TaskSubject[]> {
+export async function retireExhausted(
+	queue: "background" | "ocr" = "background",
+): Promise<TaskSubject[]> {
 	const now = new Date();
+	const match =
+		queue === "ocr"
+			? Prisma.sql`t.kind = ${PDF_OCR_KIND}`
+			: Prisma.sql`t.kind <> ${PDF_OCR_KIND}`;
+	const outcome =
+		queue === "ocr"
+			? "OCR_FAILED"
+			: `Gave up after ${MAX_ATTEMPTS} attempts: the session never reported back.`;
 
 	return db.$queryRaw<TaskSubject[]>`
 		UPDATE "agentTask" AS t
 		SET "finishedAt" = ${now},
-			"outcome" = ${`Gave up after ${MAX_ATTEMPTS} attempts: the session never reported back.`}
+			"outcome" = ${outcome}
 		WHERE t."finishedAt" IS NULL
+			AND ${match}
 			AND t."attempts" >= ${MAX_ATTEMPTS}
 			AND (t."leasedUntil" IS NULL OR t."leasedUntil" < ${now})
 		RETURNING t.id, t."contactId", t."companyId", t."emailThreadId", t.kind;

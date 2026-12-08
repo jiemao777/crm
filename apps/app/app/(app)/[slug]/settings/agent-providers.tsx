@@ -99,6 +99,7 @@ type ProviderRow = {
 	protocol: string;
 	baseUrl: string | null;
 	apiKeyHint: string | null;
+	ocrModelId: string | null;
 	modelId: string;
 	contextWindowTokens: number;
 };
@@ -111,6 +112,7 @@ type ProviderForm = {
 	baseUrl: string;
 	apiKey: string;
 	apiKeyHint: string | null;
+	ocrModelId: string;
 	modelId: string;
 	contextWindowTokens: number;
 };
@@ -123,6 +125,7 @@ function newProviderForm(preset: ProviderPreset): ProviderForm {
 		baseUrl: preset.baseUrl ?? "",
 		apiKey: "",
 		apiKeyHint: null,
+		ocrModelId: "",
 		modelId: "",
 		contextWindowTokens: 128_000,
 	};
@@ -136,6 +139,8 @@ const VERIFICATION_REASON_KEYS: Record<
 	"agent-unreachable": "settings.verificationAgentUnreachable",
 	"invalid-configuration": "settings.verificationInvalidConfiguration",
 	"provider-invalid-key": "settings.verificationInvalidKey",
+	"ocr-empty-response": "settings.verificationOcrEmpty",
+	"ocr-invalid-result": "settings.verificationOcrInvalid",
 	"provider-empty-response": "settings.verificationEmptyResponse",
 	"provider-unavailable": "settings.verificationProviderUnavailable",
 	"verification-failed": "settings.verificationFailed",
@@ -151,6 +156,7 @@ function editProviderForm(provider: ProviderRow): ProviderForm {
 		apiKey: "",
 		apiKeyHint: provider.apiKeyHint,
 		modelId: provider.modelId,
+		ocrModelId: provider.ocrModelId ?? "",
 		contextWindowTokens: provider.contextWindowTokens,
 	};
 }
@@ -185,7 +191,18 @@ export function AgentProviders() {
 	const test = useMutation(
 		trpc.settings.testAgentProvider.mutationOptions({
 			gcTime: 0,
-			onSuccess: (result) => {
+			onSuccess: (result, variables) => {
+				if (variables.testMode === "ocr") {
+					if (result.outcome === "valid")
+						toast.success(t("settings.ocrTestSuccess"), {
+							description: result.text,
+						});
+					else
+						toast.error(t("settings.ocrTestFailed"), {
+							description: t(VERIFICATION_REASON_KEYS[result.reason]),
+						});
+					return;
+				}
 				if (result.outcome === "valid") {
 					toast.success(t("settings.providerValid"));
 				} else if (result.outcome === "invalid") {
@@ -202,7 +219,12 @@ export function AgentProviders() {
 					);
 				}
 			},
-			onError: (error) => toast.error(error.message),
+			onError: (error, variables) =>
+				toast.error(
+					variables.testMode === "ocr"
+						? t("settings.verificationFailed")
+						: error.message,
+				),
 		}),
 	);
 	const activate = useMutation(
@@ -235,7 +257,9 @@ export function AgentProviders() {
 		providers,
 	} = settings.data;
 	const canManage = workspace.data.canRename;
-	const selectedProvider = activeProviderId ?? LEGACY_PROVIDER;
+	const selectedProvider =
+		activeProviderId ??
+		(settings.data.useLegacyOcrProvider ? LEGACY_PROVIDER : "__deleted__");
 	const activePreset = form
 		? presets.find((preset) => preset.kind === form.kind)
 		: null;
@@ -251,6 +275,7 @@ export function AgentProviders() {
 		baseUrl: value.baseUrl.trim() || null,
 		apiKey: value.apiKey.trim() || null,
 		modelId: value.modelId.trim(),
+		ocrModelId: value.ocrModelId.trim() || null,
 		contextWindowTokens: value.contextWindowTokens,
 	});
 
@@ -342,6 +367,11 @@ export function AgentProviders() {
 							</SelectTrigger>
 							<SelectContent>
 								<SelectGroup>
+									{selectedProvider === "__deleted__" && (
+										<SelectItem value="__deleted__" disabled>
+											{t("settings.ocrProviderDeleted")}
+										</SelectItem>
+									)}
 									<SelectItem value={LEGACY_PROVIDER}>
 										{t("settings.legacyEnvironment", {
 											model: legacyModelId,
@@ -597,6 +627,38 @@ export function AgentProviders() {
 									<FieldDescription>
 										{t("settings.modelIdDescription")}
 									</FieldDescription>
+								</Field>
+
+								<Field>
+									<FieldLabel htmlFor="agent-provider-ocr-model">
+										{t("settings.ocrModel")}
+									</FieldLabel>
+									<Input
+										id="agent-provider-ocr-model"
+										value={form.ocrModelId}
+										maxLength={200}
+										onChange={(event) =>
+											setForm({ ...form, ocrModelId: event.target.value })
+										}
+									/>
+									<FieldDescription>
+										{t("settings.ocrModelDescription")}
+									</FieldDescription>
+									<Button
+										type="button"
+										variant="outline"
+										disabled={test.isPending || save.isPending}
+										onClick={() => {
+											const problem = validateForm(form);
+											if (problem) return toast.error(problem);
+											test.mutate({ ...input(form), testMode: "ocr" });
+										}}
+									>
+										{test.isPending && test.variables.testMode === "ocr" && (
+											<Spinner data-icon="inline-start" />
+										)}
+										{t("settings.testOcrModel")}
+									</Button>
 								</Field>
 
 								<Field>
