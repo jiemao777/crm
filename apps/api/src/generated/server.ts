@@ -102,7 +102,7 @@ import { mailboxAccountScopeInput, mailNotificationInput, desktopNotificationInp
 import { pendingListInput, pendingChangeInput, workListInput, workIdInput, workChangeInput } from "../mail-work/mail-work.service";
 import { partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
 import { paymentRequestListInput, paymentRequestDetailInput, paymentRequestOptionsInput, paymentRequestSaveInput, paymentRequestSubmitInput, paymentRequestTransitionInput, supplierPaymentInput, supplierPaymentVoidInput, paymentRequestDocumentInput } from "../payment-requests/payment-requests.contracts";
-import { pdfToolListInput, pdfToolRenameInput, pdfToolFileInput, pdfToolSendInput, pdfToolSaveEditsInput } from "@crm/db/pdf-tools-contracts";
+import { pdfToolListInput, pdfToolRenameInput, pdfToolFileInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput } from "@crm/db/pdf-tools-contracts";
 import { productCategoryCatalogSaveInput, productCategoryCatalogReadInput } from "../products/product-categories.contracts";
 import { productVariantUpdateInput, productVariantsCreateInput, productVariantPreviewInput } from "../products/product-variants.contracts";
 import { productConfigurationVersionInput, productSpecificationValueDeleteInput, productSpecificationValueCreateInput, productSpecificationValueUpdateInput, productSpecificationUpdateInput, productSpecificationGroupUpdateInput, productSpecificationDefinition, productSpecificationGroupDefinition } from "../products/product-configuration.contracts";
@@ -1942,6 +1942,12 @@ const appRouter = t.router({
     saveEdits: publicProcedure
       .input(pdfToolSaveEditsInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["saveEdits"]>>),
+    organize: publicProcedure
+      .input(pdfToolPagePlanInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["organize"]>>),
+    split: publicProcedure
+      .input(pdfToolSplitInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["split"]>>),
     saveBack: publicProcedure
       .input(pdfToolFileInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["saveBack"]>>)

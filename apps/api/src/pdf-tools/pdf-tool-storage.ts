@@ -14,6 +14,8 @@ export const PDF_TOOL_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_TOOL_MAX_PAGES = 2000;
 const status: Record<PdfToolErrorCode, number> = {
 	PDF_TOOL_DISABLED: 503,
+	PAGE_PLAN_INVALID: 400,
+	REDACTION_UNAVAILABLE: 503,
 	PDF_EDITING_UNAVAILABLE: 503,
 	FILE_NOT_FOUND: 404,
 	FILE_CHANGED: 409,
@@ -74,6 +76,26 @@ export async function readPdf(
 		)
 			throw new PdfToolFailure(missing);
 		throw new PdfToolFailure("FILE_CHANGED");
+	}
+}
+export async function storePdfParts<T>(
+	root: string,
+	parts: AsyncIterable<Uint8Array>,
+	commit: (files: StoredPdf[]) => Promise<T>,
+) {
+	const files: StoredPdf[] = [];
+	try {
+		for await (const bytes of parts) {
+			if (bytes.length > PDF_TOOL_MAX_BYTES)
+				throw new PdfToolFailure("PDF_TOO_LARGE");
+			files.push(await writeCustomerDocument(root, bytes, PDF_TOOL_MAX_BYTES));
+		}
+		return await commit(files);
+	} catch (error) {
+		await Promise.all(
+			files.map((file) => deleteCustomerDocumentStorage(root, file.storageKey)),
+		);
+		throw error;
 	}
 }
 export async function storePdf<T>(

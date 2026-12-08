@@ -74,7 +74,7 @@ export class PdfToolsController {
 
 export function configurePdfEditBodyParser(app: NestExpressApplication) {
 	app.use(
-		/^\/api\/trpc\/(?:[^/,]+,)*pdfTools\.saveEdits(?:,[^/,]+)*$/,
+		/^\/api\/trpc\/(?:[^/,]+,)*pdfTools\.(?:saveEdits|organize)(?:,[^/,]+)*$/,
 		json({ limit: "18mb" }),
 	);
 }

@@ -4,6 +4,8 @@ import {
 	PDF_EDIT_MAX_TOTAL_IMAGE_BYTES,
 	pdfEditDocument,
 	pdfToolAttachmentKind,
+	type PdfToolPagePlan,
+	type PdfToolSplitInput,
 	type pdfToolListInput,
 	type pdfToolSaveEditsInput,
 	type pdfToolSendInput,
@@ -29,6 +31,7 @@ import {
 	readPdf,
 	requirePdfStorage,
 	storePdf,
+	storePdfParts,
 	type StoredPdf,
 } from "./pdf-tool-storage";
 
@@ -68,6 +71,15 @@ async function fileFor(tx: Tx, ownerId: string, id: string) {
 	if (!row) throw new PdfToolFailure("FILE_NOT_FOUND");
 	return row;
 }
+async function checkedSource(
+	tx: Tx,
+	userId: string,
+	source: PdfToolPagePlan["sources"][number],
+) {
+	const row = await fileFor(tx, userId, source.fileId);
+	if (row.sha256 !== source.sha256) throw new PdfToolFailure("FILE_CHANGED");
+	return row;
+}
 function attachmentRoot() {
 	const root = customerDocumentStorageRoot();
 	if (!root) throw new PdfToolFailure("PDF_TOOL_DISABLED");
@@ -88,10 +100,13 @@ export class PdfToolsService {
 	) {}
 	async capabilities() {
 		const enabled = !!pdfStorageRoot();
+		const editingEnabled =
+			enabled && !!(await this.engine.loadCjkFont().catch(() => null));
 		return {
 			enabled,
-			editingEnabled:
-				enabled && !!(await this.engine.loadCjkFont().catch(() => null)),
+			editingEnabled,
+			organize: enabled,
+			redaction: editingEnabled && (await this.engine.redactionAvailable()),
 			retentionDays: retentionDays(),
 			maxBytes: PDF_TOOL_MAX_BYTES,
 			maxPages: PDF_TOOL_MAX_PAGES,
@@ -307,6 +322,11 @@ export class PdfToolsService {
 					throw new PdfToolFailure("IMAGE_INVALID");
 			}
 		}
+		if (
+			input.edits.elements.some((element) => element.kind === "redact") &&
+			!(await this.engine.redactionAvailable())
+		)
+			throw new PdfToolFailure("REDACTION_UNAVAILABLE");
 		const fontBytes = await this.engine.loadCjkFont().catch((error) => {
 			throw externalFailure(error, "PDF_EDITING_UNAVAILABLE");
 		});
@@ -314,6 +334,7 @@ export class PdfToolsService {
 		const edited = await this.engine
 			.applyPdfEdits(bytes, input.edits, {
 				fontBytes,
+				redactDpi: input.redactDpi,
 				acknowledgeSignatureLoss: input.acknowledgeSignatureLoss,
 				maxPages: PDF_TOOL_MAX_PAGES,
 			})
@@ -347,6 +368,107 @@ export class PdfToolsService {
 				);
 			}),
 		);
+	}
+	private async deriveFiles(
+		userId: string,
+		sources: PdfToolPagePlan["sources"],
+		sourceKind: "organize" | "split",
+		makeParts: (inputs: AsyncIterable<Uint8Array>) => AsyncIterable<Uint8Array>,
+		describe: (
+			index: number,
+			name: string,
+		) => { name: string; pageCount: number },
+	) {
+		const root = requirePdfStorage();
+		const resolveSources = (tx: Tx) =>
+			Promise.all(sources.map((source) => checkedSource(tx, userId, source)));
+		const rows = await this.transaction(userId, resolveSources);
+		async function* readSources() {
+			for (const row of rows) yield await readPdf(root, row, "FILE_NOT_FOUND");
+		}
+		return storePdfParts(root, makeParts(readSources()), (files) =>
+			this.transaction(userId, async (tx) => {
+				const current = await resolveSources(tx);
+				for (const id of new Set(current.map((row) => row.id)))
+					await touch(tx, userId, id);
+				const parent = current.length === 1 ? current[0] : undefined;
+				const result = [];
+				for (const [i, file] of files.entries()) {
+					result.push(
+						present(
+							await tx.pdfToolFile.create({
+								data: {
+									...owned(userId),
+									...file,
+									...describe(i, parent?.name.replace(/\.pdf$/i, "") ?? ""),
+									sourceKind,
+									parentId: parent?.id,
+									attachmentKind: parent?.attachmentKind,
+									sourceDocumentId: parent?.sourceDocumentId,
+									sourceLabel: parent?.sourceLabel,
+									sourceSha256: parent?.sourceSha256,
+									contentType: "application/pdf",
+								},
+								select: metadata,
+							}),
+						),
+					);
+				}
+				return result;
+			}),
+		);
+	}
+	async organize(userId: string, input: PdfToolPagePlan) {
+		const engine = this.engine;
+		const files = await this.deriveFiles(
+			userId,
+			input.sources,
+			"organize",
+			async function* (inputs) {
+				const font =
+					input.watermark || input.pageNumbers
+						? await engine.loadCjkFont().catch(() => null)
+						: null;
+				try {
+					yield await engine.organizePdf(inputs, input, font);
+				} catch (error) {
+					throw externalFailure(error, "PDF_DAMAGED");
+				}
+			},
+			(_, base) => ({
+				name:
+					input.name ??
+					(input.sources.length === 1
+						? base + "（已整理）.pdf"
+						: "合并文件.pdf"),
+				pageCount: input.pages.length,
+			}),
+		);
+		return files[0]!;
+	}
+	async split(userId: string, input: PdfToolSplitInput) {
+		const engine = this.engine;
+		const files = await this.deriveFiles(
+			userId,
+			[{ fileId: input.fileId, sha256: input.baseSha256 }],
+			"split",
+			async function* (inputs) {
+				try {
+					for await (const bytes of inputs)
+						yield* engine.splitPdf(bytes, input.ranges);
+				} catch (error) {
+					throw externalFailure(error, "PDF_DAMAGED");
+				}
+			},
+			(i, base) => {
+				const { start, end } = input.ranges[i]!;
+				return {
+					name: base + "（第 " + (start + 1) + "–" + (end + 1) + " 页）.pdf",
+					pageCount: end - start + 1,
+				};
+			},
+		);
+		return { files };
 	}
 	async saveBack(userId: string, id: string) {
 		const root = requirePdfStorage();

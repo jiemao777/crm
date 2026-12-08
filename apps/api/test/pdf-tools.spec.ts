@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Db } from "@crm/db";
 import { pdfToolSaveEditsInput } from "@crm/db/pdf-tools-contracts";
 import { writeCustomerDocument } from "../src/companies/customer-document-storage";
+import * as pdfEngine from "../src/pdf-tools/engine";
 import type { PdfEngine } from "../src/pdf-tools/pdf-engine.port";
 import {
 	PDF_TOOL_MAX_BYTES,
@@ -32,6 +33,7 @@ const input = pdfToolSaveEditsInput.parse({
 	},
 });
 const fake: PdfEngine = {
+	...pdfEngine,
 	inspectPdf: async () => ({ pageCount: 1, encrypted: false, signed: false }),
 	loadCjkFont: async () => null,
 	applyPdfEdits: async (bytes) => bytes,

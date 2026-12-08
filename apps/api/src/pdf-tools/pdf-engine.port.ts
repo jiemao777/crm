@@ -1,10 +1,14 @@
 import type { PdfEditDocument } from "@crm/db/pdf-tools-contracts";
+import type { organizePdf, redactionAvailable, splitPdf } from "./engine";
 export type PdfInspection = {
 	pageCount: number;
 	encrypted: boolean;
 	signed: boolean;
 };
 export interface PdfEngine {
+	organizePdf: typeof organizePdf;
+	splitPdf: typeof splitPdf;
+	redactionAvailable: typeof redactionAvailable;
 	inspectPdf(bytes: Uint8Array): Promise<PdfInspection>;
 	applyPdfEdits(
 		bytes: Uint8Array,
@@ -13,6 +17,7 @@ export interface PdfEngine {
 			fontBytes: Uint8Array;
 			acknowledgeSignatureLoss: boolean;
 			maxPages: number;
+			redactDpi?: number;
 		},
 	): Promise<Uint8Array>;
 	loadCjkFont(): Promise<Uint8Array | null>;

@@ -11,7 +11,13 @@ import { AccessService } from "../src/access/access.service";
 import { accessDatabase } from "../src/access/access-database";
 import { DATABASE } from "../src/database/database.constants";
 import * as pdfEngine from "../src/pdf-tools/engine";
-import { PDFDocument } from "pdf-lib";
+import {
+	PDFDict,
+	PDFDocument,
+	PDFName,
+	PDFNumber,
+	type PDFRawStream,
+} from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { PDF_ENGINE } from "../src/pdf-tools/pdf-engine.port";
 import {
@@ -31,6 +37,7 @@ import { db } from "@crm/db";
 import { isOwnedTestDatabase } from "@crm/db/owned-test-database";
 import {
 	pdfToolSaveEditsInput,
+	pdfToolPagePlanInput,
 	type PdfToolAttachmentKind,
 } from "@crm/db/pdf-tools-contracts";
 import { WORKSPACE_ID } from "@crm/db/workspace";
@@ -51,6 +58,7 @@ const originalTool = process.env.PDF_TOOL_STORAGE_DIR,
 let root: string, files: string, attachments: string;
 const bytes = Buffer.from("%PDF-fixture");
 const engine: PdfEngine = {
+	...pdfEngine,
 	inspectPdf: async () => ({ pageCount: 2, encrypted: false, signed: false }),
 	loadCjkFont: async () => new Uint8Array([1]),
 	applyPdfEdits: async (data) => Buffer.concat([data, Buffer.from("edited")]),
@@ -280,7 +288,29 @@ test("real PDFs retain editable Chinese text through upload, reopening and savin
 				],
 			},
 		});
+		input.redactDpi = 100;
+		input.edits.elements.push({
+			kind: "redact",
+			id: "masked",
+			page: 0,
+			x: 10,
+			y: 10,
+			width: 120,
+			height: 30,
+			color: "#ffffff",
+		});
 		const edited = await tools.saveEdits(actor, input);
+		const rasterized = await PDFDocument.load(
+			(await tools.download(actor, edited.id)).bytes,
+		);
+		const images = rasterized
+			.getPage(0)
+			.node.Resources()!
+			.lookup(PDFName.of("XObject"), PDFDict);
+		const stream = images.lookup(images.keys()[0]!) as PDFRawStream;
+		expect(stream.dict.lookup(PDFName.of("Width"), PDFNumber).asNumber()).toBe(
+			Math.floor((300 * 100) / 72),
+		);
 		expect(edited.id).not.toBe(uploaded.id);
 		expect(await text(edited.id)).toBe("中文");
 		expect(await text(uploaded.id)).toBe("");
@@ -362,6 +392,147 @@ test("toolbox ownership applies to members and admins on every entry point", asy
 		}
 	}
 	expect((await service.download(actor, file.id)).bytes).toEqual(bytes);
+});
+test("organize and split publish private results atomically and recheck their sources", async () => {
+	const tools = new PdfToolsService(db, pdfEngine);
+	const original = await PDFDocument.create();
+	original.addPage([200, 300]);
+	original.addPage([210, 300]);
+	const blob = await original.save();
+	const add = async (owner: string, name: string) =>
+		tools.upload(owner, {
+			...(await writeCustomerDocument(
+				files,
+				Buffer.from(blob),
+				PDF_TOOL_MAX_BYTES,
+			)),
+			name,
+		});
+	const first = await add(actor, "合同.pdf");
+	const second = await add(actor, "附录.pdf");
+	const make = (rows: (typeof first)[]) =>
+		pdfToolPagePlanInput.parse({
+			sources: rows.map((row) => ({ fileId: row.id, sha256: row.sha256 })),
+			pages: rows.map((_, source) => ({ type: "source", source, page: 1 })),
+		});
+	const split = {
+		fileId: first.id,
+		baseSha256: first.sha256,
+		ranges: [
+			{ start: 0, end: 0 },
+			{ start: 1, end: 1 },
+		],
+	};
+	const stale = new Date("2000-01-01");
+	await db.pdfToolFile.update({
+		where: { id: first.id },
+		data: {
+			lastUsedAt: stale,
+			attachmentKind: "customerDocument",
+			sourceDocumentId: actor,
+			sourceLabel: "客户",
+			sourceSha256: first.sha256,
+		},
+	});
+	const single = await tools.organize(actor, make([first]));
+	expect(single).toMatchObject({
+		name: "合同（已整理）.pdf",
+		sourceKind: "organize",
+		parentId: first.id,
+		sourceLabel: "客户",
+		sourceSha256: first.sha256,
+	});
+	const merged = await tools.organize(actor, make([first, second]));
+	expect(merged).toMatchObject({
+		name: "合并文件.pdf",
+		sourceKind: "organize",
+		parentId: null,
+		attachmentKind: null,
+		sourceLabel: null,
+		pageCount: 2,
+	});
+	const parts = (await tools.split(actor, split)).files;
+	expect(parts.map((row) => row.name)).toEqual([
+		"合同（第 1–1 页）.pdf",
+		"合同（第 2–2 页）.pdf",
+	]);
+	for (const part of parts)
+		expect(part).toMatchObject({
+			sourceKind: "split",
+			parentId: first.id,
+			pageCount: 1,
+			sourceLabel: "客户",
+		});
+	expect(
+		(
+			await db.pdfToolFile.findUniqueOrThrow({ where: { id: first.id } })
+		).lastUsedAt.getTime(),
+	).toBeGreaterThan(stale.getTime());
+	const foreign = await add(other, "他人.pdf");
+	try {
+		for (const user of [other, admin])
+			await expect(tools.split(user, split)).rejects.toMatchObject({
+				code: "FILE_NOT_FOUND",
+			});
+		await expect(
+			tools.organize(actor, make([first, foreign])),
+		).rejects.toMatchObject({ code: "FILE_NOT_FOUND" });
+		const changed = make([first, second]);
+		changed.sources[1]!.sha256 = "0".repeat(64);
+		await expect(tools.organize(actor, changed)).rejects.toMatchObject({
+			code: "FILE_CHANGED",
+		});
+		await expect(
+			tools.split(actor, { ...split, baseSha256: "0".repeat(64) }),
+		).rejects.toMatchObject({ code: "FILE_CHANGED" });
+		const before = (await readdir(files)).sort();
+		const count = await db.pdfToolFile.count();
+		const raced = new PdfToolsService(db, {
+			...pdfEngine,
+			splitPdf: async function* (bytes, ranges) {
+				yield* pdfEngine.splitPdf(bytes, ranges);
+				await db.pdfToolFile.update({
+					where: { id: first.id },
+					data: { sha256: "0".repeat(64) },
+				});
+			},
+		});
+		await expect(raced.split(actor, split)).rejects.toMatchObject({
+			code: "FILE_CHANGED",
+		});
+		expect((await readdir(files)).sort()).toEqual(before);
+		expect(await db.pdfToolFile.count()).toBe(count);
+	} finally {
+		await tools.delete(other, foreign.id);
+	}
+});
+test("missing renderer disables redaction and returns its contract code", async () => {
+	const file = await upload();
+	const tools = new PdfToolsService(db, {
+		...engine,
+		redactionAvailable: async () => false,
+	});
+	expect(await tools.capabilities()).toMatchObject({
+		organize: true,
+		redaction: false,
+		editingEnabled: true,
+	});
+	const input = edits(file.id, file.sha256);
+	input.edits.elements = [
+		{
+			kind: "redact",
+			id: "mask",
+			page: 0,
+			x: 0,
+			y: 0,
+			width: 1,
+			height: 1,
+			color: "#ffffff",
+		},
+	];
+	await expect(tools.saveEdits(actor, input)).rejects.toMatchObject({
+		code: "REDACTION_UNAVAILABLE",
+	});
 });
 test("edits check editor and disk hashes, font availability and reopen the base with parsed elements", async () => {
 	const file = await upload();
@@ -567,6 +738,60 @@ test("multipart upload and private REST preview use the same ownership as tRPC",
 		expect(await renamed.json()).toMatchObject([
 			{ result: { data: { id, name: "新合同.pdf" } } },
 		]);
+		for (const [method, input] of [
+			["organize", { sources: [{ fileId: id, sha256 }], pages: [] }],
+			[
+				"split",
+				{ fileId: id, baseSha256: sha256, ranges: [{ start: -1, end: 0 }] },
+			],
+		] as const) {
+			const result = await fetch(base + "/api/trpc/pdfTools." + method, {
+				method: "POST",
+				headers: { cookie: ownerCookie, "content-type": "application/json" },
+				body: JSON.stringify(input),
+			});
+			expect(await result.json()).toMatchObject({
+				error: { message: "PAGE_PLAN_INVALID" },
+			});
+		}
+		const realDoc = await PDFDocument.create();
+		realDoc.addPage([200, 300]);
+		const real = await service.upload(actor, {
+			...(await writeCustomerDocument(
+				files,
+				Buffer.from(await realDoc.save()),
+				PDF_TOOL_MAX_BYTES,
+			)),
+			name: "原始.pdf",
+		});
+		const mutate = async (name: string, input: unknown) =>
+			(
+				await fetch(base + "/api/trpc/pdfTools." + name, {
+					method: "POST",
+					headers: { cookie: ownerCookie, "content-type": "application/json" },
+					body: JSON.stringify(input),
+				})
+			).json();
+		expect(
+			await mutate("organize", {
+				sources: [{ fileId: real.id, sha256: real.sha256 }],
+				pages: [{ type: "source", page: 0, source: 0 }],
+				name: "自定义.pdf",
+			}),
+		).toMatchObject({
+			result: {
+				data: { parentId: real.id, sourceKind: "organize", name: "自定义.pdf" },
+			},
+		});
+		expect(
+			await mutate("split", {
+				fileId: real.id,
+				baseSha256: real.sha256,
+				ranges: [{ start: 0, end: 0 }],
+			}),
+		).toMatchObject({
+			result: { data: { files: [{ parentId: real.id, sourceKind: "split" }] } },
+		});
 		const download = base + "/api/pdf-tools/files/" + id;
 		const preview = await fetch(download + "?preview=1", {
 			headers: { cookie: ownerCookie },

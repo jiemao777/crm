@@ -1,5 +1,7 @@
 import {
 	pdfToolListInput,
+	pdfToolPagePlanInput,
+	pdfToolSplitInput,
 	pdfToolRenameInput,
 	pdfToolFileInput,
 	pdfToolSendInput,
@@ -18,6 +20,9 @@ import type { z } from "zod";
 import type { AuthedTrpcContext } from "../trpc/context.types";
 import { AuthMiddleware } from "../trpc/middlewares/auth.middleware";
 import { PdfToolsService } from "./pdf-tools.service";
+function invalidPlan(): never {
+	throw new Error("PAGE_PLAN_INVALID");
+}
 @Router({ alias: "pdfTools" })
 @UseMiddlewares(AuthMiddleware)
 export class PdfToolsRouter {
@@ -69,6 +74,20 @@ export class PdfToolsRouter {
 		@Input() input: z.infer<typeof pdfToolSaveEditsInput>,
 	) {
 		return this.service.saveEdits(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfToolPagePlanInput.catch(invalidPlan) })
+	organize(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolPagePlanInput>,
+	) {
+		return this.service.organize(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfToolSplitInput.catch(invalidPlan) })
+	split(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfToolSplitInput>,
+	) {
+		return this.service.split(ctx.user.id, input);
 	}
 	@Mutation({ input: pdfToolFileInput })
 	saveBack(

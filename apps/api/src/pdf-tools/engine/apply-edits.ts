@@ -15,6 +15,7 @@ import { PdfToolError } from "./errors";
 import { embedTextFont } from "./font";
 import { intersectsPage, pageGeometry } from "./geometry";
 import { embedImage } from "./images";
+import { redactPages } from "./redact";
 import { openPdf } from "./inspect";
 
 type TextFont = Awaited<ReturnType<typeof embedTextFont>>;
@@ -34,7 +35,7 @@ function parseEdits(edits: PdfEditDocument) {
 	}
 }
 
-function color(hex: string) {
+export function color(hex: string) {
 	const value = Number.parseInt(hex.slice(1), 16);
 	return rgb(
 		(value >> 16) / 255,
@@ -148,16 +149,21 @@ export async function applyPdfEdits(
 		fontBytes: Uint8Array;
 		acknowledgeSignatureLoss: boolean;
 		maxPages: number;
+		redactDpi?: number;
 	},
 ): Promise<Uint8Array> {
 	const { elements } = parseEdits(edits);
-	const { doc, inspection } = await openPdf(bytes);
+	const { doc: source, inspection } = await openPdf(bytes);
 	if (inspection.pageCount > options.maxPages)
 		throw new PdfToolError("TOO_MANY_PAGES");
 	if (inspection.signed && !options.acknowledgeSignatureLoss)
 		throw new PdfToolError("PDF_SIGNED");
 	if (!options.fontBytes?.length)
 		throw new PdfToolError("PDF_EDITING_UNAVAILABLE");
+	const masks = elements.filter((element) => element.kind === "redact");
+	const doc = masks.length
+		? await redactPages(source, bytes, masks, options.redactDpi)
+		: source;
 	let imageBytes = 0;
 	const texts = elements.filter((element) => element.kind === "text");
 	const textFont = texts.length
@@ -171,6 +177,7 @@ export async function applyPdfEdits(
 	const active = new Map<PDFPage, ReturnType<typeof pageGeometry>>();
 	try {
 		for (const element of elements) {
+			if (element.kind === "redact") continue;
 			const page = pages[element.page];
 			if (!page) throw new PdfToolError("ELEMENT_OUT_OF_PAGE");
 			let geometry = active.get(page);

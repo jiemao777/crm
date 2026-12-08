@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import { TrpcModule } from "../trpc/trpc.module";
 import { PDF_ENGINE, type PdfEngine } from "./pdf-engine.port";
 import { PdfToolCleanupService } from "./pdf-tool-cleanup.service";
-import { applyPdfEdits, inspectPdf, loadCjkFont } from "./engine";
+import * as engine from "./engine";
 import { PdfToolsController } from "./pdf-tools.controller";
 import { PdfToolsRouter } from "./pdf-tools.router";
 import { PdfToolsService } from "./pdf-tools.service";
@@ -15,11 +15,7 @@ import { PdfToolsService } from "./pdf-tools.service";
 		PdfToolCleanupService,
 		{
 			provide: PDF_ENGINE,
-			useValue: {
-				inspectPdf,
-				applyPdfEdits,
-				loadCjkFont,
-			} satisfies PdfEngine,
+			useValue: engine satisfies PdfEngine,
 		},
 	],
 })
