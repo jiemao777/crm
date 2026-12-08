@@ -1,10 +1,13 @@
-import type { PdfEditElement } from "@crm/db/pdf-tools-contracts";
+import { isSourceEdit, type PdfEditElement } from "@crm/db/pdf-tools-contracts";
 import {
 	RedactionMark,
 	RedactionSurface,
 	RedactionOutline,
 } from "@crm/ui/components/pdf-page-grid";
-import { PdfRemovalMark } from "@crm/ui/components/pdf-field-frame";
+import {
+	PdfRemovalMark,
+	PdfOverlayLabel,
+} from "@crm/ui/components/pdf-field-frame";
 import type { PDFPageProxy } from "pdfjs-dist";
 import {
 	useRef,
@@ -72,6 +75,14 @@ function Content({ element }: { element: PdfEditElement }) {
 						lineHeight: element.lineHeight,
 						color: element.color,
 						textAlign: element.align,
+						...(element.baseline && {
+							position: "absolute",
+							left: element.baseline.x,
+							top: element.baseline.y,
+							transformOrigin: "left top",
+							transform:
+								"rotate(" + element.baseline.angle + "deg) translateY(-1em)",
+						}),
 					}}
 				>
 					{element.text}
@@ -196,6 +207,8 @@ export function EditLayer({
 	tool,
 	disabled,
 	onSelect,
+	onToggle,
+	selectionIds,
 	onPlace,
 	onReplace,
 	onEditText,
@@ -209,6 +222,8 @@ export function EditLayer({
 	selected: string | null;
 	tool: Tool;
 	disabled: boolean;
+	selectionIds: string[];
+	onToggle: (id: string) => void;
 	onSelect: (id: string | null) => void;
 	onPlace: (point: Point, bounds?: Size) => void;
 	onReplace: (element: PdfEditElement) => void;
@@ -223,9 +238,7 @@ export function EditLayer({
 	const skipClick = useRef(false);
 	const ordered = [
 		...elements.filter((el) => el.kind === "redact"),
-		...elements.filter(
-			(el) => el.kind !== "redact" && el.kind !== "removeImage",
-		),
+		...elements.filter((el) => el.kind !== "redact" && !isSourceEdit(el)),
 	];
 	const displayed = ordered.map((el) => (preview?.id === el.id ? preview : el));
 	const active = displayed.find((el) => el.id === selected);
@@ -260,6 +273,10 @@ export function EditLayer({
 		if (disabled || tool !== "select" || event.button !== 0 || gesture.current)
 			return;
 		event.stopPropagation();
+		if (event.shiftKey || event.ctrlKey || event.metaKey) {
+			onToggle(element.id);
+			return;
+		}
 		event.currentTarget.focus({ preventScroll: true });
 		event.currentTarget.setPointerCapture(event.pointerId);
 		onSelect(element.id);
@@ -328,7 +345,7 @@ export function EditLayer({
 			>
 				{tool !== "removeImage" &&
 					elements
-						.filter((el) => el.kind === "removeImage")
+						.filter((el) => isSourceEdit(el) && el.kind !== "moveImage")
 						.map((el) => (
 							<PdfRemovalMark
 								key={el.id}
@@ -344,10 +361,9 @@ export function EditLayer({
 						top: b.y,
 						width: Math.max(1, b.width),
 						height: Math.max(1, b.height),
-						outline:
-							el.id === selected
-								? `${1.5 / scale}px dashed var(--ring)`
-								: undefined,
+						outline: selectionIds.includes(el.id)
+							? `${1.5 / scale}px dashed var(--ring)`
+							: undefined,
 						pointerEvents:
 							tool !== "select" || el.kind === "line" ? "none" : "auto",
 					};
@@ -356,7 +372,7 @@ export function EditLayer({
 							key={el.id}
 							role="button"
 							tabIndex={tool === "select" ? 0 : -1}
-							aria-pressed={el.id === selected}
+							aria-pressed={selectionIds.includes(el.id)}
 							aria-label={
 								el.kind === "text"
 									? el.text || t("pdfEditor.text")
@@ -366,14 +382,13 @@ export function EditLayer({
 							}
 							className="absolute touch-none cursor-move select-none"
 							style={style}
-							onFocus={() => {
-								if (!disabled && tool === "select") onSelect(el.id);
-							}}
+							title={t("pdfEditor.overlay")}
 							onPointerDown={(e) => begin(e, el, "move")}
 							onClick={(e) => {
 								if (tool === "select") {
 									e.stopPropagation();
-									if (!disabled) onSelect(el.id);
+									if (!disabled && !e.shiftKey && !e.ctrlKey && !e.metaKey)
+										onSelect(el.id);
 								}
 							}}
 							onDoubleClick={() => {
@@ -389,6 +404,9 @@ export function EditLayer({
 							}}
 						>
 							<Content element={el} />
+							{tool === "select" && (
+								<PdfOverlayLabel label={t("pdfEditor.overlay")} />
+							)}
 						</div>
 					);
 				})}

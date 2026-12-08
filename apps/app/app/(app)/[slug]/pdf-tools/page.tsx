@@ -96,8 +96,8 @@ export default function PdfToolsPage() {
 	const [session, setSession] = useState<EditSession | null>(null);
 	const fileId = session?.fileId;
 	const images = useQuery({
-		queryKey: ["pdf-tools", fileId, "images"],
-		enabled: !!fileId && features?.removeImage,
+		queryKey: ["pdf-tools", fileId, session?.sha256, "images"],
+		enabled: false,
 		queryFn: () => phaseFour.pageImages(fileId!),
 	});
 	const fields = useQuery({
@@ -188,6 +188,41 @@ export default function PdfToolsPage() {
 				initialElements={session.elements}
 				initialFormValues={session.formValues}
 				initialFlattenForm={session.flattenForm}
+				objectOcr={
+					features?.ocr
+						? {
+								start: (o) =>
+									api.startOcr.mutate({
+										fileId: session.fileId,
+										baseSha256: session.sha256,
+										start: o.page,
+										end: o.page,
+										force: true,
+										region: {
+											x: o.x,
+											y: o.y,
+											width: o.width,
+											height: o.height,
+										},
+									}),
+								status: (taskId) =>
+									api.ocrStatus.query({ fileId: session.fileId, taskId }),
+							}
+						: undefined
+				}
+				sourceKey={session.fileId + ":" + session.sha256}
+				loadObjects={(page) =>
+					api.pageObjects.query({
+						fileId: session.fileId,
+						baseSha256: session.sha256,
+						page,
+					})
+				}
+				loadImages={async () => {
+					if (images.data) return images.data;
+					const result = await images.refetch({ throwOnError: true });
+					return result.data!;
+				}}
 				removeImageAvailable={features?.removeImage}
 				images={features?.removeImage ? images.data : undefined}
 				imageLoadError={images.isError}

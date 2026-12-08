@@ -15,16 +15,22 @@ import { contentOperations } from "./content-stream";
 import { PdfToolError } from "./errors";
 import {
 	displayPoint,
+	intersectsPage,
 	enclosingBox,
 	pageGeometry,
 	type Matrix,
 } from "./geometry";
 import { openPdf } from "./inspect";
 
-type Removal = Extract<PdfEditElement, { kind: "removeImage" }>;
+import { erasePixels } from "./scan-regions";
+type ImageEdit = Extract<
+	PdfEditElement,
+	{ kind: "removeImage" | "moveImage" | "eraseRegion" }
+>;
 type Reason = "shared" | "nested" | "inline";
 type Part = { stream: PDFRawStream; start: number; end: number };
-type Drawing = {
+export type Drawing = {
+	points: { x: number; y: number }[];
 	imageId: string;
 	x: number;
 	y: number;
@@ -65,7 +71,7 @@ function children(object: PDFObject) {
 			: [];
 }
 
-function references(doc: PDFDocument) {
+export function references(doc: PDFDocument) {
 	const counts = new Map<PDFObject, number>();
 	const seen = new Set<PDFObject>();
 	function visit(object: PDFObject) {
@@ -117,7 +123,7 @@ function coveredArea(
 	);
 }
 
-function inventory(doc: PDFDocument) {
+export function inventory(doc: PDFDocument, onlyPage?: number) {
 	const counts = references(doc);
 	const uses = new Map<PDFRawStream, number>();
 	const count = (s: PDFRawStream) => uses.set(s, (uses.get(s) ?? 0) + 1);
@@ -125,7 +131,15 @@ function inventory(doc: PDFDocument) {
 		!!s && (counts.get(s) ?? 0) > 1;
 	const decoded = new Map<PDFRawStream, string>();
 	let operations = 0;
-	const pages = doc.getPages().map((page, pageIndex) => {
+	const documentPages = doc.getPages();
+	const resourceUsers = new Map<PDFDict, number>();
+	for (const page of documentPages) {
+		const resources = page.node.Resources();
+		if (resources)
+			resourceUsers.set(resources, (resourceUsers.get(resources) ?? 0) + 1);
+	}
+	const pages = documentPages.map((page, pageIndex) => {
+		if (onlyPage !== undefined && pageIndex !== onlyPage) return [];
 		const geometry = pageGeometry(page);
 		const drawings: Drawing[] = [];
 		function walk(
@@ -202,6 +216,7 @@ function inventory(doc: PDFDocument) {
 							displayPoint(geometry, a * x! + c * y! + e, b * x! + d * y! + f),
 						);
 						drawings.push({
+							points,
 							imageId: createHash("sha256").update(location).digest("hex"),
 							...enclosingBox(points),
 							coversPage:
@@ -244,7 +259,8 @@ function inventory(doc: PDFDocument) {
 			identity,
 			String(pageIndex),
 			[],
-			multiple(contents),
+			multiple(contents) ||
+				(resourceUsers.get(page.node.Resources()!) ?? 0) > 1,
 		);
 		return drawings;
 	});
@@ -261,13 +277,46 @@ function inventory(doc: PDFDocument) {
 	return pages;
 }
 
+const fingerprints = new WeakMap<PDFRawStream, string>();
+export function imageFingerprint(target?: PDFRawStream) {
+	if (
+		!target ||
+		target.dict.has(PDFName.of("SMask")) ||
+		target.dict.has(PDFName.of("Mask"))
+	)
+		return null;
+	const cached = fingerprints.get(target);
+	if (cached) return cached;
+	const hash = createHash("sha256").update(target.contents);
+	for (const name of [
+		"Width",
+		"Height",
+		"ColorSpace",
+		"BitsPerComponent",
+		"Filter",
+		"Decode",
+		"DecodeParms",
+		"ImageMask",
+		"Interpolate",
+		"Intent",
+	]) {
+		hash.update(
+			name + "=" + String(target.dict.lookup(PDFName.of(name))) + "\n",
+		);
+	}
+	const fingerprint = hash.digest("hex");
+	fingerprints.set(target, fingerprint);
+	return fingerprint;
+}
+
 export async function pageImages(bytes: Uint8Array) {
 	const { doc } = await openPdf(bytes);
 	return {
 		pages: inventory(doc).map((drawings, page) => ({
 			page,
 			images: drawings.map(
-				({ imageId, x, y, width, height, coversPage, reason }) => ({
+				({ imageId, x, y, width, height, coversPage, reason, target }) => ({
+					fingerprint: imageFingerprint(target),
 					imageId,
 					x,
 					y,
@@ -282,42 +331,123 @@ export async function pageImages(bytes: Uint8Array) {
 	};
 }
 
-export function removeImages(doc: PDFDocument, removals: Removal[]) {
+function moveMatrix(
+	d: Drawing,
+	edit: Extract<ImageEdit, { kind: "moveImage" }>,
+) {
+	const [origin, across, , up] = d.points;
+	const a = across!.x - origin!.x,
+		b = across!.y - origin!.y,
+		c = up!.x - origin!.x,
+		e = up!.y - origin!.y;
+	const det = a * e - b * c;
+	if (Math.abs(det) < 1e-8) throw new PdfToolError("OBJECT_CHANGED");
+	const dest = edit.destination,
+		sx = dest.width / d.width,
+		sy = dest.height / d.height;
+	const dx = dest.x + (origin!.x - d.x) * sx - origin!.x,
+		dy = dest.y + (origin!.y - d.y) * sy - origin!.y;
+	return [
+		(e * sx * a - c * sy * b) / det,
+		(a * sy * b - b * sx * a) / det,
+		(e * sx * c - c * sy * e) / det,
+		(a * sy * e - b * sx * c) / det,
+		(e * dx - c * dy) / det,
+		(a * dy - b * dx) / det,
+	]
+		.map((n) => n.toFixed(8))
+		.join(" ");
+}
+export async function editSourceImages(
+	doc: PDFDocument,
+	removals: ImageEdit[],
+) {
 	const pages = inventory(doc);
-	const ranges = new Map<PDFRawStream, Map<number, number>>();
+	const ranges = new Map<
+		PDFRawStream,
+		Map<number, { end: number; replacement: string }>
+	>();
 	const removed = new Set<PDFObject>();
+	const erasures = new Map<Drawing, ImageEdit[]>();
+	const placements = new Map<Drawing, ImageEdit["kind"]>();
 	for (const removal of removals) {
 		const drawing = pages[removal.page]?.find(
 			(d) => d.imageId === removal.imageId,
 		);
 		if (
 			!drawing ||
-			(["x", "y", "width", "height"] as const).some(
-				(k) => Math.abs(drawing[k] - removal[k]) > 2,
-			)
+			(removal.kind !== "eraseRegion" &&
+				(["x", "y", "width", "height"] as const).some(
+					(k) => Math.abs(drawing[k] - removal[k]) > 2,
+				))
 		)
 			throw new PdfToolError("IMAGE_NOT_FOUND");
 		if (drawing.reason) throw new PdfToolError("IMAGE_SHARED_CONTENT");
+		const prior = placements.get(drawing);
+		if (
+			prior === "removeImage" ||
+			(removal.kind === "removeImage" && (prior || erasures.has(drawing))) ||
+			(removal.kind === "moveImage" && prior)
+		)
+			throw new PdfToolError("OBJECT_CHANGED");
+		if (removal.kind === "eraseRegion") {
+			const group = erasures.get(drawing) ?? [];
+			group.push(removal);
+			erasures.set(drawing, group);
+			continue;
+		}
+		placements.set(drawing, removal.kind);
+		const move = removal.kind === "moveImage";
+		if (
+			move &&
+			!intersectsPage(
+				{ ...removal, ...removal.destination },
+				pageGeometry(doc.getPage(removal.page)).width,
+				pageGeometry(doc.getPage(removal.page)).height,
+			)
+		)
+			throw new PdfToolError("ELEMENT_OUT_OF_PAGE");
 		for (const part of drawing.parts) {
-			const offsets = ranges.get(part.stream) ?? new Map<number, number>();
-			offsets.set(
-				Math.max(0, drawing.start - part.start),
-				Math.min(drawing.end, part.end) - part.start,
-			);
+			const offsets =
+				ranges.get(part.stream) ??
+				new Map<number, { end: number; replacement: string }>();
+			const lo = Math.max(0, drawing.start - part.start),
+				hi = Math.min(drawing.end, part.end) - part.start;
+			let replacement = " ";
+			if (move) {
+				const original = Buffer.from(decodePDFRawStream(part.stream).decode())
+					.subarray(lo, hi)
+					.toString("latin1");
+				replacement =
+					(part === drawing.parts[0]
+						? " q " + moveMatrix(drawing, removal) + " cm "
+						: "") +
+					original +
+					(part === drawing.parts.at(-1) ? " Q " : "");
+			}
+			offsets.set(Math.max(0, drawing.start - part.start), {
+				end: hi,
+				replacement,
+			});
 			ranges.set(part.stream, offsets);
 		}
-		if (drawing.target && drawing.key && drawing.dictionary) {
+		if (!move && drawing.target && drawing.key && drawing.dictionary) {
 			drawing.dictionary.delete(drawing.key);
 			removed.add(drawing.target);
 		}
 	}
+	for (const [drawing, boxes] of erasures)
+		await erasePixels(doc, drawing, boxes);
 	for (const [stream, offsets] of ranges) {
 		const data = Buffer.from(decodePDFRawStream(stream).decode());
 		let start = 0;
 		const chunks: Buffer[] = [];
-		for (const [lo, hi] of [...offsets].sort(([a], [b]) => a - b)) {
-			chunks.push(data.subarray(start, lo), Buffer.from(" "));
-			start = hi;
+		for (const [lo, change] of [...offsets].sort(([a], [b]) => a - b)) {
+			chunks.push(
+				data.subarray(start, lo),
+				Buffer.from(change.replacement, "latin1"),
+			);
+			start = change.end;
 		}
 		chunks.push(data.subarray(start));
 		const replacement = doc.context.flateStream(Buffer.concat(chunks));

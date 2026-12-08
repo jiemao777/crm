@@ -1,3 +1,4 @@
+export { pageObjects } from "./page-objects";
 export { pageImages } from "./page-images";
 export { formFields } from "./forms";
 export { redactionAvailable } from "./redact";

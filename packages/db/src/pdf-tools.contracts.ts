@@ -23,9 +23,15 @@ const box = {
 	height: length,
 };
 
+const textBaseline = z.object({
+	x: coordinate,
+	y: coordinate,
+	angle: z.number().min(-180).max(180),
+});
 export const pdfEditText = z.object({
 	...box,
 	kind: z.literal("text"),
+	baseline: textBaseline.optional(),
 	text: z.string().min(1).max(PDF_EDIT_MAX_TEXT_LENGTH),
 	fontSize: z.number().min(4).max(144),
 	color,
@@ -108,6 +114,61 @@ export const pdfEditRemoveImage = z.object({
 	imageId: z.string().trim().min(1).max(200),
 });
 
+export const PDF_OBJECT_MAX_PAGES = 2000;
+export const PDF_OBJECT_MAX_PIXELS = 12_000_000;
+export type ObjectBox = Pick<
+	z.infer<typeof pdfEditRemoveImage>,
+	"x" | "y" | "width" | "height"
+>;
+export type PdfSourceObject = ObjectBox & {
+	id: string;
+	page: number;
+	deletable: boolean;
+} & (
+		| { kind: "image"; coversPage: boolean; fingerprint: string | null }
+		| {
+				kind: "text";
+				blockId: string;
+				text: string;
+				fontSize: number;
+				color: string;
+				baseline: z.infer<typeof textBaseline>;
+				fallback: boolean;
+		  }
+		| { kind: "scan"; imageId: string }
+	);
+export function isSourceEdit(
+	e: PdfEditElement,
+): e is Extract<
+	PdfEditElement,
+	{ kind: "removeImage" | "eraseRegion" | "removeText" | "moveImage" }
+> {
+	return (
+		e.kind === "removeImage" ||
+		e.kind === "eraseRegion" ||
+		e.kind === "removeText" ||
+		e.kind === "moveImage"
+	);
+}
+const objectBox = z.object({
+	x: coordinate,
+	y: coordinate,
+	width: length,
+	height: length,
+});
+const pdfEditMoveImage = pdfEditRemoveImage.extend({
+	kind: z.literal("moveImage"),
+	destination: objectBox,
+});
+const pdfEditEraseRegion = pdfEditRemoveImage.extend({
+	kind: z.literal("eraseRegion"),
+});
+const pdfEditRemoveText = z.object({
+	...box,
+	kind: z.literal("removeText"),
+	blockId: elementId,
+});
+
 export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditText,
 	pdfEditMark,
@@ -119,6 +180,9 @@ export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditLine,
 	pdfEditRedact,
 	pdfEditRemoveImage,
+	pdfEditMoveImage,
+	pdfEditEraseRegion,
+	pdfEditRemoveText,
 ]);
 
 export const PDF_FORM_MAX_FIELDS = 1000;
@@ -334,6 +398,11 @@ export const pdfToolRenameInput = z.object({
 	name: z.string().trim().min(1).max(200),
 });
 
+export const pdfObjectPageInput = z.object({
+	fileId,
+	baseSha256: sha256,
+	page: pageIndex,
+});
 export const pdfToolFileInput = z.object({ fileId });
 
 export const PDF_OCR_KIND = "pdf-ocr";
@@ -346,7 +415,11 @@ export const pdfOcrInput = z.object({
 	start: pageIndex.default(0),
 	end: pageIndex.optional(),
 	force: z.boolean().default(false),
+	region: objectBox.optional(),
 	acknowledgeSignatureLoss: z.boolean().default(false),
+});
+export const pdfOcrStatusInput = pdfToolFileInput.extend({
+	taskId: fileId.optional(),
 });
 export const pdfOcrTaskInput = z.object({ taskId: fileId });
 export const pdfOcrLine = z.object({
@@ -376,6 +449,7 @@ export const pdfToolListInput = z.object({
 
 export const PDF_TOOL_ERROR_CODES = [
 	"OCR_UNAVAILABLE",
+	"OCR_BUSY",
 	"OCR_FAILED",
 	"OCR_PAGE_LIMIT",
 	"OCR_TIMEOUT",
@@ -397,6 +471,8 @@ export const PDF_TOOL_ERROR_CODES = [
 	"PAGE_PLAN_INVALID",
 	"REDACTION_UNAVAILABLE",
 	"REDACTION_SHARED_CONTENT",
+	"OBJECT_CHANGED",
+	"OBJECT_LIMIT",
 	"IMAGE_NOT_FOUND",
 	"IMAGE_SHARED_CONTENT",
 	"FORM_UNSUPPORTED",

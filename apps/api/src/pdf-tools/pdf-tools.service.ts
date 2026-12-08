@@ -7,6 +7,7 @@ import {
 } from "./pdf-tool-seals";
 import type { Db, Prisma } from "@crm/db";
 import {
+	isSourceEdit,
 	PDF_TOOL_MAX_SIGNATURES,
 	PDF_OCR_KIND,
 	PDF_OCR_MAX_PAGES,
@@ -119,12 +120,17 @@ async function touch(tx: Tx, ownerId: string, id: string) {
 	});
 	if (!count) throw new PdfToolFailure("FILE_NOT_FOUND");
 }
+const regionOcrReason = "PDF 扫描文字预填";
 @Injectable()
 export class PdfToolsService {
 	constructor(
 		@InjectDatabase() private readonly db: Db,
 		@Inject(PDF_ENGINE) private readonly engine: PdfEngine,
 	) {}
+	private readonly objectPages = new Map<
+		string,
+		ReturnType<PdfEngine["pageObjects"]>
+	>();
 	readonly seals = new PdfToolSeals((userId, run) =>
 		this.transaction(userId, run),
 	);
@@ -205,13 +211,18 @@ export class PdfToolsService {
 		const base = await this.transaction(userId, resolve);
 		const end = input.end ?? base.pageCount - 1;
 		if (
+			(input.region && end !== input.start) ||
 			end < input.start ||
 			end >= base.pageCount ||
 			end - input.start + 1 > PDF_OCR_MAX_PAGES
 		)
 			throw new PdfToolFailure("OCR_PAGE_LIMIT");
 		const bytes = await readPdf(requirePdfStorage(), base, "FILE_NOT_FOUND");
-		if ((await this.inspect(bytes)).signed && !input.acknowledgeSignatureLoss)
+		if (
+			!input.region &&
+			(await this.inspect(bytes)).signed &&
+			!input.acknowledgeSignatureLoss
+		)
 			throw new PdfToolFailure("PDF_SIGNED");
 		const task = await this.transaction(userId, async (tx) => {
 			await resolve(tx);
@@ -226,13 +237,17 @@ export class PdfToolsService {
 			};
 			const pending = await tx.agentTask.findFirst({
 				where,
-				select: { id: true },
+				select: { id: true, reason: true },
 			});
-			if (pending) return pending;
+			if (pending) {
+				if (input.region || pending.reason === regionOcrReason)
+					throw new PdfToolFailure("OCR_BUSY");
+				return { id: pending.id };
+			}
 			return tx.agentTask.create({
 				data: {
 					...where,
-					reason: "PDF 文字识别",
+					reason: input.region ? regionOcrReason : "PDF 文字识别",
 					dueAt: new Date(),
 					ocrRequest: { ...input, end },
 				},
@@ -242,11 +257,16 @@ export class PdfToolsService {
 		void dispatchOcr().catch(() => {});
 		return task;
 	}
-	async ocrStatus(userId: string, fileId: string) {
+	async ocrStatus(userId: string, fileId: string, taskId?: string) {
 		return this.transaction(userId, async (tx) => {
 			await fileFor(tx, userId, fileId);
 			const task = await tx.agentTask.findFirst({
-				where: { userId, pdfFileId: fileId, kind: PDF_OCR_KIND },
+				where: {
+					userId,
+					pdfFileId: fileId,
+					kind: PDF_OCR_KIND,
+					...(taskId ? { id: taskId } : { reason: { not: regionOcrReason } }),
+				},
 				orderBy: { createdAt: "desc" },
 			});
 			if (!task) return null;
@@ -262,6 +282,15 @@ export class PdfToolsService {
 					: "queued";
 			return {
 				id: task.id,
+				prefill:
+					request.region &&
+					state === "completed" &&
+					task.ocrRequest &&
+					typeof task.ocrRequest === "object" &&
+					"prefill" in task.ocrRequest &&
+					typeof task.ocrRequest.prefill === "string"
+						? task.ocrRequest.prefill
+						: null,
 				start: request.start,
 				end: request.end!,
 				force: request.force,
@@ -335,6 +364,35 @@ export class PdfToolsService {
 			result.some((p, i) => p.page !== request.start + i)
 		)
 			throw new PdfToolFailure("OCR_INVALID_RESULT");
+		if (request.region) {
+			const region = request.region;
+			const prefill = result[0]!.lines
+				.filter((line) => {
+					const x = line.x + line.width / 2,
+						y = line.y + line.height / 2;
+					return (
+						x >= region.x &&
+						y >= region.y &&
+						x <= region.x + region.width &&
+						y <= region.y + region.height
+					);
+				})
+				.map((line) => line.text)
+				.join("\n")
+				.slice(0, 2000);
+			return this.transaction(userId, async (tx) => {
+				await this.activeOcr(tx, userId, id, attempt);
+				await tx.agentTask.update({
+					where: { id, finishedAt: null, attempts: attempt },
+					data: {
+						finishedAt: new Date(),
+						outcome: "completed",
+						ocrRequest: { ...request, prefill },
+					},
+				});
+				return { id };
+			});
+		}
 		const font = await this.engine.loadCjkFont();
 		if (!font) throw new PdfToolFailure("OCR_UNAVAILABLE");
 		const output = await addOcrLayer(bytes, result, font).catch((error) => {
@@ -416,12 +474,10 @@ export class PdfToolsService {
 				orderBy: { id: "desc" },
 				take: input.limit + 1,
 			});
-			const items = rows
-				.slice(0, input.limit)
-				.map(({ ocrTasks, ...row }) => ({
-					...present(row),
-					ocrPending: ocrTasks.length > 0,
-				}));
+			const items = rows.slice(0, input.limit).map(({ ocrTasks, ...row }) => ({
+				...present(row),
+				ocrPending: ocrTasks.length > 0,
+			}));
 			return {
 				items,
 				nextCursor:
@@ -471,6 +527,30 @@ export class PdfToolsService {
 			return row;
 		});
 		return { bytes, name: current.name };
+	}
+	async pageObjects(
+		userId: string,
+		input: { fileId: string; baseSha256: string; page: number },
+	) {
+		const root = requirePdfStorage();
+		const row = await this.transaction(userId, (tx) =>
+			checkedSource(tx, userId, {
+				fileId: input.fileId,
+				sha256: input.baseSha256,
+			}),
+		);
+		const bytes = await readPdf(root, row, "FILE_NOT_FOUND");
+		const key = [userId, row.id, row.sha256, input.page].join(":");
+		const cached = this.objectPages.get(key);
+		if (cached) return cached;
+		const result = this.engine.pageObjects(bytes, input.page).catch((error) => {
+			if (this.objectPages.get(key) === result) this.objectPages.delete(key);
+			throw externalFailure(error, "PDF_DAMAGED");
+		});
+		if (this.objectPages.size >= 32)
+			this.objectPages.delete(this.objectPages.keys().next().value!);
+		this.objectPages.set(key, result);
+		return result;
 	}
 	async pageImages(userId: string, id: string) {
 		const { bytes } = await this.download(userId, id);
@@ -664,10 +744,7 @@ export class PdfToolsService {
 		const fontBytes = await this.engine.loadCjkFont().catch((error) => {
 			throw externalFailure(error, "PDF_EDITING_UNAVAILABLE");
 		});
-		if (
-			!fontBytes &&
-			input.edits.elements.some((e) => e.kind !== "removeImage")
-		)
+		if (!fontBytes && input.edits.elements.some((e) => !isSourceEdit(e)))
 			throw new PdfToolFailure("PDF_EDITING_UNAVAILABLE");
 		const render = (sealImages?: ReadonlyMap<string, Uint8Array>) =>
 			this.engine

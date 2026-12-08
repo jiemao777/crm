@@ -8,7 +8,11 @@ import {
 } from "@crm/db/pdf-tools-contracts";
 import { fitBox, type Point, type Size } from "./geometry";
 
-export type Tool = PdfEditElement["kind"] | "select" | "date" | "signature";
+export type Tool =
+	| Exclude<PdfEditElement["kind"], "eraseRegion" | "moveImage" | "removeText">
+	| "select"
+	| "date"
+	| "signature";
 export type SealAsset = Size & { id: string; name: string };
 export type ImageAsset = Size & { dataUrl: string };
 export type EditorAction =
