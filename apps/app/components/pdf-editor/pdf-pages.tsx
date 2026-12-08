@@ -10,6 +10,8 @@ import type {
 } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 import { loadPdfPreview } from "@/lib/load-pdf-preview";
+import { PdfPagePreview } from "@crm/ui/components/pdf-field-frame";
+import { useRemovalPreview, type PreviewSource } from "./removal-preview";
 import { useLanguage } from "@/lib/i18n";
 
 export function usePdf(url: string) {
@@ -73,11 +75,13 @@ export function PageCanvas({
 	page,
 	scale,
 	rotation = page.rotate,
+	previewUrl,
 	label,
 }: {
 	page: PDFPageProxy;
 	scale: number;
 	rotation?: number;
+	previewUrl?: string;
 	label: string;
 }) {
 	const ref = useRef<HTMLCanvasElement>(null);
@@ -113,11 +117,13 @@ export function PageCanvas({
 		<>
 			<canvas
 				ref={ref}
+				aria-hidden={previewUrl ? true : undefined}
 				className="block size-full"
 				aria-label={label}
 				role="img"
 			/>
-			{failed && (
+			{previewUrl && <PdfPagePreview src={previewUrl} label={label} />}
+			{failed && !previewUrl && (
 				<span className="absolute inset-0" role="alert">
 					{t("pdfEditor.loadFailed")}
 				</span>
@@ -127,6 +133,7 @@ export function PageCanvas({
 }
 
 function Thumbnail({
+	previewSource,
 	pdf,
 	index,
 	active,
@@ -136,10 +143,12 @@ function Thumbnail({
 	index: number;
 	active: boolean;
 	choose: () => void;
+	previewSource?: PreviewSource;
 }) {
 	const ref = useRef<HTMLButtonElement>(null);
 	const [visible, setVisible] = useState(false);
 	const page = usePage(pdf, index, visible);
+	const preview = useRemovalPreview(previewSource, index, visible);
 	const { t } = useLanguage();
 	const label = t("pdfEditor.page", { page: index + 1 });
 	useEffect(() => {
@@ -164,7 +173,12 @@ function Thumbnail({
 			height={size ? size.height * scale : 128}
 		>
 			{visible && page && (
-				<PageCanvas page={page} scale={scale} label={label} />
+				<PageCanvas
+					page={page}
+					scale={scale}
+					label={label}
+					previewUrl={preview.url}
+				/>
 			)}
 			{page === null && <span role="alert">{t("pdfEditor.loadFailed")}</span>}
 		</PageThumbnail>
@@ -172,6 +186,7 @@ function Thumbnail({
 }
 
 export function PageThumbnails({
+	previewSource,
 	pdf,
 	page,
 	onPage,
@@ -179,12 +194,14 @@ export function PageThumbnails({
 	pdf: PDFDocumentProxy;
 	page: number;
 	onPage: (index: number) => void;
+	previewSource?: PreviewSource;
 }) {
 	const { t } = useLanguage();
 	return (
 		<ThumbnailNav aria-label={t("pdfEditor.pages")}>
 			{Array.from({ length: pdf.numPages }, (_, index) => (
 				<Thumbnail
+					previewSource={previewSource}
 					key={index}
 					pdf={pdf}
 					index={index}

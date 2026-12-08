@@ -5,7 +5,11 @@ import { embedTextFont } from "../../../src/pdf-tools/engine/font";
 
 export const objectFont = () =>
 	readFile(join(import.meta.dir, "NotoSansSC-test-subset.ttf"));
-export async function scanFixture(rotations = [0, 0, 0], shared = false) {
+export async function scanFixture(
+	rotations = [0, 0, 0],
+	shared = false,
+	fullPage = false,
+) {
 	const doc = await PDFDocument.create();
 	const width = 1458,
 		height = 2061,
@@ -19,6 +23,10 @@ export async function scanFixture(rotations = [0, 0, 0], shared = false) {
 		for (let row = y; row < y + 19; row++)
 			for (let x = 110; x < 110 + w; x++)
 				if (x % 29 < 23) scan[row * width + x] = 25;
+	}
+	if (fullPage) {
+		for (let row = 1880; row < 1910; row++)
+			scan.fill(128, row * width + 700, row * width + 1360);
 	}
 	const ad = Buffer.alloc(271 * 100, 185);
 	for (let y = 22; y < 72; y++)
@@ -47,7 +55,8 @@ export async function scanFixture(rotations = [0, 0, 0], shared = false) {
 		page.node.addContentStream(
 			doc.context.register(
 				doc.context.flateStream(
-					"q 525 0 0 742 0 100 cm /Scan Do Q\nq 271 0 0 100 324 0 cm /Ad Do Q",
+					(fullPage ? "q 595 0 0 842 0 0" : "q 525 0 0 742 0 100") +
+						" cm /Scan Do Q\nq 271 0 0 100 324 0 cm /Ad Do Q",
 				),
 			),
 		);

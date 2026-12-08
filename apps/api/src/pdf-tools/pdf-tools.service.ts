@@ -8,6 +8,8 @@ import {
 import type { Db, Prisma } from "@crm/db";
 import {
 	isSourceEdit,
+	type pdfRemovalPreviewInput,
+	type pdfScanLineInput,
 	PDF_TOOL_MAX_SIGNATURES,
 	PDF_OCR_KIND,
 	PDF_OCR_MAX_PAGES,
@@ -62,6 +64,12 @@ import {
 	storePdfParts,
 	type StoredPdf,
 } from "./pdf-tool-storage";
+
+import { openPdf } from "./engine/inspect";
+import { inventory } from "./engine/page-images";
+import { scanLineCrop } from "./engine/scan-regions";
+import { recognizeScanLine } from "./pdf-ocr-bridge";
+import { RemovalPreviews } from "./removal-previews";
 
 type Tx = Prisma.TransactionClient;
 const metadata = {
@@ -131,6 +139,9 @@ export class PdfToolsService {
 		string,
 		ReturnType<PdfEngine["pageObjects"]>
 	>();
+	private readonly lines = new Map<string, string>();
+	private readingLines = 0;
+	private readonly previews = new RemovalPreviews();
 	readonly seals = new PdfToolSeals((userId, run) =>
 		this.transaction(userId, run),
 	);
@@ -551,6 +562,77 @@ export class PdfToolsService {
 			this.objectPages.delete(this.objectPages.keys().next().value!);
 		this.objectPages.set(key, result);
 		return result;
+	}
+	async editorFont(userId: string) {
+		await this.transaction(userId, async () => undefined);
+		const bytes = await this.engine.loadCjkFont();
+		if (!bytes) throw new PdfToolFailure("PDF_EDITING_UNAVAILABLE");
+		return Buffer.from(bytes);
+	}
+	async recognizeLine(userId: string, input: z.infer<typeof pdfScanLineInput>) {
+		const row = await this.transaction(userId, async (tx) => {
+			const row = await checkedSource(tx, userId, {
+				fileId: input.fileId,
+				sha256: input.baseSha256,
+			});
+			return (await readWorkspaceAiEnabled(tx)) ? row : null;
+		});
+		if (
+			!row ||
+			input.page >= row.pageCount ||
+			row.byteSize > BigInt(24 * 1024 * 1024)
+		)
+			return null;
+		const bytes = await readPdf(requirePdfStorage(), row, "FILE_NOT_FOUND");
+		const key = JSON.stringify([
+			row.id,
+			row.sha256,
+			input.page,
+			input.imageId,
+			input.box,
+		]);
+		const hit = this.lines.get(key);
+		if (hit) return hit;
+		if (this.readingLines >= 2) return null;
+		this.readingLines++;
+		try {
+			const { doc } = await openPdf(bytes);
+			const draw = inventory(doc, input.page)[input.page]?.find(
+				(d) => d.imageId === input.imageId && !d.reason,
+			);
+			const crop = draw && (await scanLineCrop(draw, input.box));
+			const value = crop && (await recognizeScanLine(crop));
+			if (!value) return null;
+			if (this.lines.size >= 128)
+				this.lines.delete(this.lines.keys().next().value!);
+			this.lines.set(key, value);
+			return value;
+		} catch {
+			return null;
+		} finally {
+			this.readingLines--;
+		}
+	}
+	async removalPreview(
+		userId: string,
+		input: z.infer<typeof pdfRemovalPreviewInput>,
+	) {
+		const row = await this.transaction(userId, (tx) =>
+			checkedSource(tx, userId, {
+				fileId: input.fileId,
+				sha256: input.baseSha256,
+			}),
+		);
+		if (row.byteSize > BigInt(24 * 1024 * 1024) || input.page >= row.pageCount)
+			return null;
+		const bytes = await readPdf(requirePdfStorage(), row, "FILE_NOT_FOUND");
+		return this.previews.get(
+			row.id,
+			row.sha256,
+			input.page,
+			input.removals,
+			bytes,
+		);
 	}
 	async pageImages(userId: string, id: string) {
 		const { bytes } = await this.download(userId, id);

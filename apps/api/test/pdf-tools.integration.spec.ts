@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import * as ocrBridge from "../src/pdf-tools/pdf-ocr-bridge";
+import { inlineFixture } from "./fixtures/pdf-tools/inline-fixture";
+import { spyOn, afterAll, beforeAll, expect, test } from "bun:test";
 import {
 	ExpressAdapter,
 	type NestExpressApplication,
@@ -833,6 +835,85 @@ test("a region OCR callback returns only the selected line to its owner without 
 		);
 	} finally {
 		await db.agentTask.delete({ where: { id: task.id } });
+	}
+});
+test("removal preview rechecks ownership and version even after a successful render and creates no file", async () => {
+	const { scanFixture } = await import("./fixtures/pdf-tools/object-fixtures");
+	const source = await scanFixture([0], false, true);
+	const tools = new PdfToolsService(db, pdfEngine);
+	const file = await tools.upload(actor, {
+		...(await writeCustomerDocument(
+			files,
+			Buffer.from(source),
+			PDF_TOOL_MAX_BYTES,
+		)),
+		name: "预览.pdf",
+	});
+	const ad = (await tools.pageImages(actor, file.id)).pages[0]!.images[1]!;
+	const input = {
+		fileId: file.id,
+		baseSha256: file.sha256,
+		page: 0,
+		removals: [{ ...ad, kind: "removeImage" as const, page: 0, id: "ad" }],
+	};
+	expect(await tools.removalPreview(actor, input)).toStartWith(
+		"data:image/png",
+	);
+	for (const user of [other, admin])
+		await expect(tools.removalPreview(user, input)).rejects.toMatchObject({
+			status: 404,
+		});
+	await expect(
+		tools.removalPreview(actor, { ...input, baseSha256: "0".repeat(64) }),
+	).rejects.toMatchObject({ code: "FILE_CHANGED" });
+	expect(await db.pdfToolFile.count({ where: { parentId: file.id } })).toBe(0);
+	expect((await tools.download(actor, file.id)).bytes).toEqual(
+		Buffer.from(source),
+	);
+});
+test("line OCR checks ownership and version before returning even a cached scan result", async () => {
+	const tools = new PdfToolsService(db, pdfEngine);
+	const source = await tools.upload(actor, {
+		...(await writeCustomerDocument(
+			files,
+			Buffer.from(await inlineFixture()),
+			PDF_TOOL_MAX_BYTES,
+		)),
+		name: "改字.pdf",
+	});
+	const base = { fileId: source.id, baseSha256: source.sha256, page: 1 };
+	const rows = await tools.pageObjects(actor, base);
+	const line = rows.find((r) => r.kind === "scan" && r.regionType === "line");
+	if (line?.kind !== "scan") throw new Error("Fixture line missing");
+	expect(line.color).toBe("#171717");
+	const { x, y, width, height } = line;
+	const input = {
+		...base,
+		imageId: line.imageId,
+		box: { x, y, width, height },
+	};
+	const inference = spyOn(ocrBridge, "recognizeScanLine").mockResolvedValue(
+		"INVOICE 12345",
+	);
+	try {
+		expect(await tools.recognizeLine(actor, input)).toBe("INVOICE 12345");
+		expect(await tools.recognizeLine(actor, input)).toBe("INVOICE 12345");
+		expect(inference).toHaveBeenCalledTimes(1);
+		await expect(tools.recognizeLine(other, input)).rejects.toMatchObject({
+			status: 404,
+		});
+		await expect(
+			tools.recognizeLine(actor, { ...input, baseSha256: "0".repeat(64) }),
+		).rejects.toMatchObject({ code: "FILE_CHANGED" });
+		expect(
+			await tools.recognizeLine(actor, {
+				...input,
+				box: { ...input.box, x: x + 1 },
+			}),
+		).toBeNull();
+		expect(inference).toHaveBeenCalledTimes(1);
+	} finally {
+		inference.mockRestore();
 	}
 });
 test("cached layout is scoped to file version and page and checked against current membership", async () => {

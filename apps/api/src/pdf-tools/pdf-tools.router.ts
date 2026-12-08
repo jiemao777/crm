@@ -1,5 +1,7 @@
 import {
 	pdfObjectPageInput,
+	pdfScanLineInput,
+	pdfRemovalPreviewInput,
 	pdfToolListInput,
 	pdfToolSealInput,
 	pdfToolSealCreateInput,
@@ -66,6 +68,20 @@ export class PdfToolsRouter {
 		@Input() input: z.infer<typeof pdfObjectPageInput>,
 	) {
 		return this.service.pageObjects(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfScanLineInput })
+	recognizeLine(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfScanLineInput>,
+	) {
+		return this.service.recognizeLine(ctx.user.id, input);
+	}
+	@Mutation({ input: pdfRemovalPreviewInput })
+	removalPreview(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof pdfRemovalPreviewInput>,
+	) {
+		return this.service.removalPreview(ctx.user.id, input);
 	}
 	@Query({ input: pdfToolFileInput })
 	pageImages(

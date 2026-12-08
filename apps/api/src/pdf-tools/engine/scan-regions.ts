@@ -228,6 +228,31 @@ function axes(d: Drawing) {
 		vy: bottom!.y - top!.y,
 	};
 }
+function lineInk(image: Raster, box: ObjectBox) {
+	const pixels: Array<{ light: number; rgb: number }> = [];
+	const step = Math.max(
+		1,
+		Math.ceil(Math.sqrt((box.width * box.height) / 512)),
+	);
+	for (let y = box.y; y < box.y + box.height; y += step)
+		for (let x = box.x; x < box.x + box.width; x += step) {
+			const i = (y * image.width + x) * image.channels;
+			const r = image.data[i]!,
+				g = image.channels === 1 ? r : image.data[i + 1]!,
+				b = image.channels === 1 ? r : image.data[i + 2]!;
+			pixels.push({
+				light: r * 77 + g * 150 + b * 29,
+				rgb: (r << 16) | (g << 8) | b,
+			});
+		}
+	pixels.sort((a, b) => a.light - b.light);
+	return (
+		"#" +
+		(pixels[Math.floor(pixels.length * 0.08)]?.rgb ?? 0)
+			.toString(16)
+			.padStart(6, "0")
+	);
+}
 export async function pixelRegions(
 	d: Drawing,
 	raster?: Raster,
@@ -256,6 +281,8 @@ export async function pixelRegions(
 		});
 		return {
 			pixels: r,
+			color: r.regionType === "line" ? lineInk(image, r) : undefined,
+			angle: (Math.atan2(uy, ux) * 180) / Math.PI,
 			regionType: r.regionType,
 			box: enclosingBox([
 				point(r.x, r.y),
@@ -265,6 +292,48 @@ export async function pixelRegions(
 	});
 }
 
+export async function scanLineCrop(drawing: Drawing, box: ObjectBox) {
+	const raster = await readRaster(drawing.target);
+	if (!raster) return null;
+	const found = (await pixelRegions(drawing, raster)).find(
+		(r) =>
+			r.regionType === "line" &&
+			(["x", "y", "width", "height"] as const).every(
+				(k) => Math.abs(r.box[k] - box[k]) < 0.01,
+			),
+	);
+	if (!found) return null;
+	const rect = found.pixels;
+	const scale = Math.min(
+		1,
+		4096 / rect.width,
+		512 / rect.height,
+		Math.sqrt(1_000_000 / (rect.width * rect.height)),
+	);
+	const width = Math.max(1, Math.floor(rect.width * scale)),
+		height = Math.max(1, Math.floor(rect.height * scale));
+	const gray = Buffer.alloc(width * height);
+	for (let y = 0; y < height; y++)
+		for (let x = 0; x < width; x++) {
+			const sx = Math.min(
+					raster.width - 1,
+					Math.floor(rect.x + ((x + 0.5) * rect.width) / width),
+				),
+				sy = Math.min(
+					raster.height - 1,
+					Math.floor(rect.y + ((y + 0.5) * rect.height) / height),
+				);
+			const i = (sy * raster.width + sx) * raster.channels;
+			gray[y * width + x] =
+				raster.channels === 1
+					? raster.data[i]!
+					: (77 * raster.data[i]! +
+							150 * raster.data[i + 1]! +
+							29 * raster.data[i + 2]!) >>
+						8;
+		}
+	return { gray, width, height };
+}
 export async function erasePixels(
 	doc: PDFDocument,
 	drawing: Drawing,

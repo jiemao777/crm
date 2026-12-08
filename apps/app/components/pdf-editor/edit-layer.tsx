@@ -4,10 +4,7 @@ import {
 	RedactionSurface,
 	RedactionOutline,
 } from "@crm/ui/components/pdf-page-grid";
-import {
-	PdfRemovalMark,
-	PdfOverlayLabel,
-} from "@crm/ui/components/pdf-field-frame";
+import { PdfOverlayLabel } from "@crm/ui/components/pdf-field-frame";
 import type { PDFPageProxy } from "pdfjs-dist";
 import {
 	useRef,
@@ -31,6 +28,8 @@ import {
 	type Size,
 } from "./geometry";
 import { sealUrl } from "./seal-library";
+import { PdfInlineBackground } from "@crm/ui/components/pdf-inline-text";
+import { InlineValue } from "./inline-text";
 import { PageCanvas } from "./pdf-pages";
 
 type Grip = Exclude<Handle, "move">;
@@ -67,6 +66,8 @@ function Content({ element }: { element: PdfEditElement }) {
 				<RedactionMark color={element.color} label={t("pdfEditor.redact")} />
 			);
 		case "text":
+			if (element.replaces && element.baseline)
+				return <InlineValue element={element} />;
 			return (
 				<span
 					className="block whitespace-pre"
@@ -199,6 +200,8 @@ function grips(element: PdfEditElement): [Grip, number, number][] {
 }
 
 export function EditLayer({
+	inline,
+	previewUrl,
 	page,
 	size,
 	scale,
@@ -215,6 +218,8 @@ export function EditLayer({
 	children,
 }: {
 	children?: ReactNode;
+	inline?: ReactNode;
+	previewUrl?: string;
 	page: PDFPageProxy;
 	size: Size;
 	scale: number;
@@ -227,7 +232,7 @@ export function EditLayer({
 	onSelect: (id: string | null) => void;
 	onPlace: (point: Point, bounds?: Size) => void;
 	onReplace: (element: PdfEditElement) => void;
-	onEditText: (id: string) => void;
+	onEditText: (id: string, click?: Point) => void;
 }) {
 	const { t } = useLanguage();
 	const surface = useRef<HTMLDivElement>(null);
@@ -334,7 +339,12 @@ export function EditLayer({
 				}
 			}}
 		>
-			<PageCanvas page={page} scale={scale} label={pageLabel} />
+			<PageCanvas
+				page={page}
+				scale={scale}
+				label={pageLabel}
+				previewUrl={previewUrl}
+			/>
 			<div
 				className="absolute top-0 left-0 origin-top-left"
 				style={{
@@ -343,16 +353,6 @@ export function EditLayer({
 					transform: `scale(${scale})`,
 				}}
 			>
-				{tool !== "removeImage" &&
-					elements
-						.filter((el) => isSourceEdit(el) && el.kind !== "moveImage")
-						.map((el) => (
-							<PdfRemovalMark
-								key={el.id}
-								box={el}
-								label={t("pdfEditor.pendingRemoval")}
-							/>
-						))}
 				{children}
 				{displayed.map((el) => {
 					const b = elementBox(el);
@@ -391,9 +391,9 @@ export function EditLayer({
 										onSelect(el.id);
 								}
 							}}
-							onDoubleClick={() => {
+							onDoubleClick={(event) => {
 								if (!disabled && el.kind === "text" && tool === "select")
-									onEditText(el.id);
+									onEditText(el.id, { x: event.clientX, y: event.clientY });
 							}}
 							onKeyDown={(e) => {
 								if (!disabled && (e.key === "Enter" || e.key === " ")) {
@@ -403,13 +403,21 @@ export function EditLayer({
 								}
 							}}
 						>
-							<Content element={el} />
-							{tool === "select" && (
+							{el.kind === "redact" &&
+							elements.some(
+								(e) => e.kind === "text" && e.replaces === el.id,
+							) ? (
+								<PdfInlineBackground />
+							) : (
+								<Content element={el} />
+							)}
+							{tool === "select" && !(el.kind === "text" && el.replaces) && (
 								<PdfOverlayLabel label={t("pdfEditor.overlay")} />
 							)}
 						</div>
 					);
 				})}
+				{inline}
 				{tool === "redact" && !disabled && (
 					<RedactionSurface
 						onPointerDown={(event) => {

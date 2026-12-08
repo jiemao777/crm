@@ -4241,6 +4241,7 @@ model AppSetting {
 
   agentModelContextWindow Int?
 
+  pdfOcrMode           String @default("auto")
   useLegacyOcrProvider Boolean @default(true)
   agentProviderId String?             @unique
   agentProvider   AgentModelProvider? @relation(fields: [agentProviderId], references: [id], onDelete: SetNull)

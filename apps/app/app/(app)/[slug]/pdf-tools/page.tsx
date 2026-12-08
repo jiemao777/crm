@@ -188,29 +188,30 @@ export default function PdfToolsPage() {
 				initialElements={session.elements}
 				initialFormValues={session.formValues}
 				initialFlattenForm={session.flattenForm}
-				objectOcr={
-					features?.ocr
-						? {
-								start: (o) =>
-									api.startOcr.mutate({
-										fileId: session.fileId,
-										baseSha256: session.sha256,
-										start: o.page,
-										end: o.page,
-										force: true,
-										region: {
-											x: o.x,
-											y: o.y,
-											width: o.width,
-											height: o.height,
-										},
-									}),
-								status: (taskId) =>
-									api.ocrStatus.query({ fileId: session.fileId, taskId }),
-							}
-						: undefined
+				readLine={(o, signal) =>
+					api.recognizeLine.mutate(
+						{
+							fileId: session.fileId,
+							baseSha256: session.sha256,
+							page: o.page,
+							imageId: o.imageId,
+							box: { x: o.x, y: o.y, width: o.width, height: o.height },
+						},
+						{ signal },
+					)
 				}
 				sourceKey={session.fileId + ":" + session.sha256}
+				loadPreview={(page, removals, signal) =>
+					api.removalPreview.mutate(
+						{
+							fileId: session.fileId,
+							baseSha256: session.sha256,
+							page,
+							removals,
+						},
+						{ signal },
+					)
+				}
 				loadObjects={(page) =>
 					api.pageObjects.query({
 						fileId: session.fileId,

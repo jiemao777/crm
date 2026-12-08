@@ -1436,3 +1436,20 @@
 	margin-left: 6px !important;
 	padding-left: 8px !important;
 }
+
+@font-face {
+	font-family: PdfEditorCJK;
+	src: url("/api/pdf-tools/editor-font");
+	font-weight: 400;
+	font-display: swap;
+}
+.pdf-editor-line {
+	font-family: PdfEditorCJK, sans-serif;
+	font-weight: 400;
+	font-kerning: none;
+	font-variant-ligatures: none;
+	font-feature-settings: "liga" 0, "clig" 0, "calt" 0, "dlig" 0, "ccmp" 0, "rlig" 0, "locl" 0;
+	transform-origin: left top;
+	word-break: break-all;
+	line-break: anywhere;
+}

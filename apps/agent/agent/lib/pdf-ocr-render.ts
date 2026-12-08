@@ -5,9 +5,8 @@ import { pathToFileURL } from "node:url";
 const resolveModule = createRequire(import.meta.url);
 
 async function load() {
-	const { createCanvas }: typeof import("@napi-rs/canvas") = resolveModule(
-		resolveModule.resolve("@napi-rs/canvas"),
-	);
+	const { createCanvas, loadImage }: typeof import("@napi-rs/canvas") =
+		resolveModule(resolveModule.resolve("@napi-rs/canvas"));
 	const pdfPath = resolveModule.resolve("pdfjs-dist/legacy/build/pdf.mjs");
 	const pdfjs: typeof import("pdfjs-dist/legacy/build/pdf.mjs") = await import(
 		pathToFileURL(pdfPath).href
@@ -18,7 +17,12 @@ async function load() {
 		).href
 	);
 	createCanvas(1, 1);
-	return { createCanvas, pdfjs, dir: join(dirname(pdfPath), "..", "..") };
+	return {
+		createCanvas,
+		loadImage,
+		pdfjs,
+		dir: join(dirname(pdfPath), "..", ".."),
+	};
 }
 let runtime: Promise<Awaited<ReturnType<typeof load>> | null> | undefined;
 export function ocrRenderer() {

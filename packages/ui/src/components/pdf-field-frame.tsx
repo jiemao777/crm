@@ -2,9 +2,6 @@ import type { ComponentProps } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@crm/ui/lib/utils";
 
-const markedTexture =
-	"bg-[repeating-linear-gradient(135deg,transparent_0_5px,#33415588_5px_7px)]";
-
 const cornerPositions = [
 	"top-0 left-0",
 	"top-0 right-0",
@@ -14,7 +11,6 @@ const cornerPositions = [
 
 export function PdfFieldFrame({
 	box,
-	marked,
 	preview,
 	centered,
 	passive,
@@ -24,7 +20,6 @@ export function PdfFieldFrame({
 	...props
 }: ComponentProps<"button"> & {
 	box: { x: number; y: number; width: number; height: number };
-	marked?: boolean;
 	preview?: string;
 	centered?: boolean;
 	passive?: boolean;
@@ -62,7 +57,6 @@ export function PdfFieldFrame({
 					(preview === undefined ? "overflow-hidden" : "items-center bg-white"),
 				centered && "justify-center",
 				passive && "pointer-events-none border-transparent",
-				marked && markedTexture,
 			)}
 			style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
 		>
@@ -128,26 +122,8 @@ export function PdfOverlayLabel({ label }: { label: string }) {
 	);
 }
 
-export function PdfRemovalMark({
-	box,
-	label,
-}: {
-	box: { x: number; y: number; width: number; height: number };
-	label: string;
-}) {
-	return (
-		<span
-			className={cn(
-				"pointer-events-none absolute overflow-hidden border border-dashed border-slate-800",
-				markedTexture,
-			)}
-			style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
-		>
-			<span className="bg-white px-1 text-[10px] font-semibold text-slate-900">
-				{label}
-			</span>
-		</span>
-	);
+export function PdfPagePreview({ src, label }: { src: string; label: string }) {
+	return <img src={src} alt={label} draggable={false} className="pointer-events-none absolute inset-0 block size-full" />;
 }
 
 export function PdfFieldSelect(props: ComponentProps<"select">) {

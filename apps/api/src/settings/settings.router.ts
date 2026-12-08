@@ -12,6 +12,7 @@ import type { AuthedTrpcContext } from "../trpc/context.types";
 import { AuthMiddleware } from "../trpc/middlewares/auth.middleware";
 import {
 	activateAgentProviderInput,
+	setPdfOcrModeInput,
 	agentProviderInput,
 	deleteAgentProviderInput,
 	testAgentProviderInput,
@@ -39,6 +40,14 @@ export class SettingsRouter {
 		@Input() input: z.infer<typeof setWorkspaceAiInput>,
 	) {
 		return this.settings.setWorkspaceAi(input.enabled, ctx.user.id);
+	}
+
+	@Mutation({ input: setPdfOcrModeInput })
+	async setPdfOcrMode(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof setPdfOcrModeInput>,
+	) {
+		return this.settings.setPdfOcrMode(ctx.user.id, input.mode);
 	}
 
 	@Query()

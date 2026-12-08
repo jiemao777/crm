@@ -12,6 +12,14 @@ export async function readWorkspaceAiEnabled(db: Pick<Db, "appSetting">) {
 	return row?.aiEnabled ?? true;
 }
 
+export async function readPdfOcrMode(db: Pick<Db, "appSetting">) {
+	const row = await db.appSetting.findUnique({
+		where: { id: SETTINGS_ID },
+		select: { pdfOcrMode: true },
+	});
+	return row?.pdfOcrMode ?? "auto";
+}
+
 export const DEFAULT_AGENT_MODEL = {
 	id: "zai/glm-5.2-fast",
 	contextWindowTokens: 1_000_000,

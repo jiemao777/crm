@@ -28,7 +28,7 @@ API 从内容流取得每张原图的实际绘制矩阵。宽、高分别达到�
 
 下载脚本固定仓库修订和 SHA-256，先写临时文件再重命名。Agent 创建会话前再次验证模型字节。Windows x64 已执行实际合同检测，WSL Ubuntu x64 已用同一份模型和 npm 包执行合成图 CPU 推理。[官方模型文件](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/tree/e6f4fa85f00e168c862bc462aebca69eef9b3d3d) · [ONNX Runtime Node 平台支持](https://onnxruntime.ai/docs/get-started/with-javascript/node.html)
 
-1. 一起部署 Agent、API、App 和共享 db 包。本功能没有数据库迁移。设置安装期变量 `ONNXRUNTIME_NODE_INSTALL=skip` 可跳过额外 GPU 组件下载。按仓库流程执行 `bun install --frozen-lockfile`，保留平台原生依赖，在目标平台构建 Eve。Windows 本次验证在 apps/agent 目录设置 `NITRO_PRESET=node-server` 并执行 `node node_modules/eve/bin/eve.js build --skip-sandbox-prewarm`，随后实际启动构建产物验证了 bridge 鉴权和推理。
+1. 一起部署 Agent、API、App 和共享 db 包。应用 `20261208050000_pdf_ocr_mode` 并生成 Prisma Client。设置安装期变量 `ONNXRUNTIME_NODE_INSTALL=skip` 可跳过额外 GPU 组件下载。按仓库流程执行 `bun install --frozen-lockfile`，保留平台原生依赖，在目标平台构建 Eve。Windows 本次验证在 apps/agent 目录设置 `NITRO_PRESET=node-server` 并执行 `node node_modules/eve/bin/eve.js build --skip-sandbox-prewarm`，随后实际启动构建产物验证了 bridge 鉴权和推理。
 2. 在仓库根目录运行 `bun run --filter=agent layout:models`。默认存放在已忽略的 `apps/agent/.models/`。也可以先把 `PDF_LAYOUT_MODEL_DIR` 设为实例专用的绝对路径，例如 Ubuntu 的 `/var/lib/aicrm/pdf-layout`，再运行同一命令。离线部署可复制已校验的模型到该目录，Agent 运行账号需要读取权限。
 3. 在 Agent 进程环境中设置 `PDF_LAYOUT_MODEL_DIR` 为模型所在目录。API 的 `AGENT_URL` 指向该实例的 Agent，双方使用相同的 `AGENT_BRIDGE_SECRET`。启用该工作区的 AI 后，启动日志中的「本地版面检测」应为 on。仅更新磁盘模型时也应重启 Agent，以重新验证并加载。
 4. **Windows Pangoo** 的 `tools/local-runtime/pangoo-local.mjs` 会用 `agentDirectory` 启动 Eve，该目录只链接 `agent`、`node_modules`。使用默认下载位置时，在 `start("agent", …)` 最后一个环境对象中加入 `PDF_LAYOUT_MODEL_DIR: path.join(source, ".models")`，其中 `source` 已指向实际发布目录的 `apps/agent`。如果模型独立于发布目录，填入它的绝对路径。由现有 `agentBridge` 给 API 和 Agent 提供 URL 与密钥。部署到启用 Agent 的 current API 实例；工作区的邮件和后台任务开关沿用实例配置。
@@ -51,4 +51,13 @@ API 从内容流取得每张原图的实际绘制矩阵。宽、高分别达到�
 
 - 印章和图形使用颜色与形态规则，彩色商标和印章可能混淆。印章叠加在文字上时，擦除会覆盖框内的原图像素。倾斜表格、没有格线的紧邻字段、密集竖排与浅底浅字仍可能错分。多张小图拼成的整页扫描暂不合并。
 - 已选中的模型框在保存时需要再次复核。若 Agent 此时不可用，而启发式和历史算法均无法复现这一框，保存会返回对象已变化，恢复 Agent 后可以重试。
-- **P1 本地识别**留作后续。双击文字行目前支持手动改字；现有 OCR 入口沿用已有提供方配置。后续可在 Agent 加载官方 PP-OCRv5 mobile rec 和随模型发布的中英字符表，按文字行裁片运行 CTC 解码。管理员 OCR 设置增加「本地识别（免费，不外传）」，配置有效时默认本地；选定本地后，识别失败应直接显示本地错误。双击预填和整页 PDF OCR 可共用同一识别入口，并保留用户已输入的文字。
+## 本地文字识别
+
+`layout:models` 同时校验并安装检测模型、识别模型和字典。后两项均来自 PaddlePaddle，许可证为 Apache-2.0。
+
+| 文件 | 固定来源 | SHA-256 |
+| --- | --- | --- |
+| PP-OCRv5_mobile_rec.onnx | [PaddlePaddle 官方 ONNX 模型](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/tree/ed152b8b495f84de93cda5709d768548a9127622) | `da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092` |
+| ppocrv5_dict.txt | [PaddleOCR 官方字典](https://github.com/PaddlePaddle/PaddleOCR/blob/a38c087bcb2579f9ccc2068aea02ec893b1c2311/ppocr/utils/dict/ppocrv5_dict.txt) | `d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b` |
+
+双击扫描行时，API 验证文件归属、版本和原图上的行框，裁出该行，再通过已有 bridge 发给本实例的 Agent。识别器在 CPU 上将灰度图归一化至 48 像素高，按字典解码 CTC 输出。每次请求上限 100 万像素，每进程最多同时识别两个行请求。API 缓存最近 128 个成功结果，键包含文件、哈希、页、图片和行框。未安装模型、工作区关闭 AI 或服务不可用时可直接输入。整页本地 OCR 先检测、逐行识别，再沿用现有可搜索 PDF 发布流程。

@@ -102,7 +102,7 @@ import { mailboxAccountScopeInput, mailNotificationInput, desktopNotificationInp
 import { pendingListInput, pendingChangeInput, workListInput, workIdInput, workChangeInput } from "../mail-work/mail-work.service";
 import { partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
 import { paymentRequestListInput, paymentRequestDetailInput, paymentRequestOptionsInput, paymentRequestSaveInput, paymentRequestSubmitInput, paymentRequestTransitionInput, supplierPaymentInput, supplierPaymentVoidInput, paymentRequestDocumentInput } from "../payment-requests/payment-requests.contracts";
-import { pdfOcrInput, pdfOcrStatusInput, pdfOcrTaskInput, pdfObjectPageInput, pdfToolFileInput, pdfToolListInput, pdfToolRenameInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput, pdfToolSealCreateInput, pdfToolSealRenameInput, pdfToolSealInput, pdfToolSignatureCreateInput, pdfToolSignatureInput } from "@crm/db/pdf-tools-contracts";
+import { pdfOcrInput, pdfOcrStatusInput, pdfOcrTaskInput, pdfObjectPageInput, pdfScanLineInput, pdfRemovalPreviewInput, pdfToolFileInput, pdfToolListInput, pdfToolRenameInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput, pdfToolSealCreateInput, pdfToolSealRenameInput, pdfToolSealInput, pdfToolSignatureCreateInput, pdfToolSignatureInput } from "@crm/db/pdf-tools-contracts";
 import { productCategoryCatalogSaveInput, productCategoryCatalogReadInput } from "../products/product-categories.contracts";
 import { productVariantUpdateInput, productVariantsCreateInput, productVariantPreviewInput } from "../products/product-variants.contracts";
 import { productConfigurationVersionInput, productSpecificationValueDeleteInput, productSpecificationValueCreateInput, productSpecificationValueUpdateInput, productSpecificationUpdateInput, productSpecificationGroupUpdateInput, productSpecificationDefinition, productSpecificationGroupDefinition } from "../products/product-configuration.contracts";
@@ -112,7 +112,7 @@ import { mailQuoteSource, mailQuoteAttachment, confirmMailQuote, suggestColumnsI
 import { quotationList, quotationLookup, quotationKey, revisionInput, convertCustomerQuotationInput } from "../quotations/quotations.contracts";
 import { receiptListInput, receiptDetailInput, receiptOptionsInput, receiptCreateInput, receiptAllocateInput, receiptVoidInput, sampleFeeDetailInput, sampleCreditOptionsInput, sampleFeeConfigureInput, sampleReceiptLinkInput, sampleCreditQueueInput, sampleCreditFulfillInput, sampleCreditRejectInput, sampleCreditReverseInput } from "../receipts/receipts.contracts";
 import { sampleList, sampleKey, sampleCompany, createSample, editSampleRevision, sampleVersion, sampleShipment, sampleDelivery, sampleFeedback } from "../samples/samples.contracts";
-import { setWorkspaceAiInput, saveMailTranslationInput, agentProviderInput, testAgentProviderInput, activateAgentProviderInput, deleteAgentProviderInput, setResearchProviderInput } from "../settings/settings.contracts";
+import { setWorkspaceAiInput, setPdfOcrModeInput, saveMailTranslationInput, agentProviderInput, testAgentProviderInput, activateAgentProviderInput, deleteAgentProviderInput, setResearchProviderInput } from "../settings/settings.contracts";
 import { shipmentListInput, shipmentDetailInput, shipmentOptionsInput, shipmentSaveInput, shipmentTransitionInput, logisticsListInput, logisticsDetailInput, logisticsSaveInput, logisticsDeleteInput } from "../shipments/shipments.contracts";
 import { ssoProviderListInput, registerSsoProviderInput, deleteSsoProviderInput } from "../sso/sso.contracts";
 import { supplierListInput, supplierDetailInput, supplierSaveInput, supplierDeleteInput, supplierContactInput, supplierChildDeleteInput, supplierBankInput, supplierAccountNumberInput, supplierQuoteInput, supplierQuoteListInput, supplierComparisonInput } from "../suppliers/suppliers.contracts";
@@ -1948,6 +1948,12 @@ const appRouter = t.router({
     pageObjects: publicProcedure
       .input(pdfObjectPageInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["pageObjects"]>>),
+    recognizeLine: publicProcedure
+      .input(pdfScanLineInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["recognizeLine"]>>),
+    removalPreview: publicProcedure
+      .input(pdfRemovalPreviewInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["removalPreview"]>>),
     pageImages: publicProcedure
       .input(pdfToolFileInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PdfToolsRouter["pageImages"]>>),
@@ -2211,6 +2217,9 @@ const appRouter = t.router({
     setWorkspaceAi: publicProcedure
       .input(setWorkspaceAiInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["setWorkspaceAi"]>>),
+    setPdfOcrMode: publicProcedure
+      .input(setPdfOcrModeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["setPdfOcrMode"]>>),
     agentProviders: publicProcedure
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<SettingsRouter["agentProviders"]>>),
     mailTranslation: publicProcedure

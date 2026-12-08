@@ -8,7 +8,7 @@
 		"./app-router": "./src/generated/server.ts"
 	},
 	"scripts": {
-		"build": "bun build src/main.ts --target=bun --outdir dist --packages=external --sourcemap",
+		"build": "bun build src/main.ts src/pdf-tools/removal-preview-worker.ts --entry-naming=[name].[ext] --target=bun --outdir dist --packages=external --sourcemap",
 		"check-types": "tsc --noEmit",
 		"dev": "NODE_ENV=development concurrently -n api,trpc -c blue,magenta \"bun --watch src/main.ts\" \"node scripts/generate-trpc.mjs --watch\"",
 		"dev:session": "bun scripts/dev-session.ts",

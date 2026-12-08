@@ -62,18 +62,34 @@ export const pdfToolsPhase4Messages = {
 		zh: "印章已删除或不存在，请移除后重新选择。",
 		en: "This seal is unavailable. Remove it and select another.",
 	},
-	"pdfEditor.pendingRemoval": { zh: "将删除", en: "Marked for removal" },
+	"pdfEditor.deletedCount": { zh: "已删除 {count} 项", en: "{count} removed" },
+	"pdfEditor.restoreItem": { zh: "恢复", en: "Restore" },
+	"pdfEditor.removedImageHere": {
+		zh: "此处的图片已删除",
+		en: "The image here was removed",
+	},
+	"pdfEditor.removedTextHere": {
+		zh: "此处的文字已删除",
+		en: "The text here was removed",
+	},
+	"pdfEditor.previewLoading": {
+		zh: "正在更新删除预览…",
+		en: "Updating removal preview…",
+	},
+	"pdfEditor.previewUnavailable": {
+		zh: "预览暂不可用，保存后生效",
+		en: "Preview unavailable. Changes will apply when saved.",
+	},
 	"pdfEditor.useUploadedSignature": {
 		zh: "使用上传的签名",
 		en: "Use uploaded signature",
 	},
 	"pdfEditor.removeImage": { zh: "删除图片", en: "Remove image" },
 	"pdfEditor.pickImage": {
-		zh: "点击图片框，标记要删除的原图。",
-		en: "Select an original image to mark it for removal.",
+		zh: "点击图片框可删除原图。",
+		en: "Select an original image to remove it.",
 	},
 	"pdfEditor.imageNumber": { zh: "图片 {n}", en: "Image {n}" },
-	"pdfEditor.marked": { zh: "将删除 · 撤销", en: "Marked for removal · Undo" },
 	"pdfEditor.shared": {
 		zh: "这张图片在其他地方也有使用，无法单独删除，可以改用『安全涂抹』",
 		en: "This image is used elsewhere. Use Redact to remove this area.",
@@ -156,8 +172,4 @@ export const pdfToolsPhase4Messages = {
 	},
 	"pdfEditor.email": { zh: "邮件附件", en: "Email attachment" },
 	"pdfEditor.chooseOption": { zh: "请选择", en: "Select an option" },
-	"pdfEditor.staleImage": {
-		zh: "撤销失效的删除标记",
-		en: "Undo outdated removal mark",
-	},
 } as const;

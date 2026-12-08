@@ -32,6 +32,7 @@ export const pdfEditText = z.object({
 	...box,
 	kind: z.literal("text"),
 	baseline: textBaseline.optional(),
+	replaces: elementId.optional(),
 	text: z.string().min(1).max(PDF_EDIT_MAX_TEXT_LENGTH),
 	fontSize: z.number().min(4).max(144),
 	color,
@@ -139,6 +140,8 @@ export type PdfSourceObject = ObjectBox & {
 				kind: "scan";
 				imageId: string;
 				regionType?: "line" | "stamp" | "graphic";
+				angle?: number;
+				color?: string;
 		  }
 	);
 export function isSourceEdit(
@@ -172,6 +175,16 @@ const pdfEditRemoveText = z.object({
 	kind: z.literal("removeText"),
 	blockId: elementId,
 });
+
+const pdfRemoval = z.discriminatedUnion("kind", [
+	pdfEditRemoveImage,
+	pdfEditRemoveText,
+	pdfEditEraseRegion,
+]);
+export type PdfRemoval = z.infer<typeof pdfRemoval>;
+export function isPdfRemoval(edit: PdfEditElement): edit is PdfRemoval {
+	return isSourceEdit(edit) && edit.kind !== "moveImage";
+}
 
 export const pdfEditElement = z.discriminatedUnion("kind", [
 	pdfEditText,
@@ -408,6 +421,17 @@ export const pdfObjectPageInput = z.object({
 	page: pageIndex,
 });
 export const pdfToolFileInput = z.object({ fileId });
+export const pdfScanLineInput = pdfObjectPageInput.extend({
+	imageId: pdfEditRemoveImage.shape.imageId,
+	box: objectBox,
+});
+export const pdfOcrMode = z.enum(["auto", "local", "cloud"]);
+export type PdfOcrMode = z.infer<typeof pdfOcrMode>;
+export const pdfRemovalPreviewInput = pdfObjectPageInput
+	.extend({
+		removals: z.array(pdfRemoval).min(1).max(PDF_EDIT_MAX_ELEMENTS),
+	})
+	.refine(({ page, removals }) => removals.every((edit) => edit.page === page));
 
 export const PDF_OCR_KIND = "pdf-ocr";
 export const PDF_OCR_MAX_PAGES = 20;

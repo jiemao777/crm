@@ -22,21 +22,17 @@ export function ImageFrames({
 	);
 	return images
 		.map((image, i) => ({ image, number: i + 1 }))
+		.filter(({ image }) => !markedIds.has(image.imageId))
 		.sort(
 			(a, b) => b.image.width * b.image.height - a.image.width * a.image.height,
 		)
 		.map(({ image, number }) => {
-			const marked = markedIds.has(image.imageId);
 			const reason = t(
 				image.reason === "inline" ? "pdfEditor.inline" : "pdfEditor.shared",
 			);
 			const label = [
 				t("pdfEditor.imageNumber", { n: number }),
-				marked
-					? t("pdfEditor.marked")
-					: !image.deletable
-						? t("pdfEditor.unavailable")
-						: "",
+				!image.deletable ? t("pdfEditor.unavailable") : "",
 			]
 				.filter(Boolean)
 				.join(" · ");
@@ -44,8 +40,7 @@ export function ImageFrames({
 				<PdfFieldFrame
 					key={image.imageId}
 					box={image}
-					marked={marked}
-					aria-pressed={marked}
+					aria-pressed={false}
 					disabled={busy}
 					title={!image.deletable ? reason : label}
 					aria-label={!image.deletable ? label + " · " + reason : label}
