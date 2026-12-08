@@ -60,3 +60,4 @@ NUL
 
 __pycache__/
 generated-images/
+/apps/agent/.models/

@@ -9,7 +9,9 @@ import { configuredAgentModel } from "./lib/model-provider";
 void logCapabilities();
 
 const agent: AgentDefinition = defineAgent({
-	build: { externalDependencies: ["pdfjs-dist", "@napi-rs/canvas"] },
+	build: {
+		externalDependencies: ["onnxruntime-node", "pdfjs-dist", "@napi-rs/canvas"],
+	},
 	model: defineDynamic(async (ctx) => {
 		const configured = await configuredAgentModel(ctx.session.id);
 		if (configured) return configured;

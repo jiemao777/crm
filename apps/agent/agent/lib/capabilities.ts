@@ -1,6 +1,7 @@
 import "@crm/env/load";
 
 import type { ResearchProviderKind } from "@crm/db/research-provider";
+import { layoutModel } from "./pdf-layout";
 import { ocrAvailable } from "./pdf-ocr";
 import { activeResearchProviderKind } from "./research-provider";
 
@@ -15,16 +16,18 @@ export type Capability = {
 };
 
 export async function capabilities(): Promise<readonly Capability[]> {
-	const [research, ocr] = await Promise.all([
+	const [research, ocr, layout] = await Promise.all([
 		activeResearchProviderKind(),
 		ocrAvailable(),
+		layoutModel(),
 	]);
-	return capabilitiesFrom(research, ocr);
+	return capabilitiesFrom(research, ocr, !!layout);
 }
 
 export function capabilitiesFrom(
 	researchProvider: ResearchProviderKind | null,
 	ocrEnabled = false,
+	layoutEnabled = false,
 ): readonly Capability[] {
 	const fromEnv = (id: string) => ({
 		id,
@@ -33,6 +36,13 @@ export function capabilitiesFrom(
 	});
 
 	return [
+		{
+			id: "PDF_LAYOUT_MODEL_DIR",
+			from: "PDF_LAYOUT_MODEL_DIR",
+			enabled: layoutEnabled,
+			label: "本地版面检测",
+			gives: "检测扫描页中的文字行",
+		},
 		{
 			id: "PDF_OCR_MODEL",
 			from: "Settings → Agent model provider / PDF_OCR_MODEL",

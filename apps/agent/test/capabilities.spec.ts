@@ -132,7 +132,7 @@ describe("the capability briefing", () => {
 		for (const key of KEYS) process.env[key] = "key";
 		process.env.PDF_OCR_MODEL = "vendor/vision";
 
-		expect(markdownFor(capabilitiesFrom("context", true))).not.toContain(
+		expect(markdownFor(capabilitiesFrom("context", true, true))).not.toContain(
 			"Not configured here",
 		);
 	});

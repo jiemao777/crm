@@ -22,7 +22,9 @@ export const pdfToolsPhase4Messages = {
 	},
 	"pdfEditor.originalImage": { zh: "原图", en: "Original image" },
 	"pdfEditor.originalText": { zh: "原文字", en: "Original text" },
-	"pdfEditor.scanLine": { zh: "扫描文字", en: "Scanned text" },
+	"pdfEditor.scanLine": { zh: "文字行", en: "Text line" },
+	"pdfEditor.scanStamp": { zh: "印章", en: "Stamp" },
+	"pdfEditor.scanGraphic": { zh: "图形", en: "Graphic" },
 	"pdfEditor.overlay": { zh: "叠加元素", en: "Overlay" },
 	"pdfEditor.resizeImage": { zh: "缩放原图", en: "Resize image" },
 	"pdfEditor.batchImages": {

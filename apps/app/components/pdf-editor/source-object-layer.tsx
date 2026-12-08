@@ -151,7 +151,11 @@ export function SourceObjectLayer({
 							? "pdfEditor.originalImage"
 							: o.kind === "text"
 								? "pdfEditor.originalText"
-								: "pdfEditor.scanLine",
+								: o.regionType === "stamp"
+									? "pdfEditor.scanStamp"
+									: o.regionType === "graphic"
+										? "pdfEditor.scanGraphic"
+										: "pdfEditor.scanLine",
 					);
 					return (
 						<PdfFieldFrame
@@ -168,7 +172,13 @@ export function SourceObjectLayer({
 									onSelect([o.id], e.shiftKey || e.ctrlKey || e.metaKey);
 							}}
 							onDoubleClick={() => {
-								if (o.kind !== "image" && o.deletable) onEdit(o);
+								if (
+									(o.kind === "text" ||
+										(o.kind === "scan" &&
+											(!o.regionType || o.regionType === "line"))) &&
+									o.deletable
+								)
+									onEdit(o);
 							}}
 						>
 							<Icon size={10} />

@@ -135,7 +135,11 @@ export type PdfSourceObject = ObjectBox & {
 				baseline: z.infer<typeof textBaseline>;
 				fallback: boolean;
 		  }
-		| { kind: "scan"; imageId: string }
+		| {
+				kind: "scan";
+				imageId: string;
+				regionType?: "line" | "stamp" | "graphic";
+		  }
 	);
 export function isSourceEdit(
 	e: PdfEditElement,

@@ -3,6 +3,7 @@ import {
 	PDF_OBJECT_MAX_PIXELS,
 	type PdfSourceObject,
 } from "@crm/db/pdf-tools-contracts";
+import { pageGeometry } from "./geometry";
 import { openPdf } from "./inspect";
 import { PdfToolError } from "./errors";
 import { inventory, imageFingerprint } from "./page-images";
@@ -19,6 +20,7 @@ export async function pageObjects(
 	if (page < 0 || page >= doc.getPageCount())
 		throw new PdfToolError("ELEMENT_OUT_OF_PAGE");
 	const objects: PdfSourceObject[] = [];
+	const geometry = pageGeometry(doc.getPage(page));
 	let pixels = 0;
 	for (const drawing of inventory(doc, page)[page]!) {
 		const { imageId, x, y, width, height, reason, coversPage } = drawing;
@@ -34,15 +36,23 @@ export async function pageObjects(
 			coversPage,
 			fingerprint: imageFingerprint(drawing.target),
 		});
-		if (Math.min(width, height) < 8) continue;
+		if (
+			Math.min(width, height) < 8 ||
+			width < geometry.width * 0.6 ||
+			height < geometry.height * 0.6
+		)
+			continue;
 		const count = rasterPixels(drawing.target);
 		if (count > PDF_OBJECT_MAX_PIXELS) continue;
 		pixels += count || 0;
 		if (pixels > PDF_OBJECT_MAX_PIXELS * 2)
 			throw new PdfToolError("OBJECT_LIMIT");
-		for (const [i, { box }] of (await pixelRegions(drawing)).entries())
+		for (const [i, { box, regionType }] of (
+			await pixelRegions(drawing)
+		).entries())
 			objects.push({
 				kind: "scan",
+				regionType,
 				id: imageId + "-" + i,
 				imageId,
 				page,

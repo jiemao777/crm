@@ -16,12 +16,8 @@ import { PdfToolError } from "./errors";
 import { enclosingBox } from "./geometry";
 import type { Drawing } from "./page-images";
 
-type Raster = {
-	width: number;
-	height: number;
-	channels: number;
-	data: Uint8Array;
-};
+import { scanLayout, type Raster } from "./scan-layout";
+
 const name = PDFName.of;
 export function rasterPixels(image?: PDFRawStream) {
 	return image
@@ -232,7 +228,11 @@ function axes(d: Drawing) {
 		vy: bottom!.y - top!.y,
 	};
 }
-export async function pixelRegions(d: Drawing, raster?: Raster) {
+export async function pixelRegions(
+	d: Drawing,
+	raster?: Raster,
+	mode: "auto" | "fallback" | "legacy" = "auto",
+) {
 	const { ux, uy, vx, vy, top } = axes(d);
 	if (
 		Math.abs(ux * uy) > 1e-5 ||
@@ -242,13 +242,21 @@ export async function pixelRegions(d: Drawing, raster?: Raster) {
 		return [];
 	const image = raster ?? (await readRaster(d.target));
 	if (!image) return [];
-	return inkLines(image).map((r) => {
+	const regions =
+		mode === "legacy"
+			? inkLines(image).map((b) => ({ ...b, regionType: "line" as const }))
+			: await scanLayout(
+					image,
+					mode === "fallback" ? async () => null : undefined,
+				);
+	return regions.map((r) => {
 		const point = (x: number, y: number) => ({
 			x: top.x + (ux * x) / image.width + (vx * y) / image.height,
 			y: top.y + (uy * x) / image.width + (vy * y) / image.height,
 		});
 		return {
 			pixels: r,
+			regionType: r.regionType,
 			box: enclosingBox([
 				point(r.x, r.y),
 				point(r.x + r.width, r.y + r.height),
@@ -268,14 +276,26 @@ export async function erasePixels(
 	const ref = target && doc.context.getObjectRef(target);
 	if (!target || !ref || !raster) throw new PdfToolError("OBJECT_CHANGED");
 	const regions = await pixelRegions(drawing, raster);
+	let compatibility: typeof regions | undefined;
+	const matches = (box: ObjectBox, b: ObjectBox) =>
+		(["x", "y", "width", "height"] as const).every(
+			(k) => Math.abs(box[k] - b[k]) < 0.01,
+		);
+	const verified = [];
 	const { width, height, channels, data } = raster;
 	for (const box of boxes) {
-		const r = regions.find(({ box: b }) =>
-			(["x", "y", "width", "height"] as const).every(
-				(k) => Math.abs(box[k] - b[k]) < 0.01,
-			),
-		)?.pixels;
+		let r = regions.find(({ box: b }) => matches(box, b))?.pixels;
+		if (!r) {
+			compatibility ??= [
+				...(await pixelRegions(drawing, raster, "fallback")),
+				...(await pixelRegions(drawing, raster, "legacy")),
+			];
+			r = compatibility.find(({ box: b }) => matches(box, b))?.pixels;
+		}
 		if (!r) throw new PdfToolError("OBJECT_CHANGED");
+		verified.push(r);
+	}
+	for (const r of verified) {
 		for (let c = 0; c < channels; c++) {
 			const samples: number[] = [];
 			const sample = (x: number, y: number) => {

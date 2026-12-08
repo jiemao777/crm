@@ -835,6 +835,30 @@ test("a region OCR callback returns only the selected line to its owner without 
 		await db.agentTask.delete({ where: { id: task.id } });
 	}
 });
+test("cached layout is scoped to file version and page and checked against current membership", async () => {
+	const file = await upload(),
+		seen: number[] = [];
+	const cached = new PdfToolsService(db, {
+		...engine,
+		pageObjects: async (_bytes, page) => {
+			seen.push(page);
+			return [];
+		},
+	});
+	const input = { fileId: file.id, baseSha256: file.sha256, page: 0 };
+	await Promise.all([
+		cached.pageObjects(actor, input),
+		cached.pageObjects(actor, input),
+	]);
+	await cached.pageObjects(actor, { ...input, page: 1 });
+	expect(seen).toEqual([0, 1]);
+	await expect(cached.pageObjects(admin, input)).rejects.toBeDefined();
+	await expect(
+		cached.pageObjects(actor, { ...input, baseSha256: "0".repeat(64) }),
+	).rejects.toMatchObject({ code: "FILE_CHANGED" });
+	expect(seen).toEqual([0, 1]);
+});
+
 test("object analysis and save recheck the original version at read and inside publication", async () => {
 	const file = await upload(),
 		version = "9".repeat(64);

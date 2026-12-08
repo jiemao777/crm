@@ -295,3 +295,57 @@ test("a shared scan rejects erasing one appearance", async () => {
 		apply(bytes, [{ ...scan, id: "erase", kind: "eraseRegion" }]),
 	).rejects.toMatchObject({ code: "IMAGE_SHARED_CONTENT" });
 });
+
+test("model boxes follow the scan drawing at all four rotations and overlays are never submitted", async () => {
+	const previous = {
+		url: process.env.AGENT_URL,
+		secret: process.env.AGENT_BRIDGE_SECRET,
+	};
+	let requests = 0;
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(request) {
+			if (
+				new URL(request.url).pathname !== "/internal/crm/pdf-layout" ||
+				request.headers.get("authorization") !== "Bearer fixture-layout"
+			)
+				return new Response(null, { status: 401 });
+			const width = Number(request.headers.get("x-layout-width")),
+				height = Number(request.headers.get("x-layout-height"));
+			if ((await request.arrayBuffer()).byteLength !== width * height)
+				return new Response(null, { status: 400 });
+			requests++;
+			return Response.json([
+				{ x: width / 4, y: height / 2, width: width / 4, height: height / 16 },
+			]);
+		},
+	});
+	try {
+		process.env.AGENT_URL = server.url.origin;
+		process.env.AGENT_BRIDGE_SECRET = "fixture-layout";
+		const rotations = [0, 90, 180, 270],
+			source = await scanFixture(rotations);
+		for (const [page, rotation] of rotations.entries()) {
+			const objects = await pageObjects(source, page);
+			const lines = objects.filter(
+				(o) => o.kind === "scan" && o.regionType === "line",
+			);
+			expect(lines).toHaveLength(1);
+			expect(requests).toBe(page + 1);
+			const a = rotatedPoint(525 / 4, 742 / 2, 595, 842, rotation),
+				b = rotatedPoint(525 / 2, (742 * 9) / 16, 595, 842, rotation);
+			const box = lines[0]!;
+			expect(Math.abs(box.x - Math.min(a.x, b.x))).toBeLessThan(1);
+			expect(Math.abs(box.y - Math.min(a.y, b.y))).toBeLessThan(1);
+			expect(Math.abs(box.width - Math.abs(a.x - b.x))).toBeLessThan(1);
+			expect(Math.abs(box.height - Math.abs(a.y - b.y))).toBeLessThan(1);
+		}
+	} finally {
+		server.stop(true);
+		if (previous.url === undefined) delete process.env.AGENT_URL;
+		else process.env.AGENT_URL = previous.url;
+		if (previous.secret === undefined) delete process.env.AGENT_BRIDGE_SECRET;
+		else process.env.AGENT_BRIDGE_SECRET = previous.secret;
+	}
+});
