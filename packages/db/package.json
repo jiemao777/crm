@@ -14,6 +14,7 @@
 		"./customer-monitor": "./src/customer-monitor.ts",
 		"./contact-display-name": "./src/contact-display-name.ts",
 		"./access-policy": "./src/access-policy.ts",
+		"./pdf-tools-contracts": "./src/pdf-tools.contracts.ts",
 		"./access-departments": "./src/access-departments.ts",
 		"./customer-fields": "./src/customer-fields.ts",
 		"./customer-criteria-fields": "./src/customer-criteria-fields.ts",
