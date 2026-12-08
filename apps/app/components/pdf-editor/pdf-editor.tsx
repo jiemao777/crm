@@ -533,9 +533,11 @@ function EditorSession({
 									onPick={pickImage}
 								/>
 							)}
-							{tool === "select" && form?.supported && (
+							{form?.supported && (
 								<FormFrames
+									interactive={tool === "select"}
 									fields={form.fields}
+									values={values}
 									page={index}
 									selected={activeField}
 									busy={busy}

@@ -1,62 +1,23 @@
 import type {
 	PdfEditDocument,
-	PdfFormFieldType,
 	pdfToolSignatureCreateInput,
 	pdfToolSendInput,
 } from "@crm/db/pdf-tools-contracts";
 import type { z } from "zod";
 import type { useTRPCClient } from "@/lib/trpc/client";
-import type { Box } from "./geometry";
 
 export type FormValues = NonNullable<PdfEditDocument["formValues"]>;
-export type FormField = {
-	name: string;
-	type: PdfFormFieldType;
-	value: FormValues[string] | null;
-	options?: string[];
-	readOnly: boolean;
-	required: boolean;
-	multiline?: boolean;
-	maxLength?: number;
-	widgets: (Box & { page: number })[];
-};
-export type FormFields = {
-	supported: boolean;
-	reason?: "xfa" | "none";
-	fields: FormField[];
-};
-export type PageImage = Box & {
-	imageId: string;
-	coversPage: boolean;
-	deletable: boolean;
-	reason?: "shared" | "inline" | "nested";
-};
-export type PageImages = { pages: { page: number; images: PageImage[] }[] };
-export type SavedSignature = {
-	id: string;
-	name: string;
-	width: number;
-	height: number;
-	createdAt: string;
-};
 type Client = ReturnType<typeof useTRPCClient>;
-type FileQuery<T> = { query(input: { fileId: string }): Promise<T> };
-type SignatureClient = {
-	list: { query(): Promise<SavedSignature[]> };
-	create: {
-		mutate(
-			input: z.input<typeof pdfToolSignatureCreateInput>,
-		): Promise<unknown>;
-	};
-	delete: { mutate(input: { signatureId: string }): Promise<unknown> };
-};
-type NewProcedures = {
-	pageImages: FileQuery<PageImages>;
-	formFields: FileQuery<FormFields>;
-	signatures: SignatureClient;
-};
+type Api = Client["pdfTools"];
+export type FormFields = Awaited<ReturnType<Api["formFields"]["query"]>>;
+export type FormField = FormFields["fields"][number];
+export type PageImages = Awaited<ReturnType<Api["pageImages"]["query"]>>;
+export type PageImage = PageImages["pages"][number]["images"][number];
+export type SavedSignature = Awaited<
+	ReturnType<Api["signatures"]["list"]["query"]>
+>[number];
 export function phaseFourClient(client: Client) {
-	const api = client.pdfTools as unknown as NewProcedures;
+	const api = client.pdfTools;
 	return {
 		pageImages: (fileId: string) => api.pageImages.query({ fileId }),
 		formFields: (fileId: string) => api.formFields.query({ fileId }),
@@ -68,14 +29,7 @@ export function phaseFourClient(client: Client) {
 				api.signatures.delete.mutate({ signatureId }),
 		},
 		send: (input: z.input<typeof pdfToolSendInput>) =>
-			client.pdfTools.sendToToolbox.mutate(input),
-	};
-}
-export function phaseFourCapabilities(value: object) {
-	return {
-		removeImage: "removeImage" in value && value.removeImage === true,
-		forms: "forms" in value && value.forms === true,
-		signatures: "signatures" in value && value.signatures === true,
+			api.sendToToolbox.mutate(input),
 	};
 }
 export function signatureUrl(id: string) {

@@ -2,7 +2,8 @@ import type { PdfEditElement } from "@crm/db/pdf-tools-contracts";
 import { PdfFieldFrame } from "@crm/ui/components/pdf-field-frame";
 import { useEffect, useRef } from "react";
 import { useLanguage } from "@/lib/i18n";
-import type { FormField, PageImage } from "./phase-four-client";
+import { widgetPreview } from "./pdf-field-state";
+import type { FormField, FormValues, PageImage } from "./phase-four-client";
 
 export function ImageFrames({
 	images,
@@ -60,13 +61,17 @@ export function ImageFrames({
 }
 
 export function FormFrames({
+	interactive,
 	fields,
+	values,
 	page,
 	selected,
 	busy,
 	onChoose,
 }: {
+	interactive: boolean;
 	fields: FormField[];
+	values: FormValues;
 	page: number;
 	selected: string | null;
 	busy: boolean;
@@ -79,16 +84,22 @@ export function FormFrames({
 	}, [selected, page]);
 	return fields.flatMap((field) =>
 		field.widgets
-			.filter((w) => w.page === page)
+			.filter(
+				(w) =>
+					w.page === page && (interactive || Object.hasOwn(values, field.name)),
+			)
 			.map((box, i) => {
 				const chosen = selected === field.name;
 				return (
 					<PdfFieldFrame
 						key={JSON.stringify([field.name, i])}
 						box={box}
+						passive={!interactive}
+						preview={widgetPreview(field, values, box.option)}
+						centered={field.type === "radio" || field.type === "checkbox"}
 						aria-label={field.name}
 						aria-pressed={chosen}
-						ref={chosen && i === 0 ? active : undefined}
+						ref={interactive && chosen && i === 0 ? active : undefined}
 						disabled={busy}
 						onClick={(e) => {
 							e.stopPropagation();

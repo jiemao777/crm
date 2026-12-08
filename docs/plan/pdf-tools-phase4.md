@@ -30,7 +30,7 @@
 
 - 服务端新增查询 `pdfTools.formFields({ fileId })`，返回：
   `{ supported: boolean; reason?: "xfa" | "none"; fields: Array<{ name: string; type: PdfFormFieldType; value: string | boolean | string[] | null; options?: string[]; readOnly: boolean; required: boolean; multiline?: boolean; maxLength?: number; widgets: Array<{ page: number; x: number; y: number; width: number; height: number }> }> }`
-  坐标是显示坐标。XFA 表单返回 `supported: false, reason: "xfa"`。
+  坐标是显示坐标。单选控件的 widget 还返回该控件对应的选项值 `option`，供页面预览定位选中项。XFA 表单返回 `supported: false, reason: "xfa"`。
 - 保存时 `edits.formValues` 按字段名设置值：文本（遵守 maxLength、多行）、复选框（boolean）、单选（选项值）、下拉和列表（选项值，列表可多选）。类型不符、选项不存在、只读字段 → `FORM_VALUE_INVALID`；XFA → `FORM_UNSUPPORTED`。签名字段和按钮不能填写。
 - 中文值：用第 1 阶段的字体做法生成字段外观（harfbuzz 按用到的字裁剪 + `subset: false` + 关闭排版功能），确保 pdf.js 和其他阅读器都能显示中文。没有配置字体且值里有非拉丁字符时返回 `PDF_EDITING_UNAVAILABLE`。
 - `flattenForm: true` 时把表单压平（字段变成普通页面内容，不能再修改）。
@@ -61,3 +61,10 @@
 - 新 worktree 初始化：`DATABASE_URL="postgresql://u:p@localhost:5432/x" bun install`。
 - 不访问 Pangoo/Ingcho 的数据库、`.env` 和运行中的服务；不停止或改动不是自己创建的容器（特别是 `aicrm-restored-postgres`）；不动邮件发送、发送队列、自动同步、后台 Agent 的开关。
 - 在自己的分支提交，不要加 `Co-Authored-By`，不要 push，不要合并到 main。
+
+## 部署说明
+
+1. 在维护窗口备份数据库和 PDF 工具存储目录。将 API、app 和数据库包更新到同一整合版本，运行 `bun install --frozen-lockfile`。
+2. 在目标实例的数据库配置下运行 `bun run --filter=@crm/db db:deploy`。本阶段的迁移 `20261208010000_pdf_tool_signature` 只新增签名表 `pdfToolSignature` 及其索引和归属人外键，无需回填现有数据。
+3. 第 4 阶段没有新增环境变量或原生依赖。中文表单继续使用 `PDF_EDITOR_CJK_FONT_PATH` 指定的字体。API 账号需要能在 `PDF_TOOL_STORAGE_DIR/signatures` 下读写签名 PNG。将该子目录与数据库一起纳入定期备份和恢复验证。
+4. 本机 Pangoo 在既有部署目录运行 `node tools/local-runtime/pangoo-local.mjs build` 重建前端，然后用现有启动器重启 3300 的 app 和 3301 的 API。登录 `/pangoo/pdf-tools`，检查签名保存与重新插入，并下载一份填写中文的表单核对字形。

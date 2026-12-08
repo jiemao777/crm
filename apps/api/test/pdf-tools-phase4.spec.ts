@@ -264,6 +264,9 @@ test("form values, widget locations and Chinese appearances survive filling and 
 	const bytes = await (await acroForm()).save();
 	const query = await formFields(bytes);
 	expect(query.supported).toBe(true);
+	expect(
+		query.fields.find((f) => f.type === "radio")?.widgets.map((w) => w.option),
+	).toEqual(["A", "B"]);
 	expect(query.fields.find((f) => f.name === "name")).toMatchObject({
 		type: "text",
 		required: true,

@@ -11,6 +11,25 @@ export function fieldValue(field: FormField, values: FormValues) {
 	return Object.hasOwn(values, field.name) ? values[field.name] : field.value;
 }
 
+export function widgetPreview(
+	field: FormField,
+	values: FormValues,
+	option?: string,
+) {
+	const value = fieldValue(field, values);
+	switch (field.type) {
+		case "button":
+		case "signature":
+			return undefined;
+		case "checkbox":
+			return value === true ? "✓" : "";
+		case "radio":
+			return option !== undefined && value === option ? "●" : "";
+		default:
+			return Array.isArray(value) ? value.join("\n") : String(value ?? "");
+	}
+}
+
 export function fieldLimit(field: FormField) {
 	return Math.min(
 		field.maxLength ?? PDF_FORM_MAX_VALUE_LENGTH,

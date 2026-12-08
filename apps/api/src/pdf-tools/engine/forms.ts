@@ -92,7 +92,7 @@ export async function formFields(bytes: Uint8Array) {
 			...describe(field),
 			readOnly: field.isReadOnly(),
 			required: field.isRequired(),
-			widgets: field.acroField.getWidgets().flatMap((w) => {
+			widgets: field.acroField.getWidgets().flatMap((w, index) => {
 				const p = w.P();
 				const page =
 					locations.get(w.dict) ??
@@ -103,6 +103,11 @@ export async function formFields(bytes: Uint8Array) {
 				return [
 					{
 						page,
+						...(field instanceof PDFRadioGroup && {
+							option:
+								field.acroField.getExportValues()?.[index]?.decodeText() ??
+								w.getOnValue()?.decodeText(),
+						}),
 						...enclosingBox([
 							displayPoint(g, x, y),
 							displayPoint(g, x + width, y + height),

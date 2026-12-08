@@ -14,6 +14,7 @@ import {
 	imageRemoval,
 	missingRequired,
 	signatureLimitReached,
+	widgetPreview,
 } from "../components/pdf-editor/pdf-field-state";
 import type {
 	FormField,
@@ -75,6 +76,25 @@ const field: FormField = {
 	multiline: true,
 	maxLength: 4,
 };
+
+test("页面控件显示当前值，清空和取消勾选时覆盖原值", () => {
+	expect(widgetPreview({ ...field, value: "原值" }, {})).toBe("原值");
+	expect(widgetPreview(field, { 备注: "中\n文" })).toBe("中\n文");
+	expect(widgetPreview({ ...field, value: "原值" }, { 备注: "" })).toBe("");
+	const check = { ...field, type: "checkbox", value: true } as const;
+	expect(widgetPreview(check, {})).toBe("✓");
+	expect(widgetPreview(check, { 备注: false })).toBe("");
+	const radio = { ...field, type: "radio" } as const;
+	expect(widgetPreview(radio, { 备注: "乙" }, "甲")).toBe("");
+	expect(widgetPreview(radio, { 备注: "乙" }, "乙")).toBe("●");
+	expect(widgetPreview({ ...field, type: "dropdown" }, { 备注: "乙" })).toBe(
+		"乙",
+	);
+	expect(
+		widgetPreview({ ...field, type: "list" }, { 备注: ["甲", "乙"] }),
+	).toBe("甲\n乙");
+	expect(widgetPreview({ ...field, type: "signature" }, {})).toBeUndefined();
+});
 
 test("仅填写表单时处理多行、长度、必填、只读、选项与再次编辑", () => {
 	const fields: FormField[] = [

@@ -41,7 +41,6 @@ import { useLanguage } from "@/lib/i18n";
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
 
 import {
-	phaseFourCapabilities,
 	phaseFourClient,
 	type FormValues,
 } from "@/components/pdf-editor/phase-four-client";
@@ -63,7 +62,7 @@ export default function PdfToolsPage() {
 	const client = useTRPCClient();
 	const api = client.pdfTools;
 	const phaseFour = useMemo(() => phaseFourClient(client), [client]);
-	const features = phaseFourCapabilities(capabilities.data ?? {});
+	const features = capabilities.data;
 	const operations = pageOperations(api, () =>
 		window.confirm(pdfToolErrorMessage("PDF_SIGNED", language)),
 	);
@@ -85,12 +84,12 @@ export default function PdfToolsPage() {
 	const fileId = session?.fileId;
 	const images = useQuery({
 		queryKey: ["pdf-tools", fileId, "images"],
-		enabled: !!fileId && features.removeImage,
+		enabled: !!fileId && features?.removeImage,
 		queryFn: () => phaseFour.pageImages(fileId!),
 	});
 	const fields = useQuery({
 		queryKey: ["pdf-tools", fileId, "fields"],
-		enabled: !!fileId && features.forms,
+		enabled: !!fileId && features?.forms,
 		queryFn: () => phaseFour.formFields(fileId!),
 	});
 	const [workspace, setWorkspace] = useState<{
@@ -170,14 +169,14 @@ export default function PdfToolsPage() {
 				initialElements={session.elements}
 				initialFormValues={session.formValues}
 				initialFlattenForm={session.flattenForm}
-				removeImageAvailable={features.removeImage}
-				images={features.removeImage ? images.data : undefined}
+				removeImageAvailable={features?.removeImage}
+				images={features?.removeImage ? images.data : undefined}
 				imageLoadError={images.isError}
 				refreshImages={() => void images.refetch()}
-				form={features.forms ? fields.data : undefined}
-				formLoadError={features.forms && fields.isError}
+				form={features?.forms ? fields.data : undefined}
+				formLoadError={features?.forms && fields.isError}
 				refreshForm={() => void fields.refetch()}
-				library={features.signatures ? phaseFour.signatures : undefined}
+				library={features?.signatures ? phaseFour.signatures : undefined}
 				onSave={save}
 				onClose={() => {
 					void refresh();

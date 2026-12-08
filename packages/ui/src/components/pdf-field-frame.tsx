@@ -7,23 +7,58 @@ const markedTexture =
 export function PdfFieldFrame({
 	box,
 	marked,
+	preview,
+	centered,
+	passive,
 	children,
 	...props
 }: ComponentProps<"button"> & {
 	box: { x: number; y: number; width: number; height: number };
 	marked?: boolean;
+	preview?: string;
+	centered?: boolean;
+	passive?: boolean;
 }) {
+	const lines = preview?.split("\n") ?? [];
+	const columns = lines.reduce(
+		(longest, line) => Math.max(longest, Array.from(line).length),
+		1,
+	);
+	const fontSize = Math.max(
+		1,
+		Math.min(18, (box.height - 4) / Math.max(1, lines.length), (box.width - 4) / columns),
+	);
 	return (
 		<button
 			type="button"
 			{...props}
+			disabled={passive || props.disabled}
+			aria-hidden={passive || undefined}
 			className={cn(
-				"absolute flex cursor-pointer items-start justify-start overflow-hidden border border-dashed border-slate-800 text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring aria-pressed:border-2 aria-pressed:border-solid",
+				"absolute flex cursor-pointer items-start justify-start border border-dashed border-slate-800 text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring aria-pressed:border-2 aria-pressed:border-solid",
+				preview === undefined ? "overflow-hidden" : "items-center bg-white",
+				centered && "justify-center",
+				passive && "pointer-events-none border-transparent",
 				marked && markedTexture,
 			)}
 			style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
 		>
-			<span className="truncate rounded-sm bg-white/95 px-1 text-[10px] font-semibold leading-tight text-slate-900">
+			{preview !== undefined && (
+				<span
+					className="max-h-full max-w-full overflow-hidden whitespace-pre text-slate-950 leading-none"
+					style={{ fontSize }}
+				>
+					{preview}
+				</span>
+			)}
+			<span
+				className={cn(
+					"truncate rounded-sm bg-white/95 px-1 text-[10px] font-semibold leading-tight text-slate-900",
+					preview !== undefined && "pointer-events-none absolute left-0",
+					preview !== undefined && (box.y >= 14 ? "bottom-full" : "top-full"),
+					passive && "hidden",
+				)}
+			>
 				{children}
 			</span>
 		</button>
