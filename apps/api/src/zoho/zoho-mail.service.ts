@@ -31,7 +31,7 @@ import { ZohoCredentialsService } from "./zoho-credentials.service";
 const MAX_MESSAGES_PER_TICK = 80;
 const MAX_MISSING_COPIES_PER_TICK = 200;
 const CONNECTION_TIMEOUT_MS = 20_000;
-const SOCKET_TIMEOUT_MS = 60_000;
+const SOCKET_TIMEOUT_MS = 120_000;
 const MAX_LITERAL_SIZE = 50 * 1024 * 1024;
 const SOURCE_CHUNK_BYTES = 2 * 1024 * 1024;
 const PREFIX_BATCH_SIZE = 4;
@@ -602,26 +602,45 @@ export class ZohoMailService {
 			skipRules: true,
 			createActivity: false,
 		});
-		const written = await this.ingestBatch(
-			client,
-			row,
-			folder,
-			session,
-			batch,
-			trace,
-		);
-		await this.db.mailboxAccountFolder.updateMany({
-			where: {
-				id: folder.id,
-				mailboxAccountId: accountId,
-				uidValidity: folder.uidValidity,
-				initialInboxThroughUid: throughUid,
-			},
-			data: {
-				initialInboxThroughUid:
-					ids.length > batch.length ? Math.min(...batch) - 1 : null,
-			},
-		});
+		let written = 0;
+		let cursor: number | null = throughUid;
+		if (!batch.length) {
+			await this.db.mailboxAccountFolder.updateMany({
+				where: {
+					id: folder.id,
+					mailboxAccountId: accountId,
+					uidValidity: folder.uidValidity,
+					initialInboxThroughUid: throughUid,
+				},
+				data: { initialInboxThroughUid: null },
+			});
+			folder.initialInboxThroughUid = null;
+			return 0;
+		}
+		for (let offset = 0; offset < batch.length; offset += PREFIX_BATCH_SIZE) {
+			const chunk = batch.slice(offset, offset + PREFIX_BATCH_SIZE);
+			written += await this.ingestBatch(
+				client,
+				row,
+				folder,
+				session,
+				chunk,
+				trace,
+			);
+			const nextCursor =
+				ids.length > offset + chunk.length ? Math.min(...chunk) - 1 : null;
+			await this.db.mailboxAccountFolder.updateMany({
+				where: {
+					id: folder.id,
+					mailboxAccountId: accountId,
+					uidValidity: folder.uidValidity,
+					initialInboxThroughUid: cursor,
+				},
+				data: { initialInboxThroughUid: nextCursor },
+			});
+			cursor = nextCursor;
+			folder.initialInboxThroughUid = nextCursor;
+		}
 		return written;
 	}
 
