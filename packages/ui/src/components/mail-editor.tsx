@@ -62,6 +62,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { createMailImageNodeView } from "../lib/mail-image-node-view";
 import {
 	type MailEditorDefaultFormatting,
 	mailTypingStyle,
@@ -116,6 +117,7 @@ export type MailEditorLabels = {
 	cancel: string;
 	table: string;
 	image: string;
+	imageResize?: string;
 	undo: string;
 	redo: string;
 	fontFamily?: string;
@@ -405,6 +407,16 @@ export function MailEditor({
 						width: node.attrs.width,
 					},
 				],
+				addNodeView() {
+					return ({ node, getPos, editor }) =>
+						createMailImageNodeView({
+							node,
+							getPos,
+							editor,
+							imageUrl: (assetId) => live.current.imageUrl(assetId),
+							resizeLabel: labels.imageResize ?? "调整图片大小",
+						});
+				},
 			}),
 			Node.create({
 				name: "signature",

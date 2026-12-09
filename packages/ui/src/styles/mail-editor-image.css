@@ -1,0 +1,51 @@
+.mail-editor-image-resize {
+	position: relative;
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: bottom;
+	line-height: 0;
+}
+.mail-editor-image-resize > img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+.mail-editor-image-resize[data-selected="true"] {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.mail-editor-image-resize-handle {
+	position: absolute;
+	right: -6px;
+	bottom: -6px;
+	width: 12px;
+	height: 12px;
+	padding: 0;
+	border: 2px solid var(--background);
+	border-radius: 3px;
+	background: var(--ring);
+	box-shadow: 0 0 0 1px var(--ring);
+	cursor: nwse-resize;
+	touch-action: none;
+	opacity: 0;
+	transition: opacity 120ms ease;
+}
+.mail-editor-image-resize-handle::after {
+	content: "";
+	position: absolute;
+	inset: -6px;
+}
+.mail-editor-image-resize[data-resizing] .mail-editor-image-resize-handle,
+.mail-editor-image-resize:hover .mail-editor-image-resize-handle,
+.mail-editor-image-resize:focus-within .mail-editor-image-resize-handle,
+.mail-editor-image-resize[data-selected="true"]
+	.mail-editor-image-resize-handle {
+	opacity: 1;
+}
+.mail-editor-image-resize-handle:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.mail-editor-body[contenteditable="false"] .mail-editor-image-resize-handle {
+	display: none;
+}

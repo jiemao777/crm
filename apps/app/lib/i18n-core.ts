@@ -1557,6 +1557,7 @@ export const DICT = {
 	},
 	"mail.editor.pasteTitle": { zh: "选择粘贴格式", en: "Paste formatting" },
 	"mail.editor.pastePlain": { zh: "粘贴为纯文本", en: "Paste as plain text" },
+	"mail.editor.resizeImage": { zh: "调整图片大小", en: "Resize image" },
 	"mail.editor.pastePreserve": { zh: "保留格式", en: "Keep formatting" },
 	"mail.editor.pasteStale": {
 		zh: "邮件内容或光标位置已改变，请在当前位置重新粘贴。",

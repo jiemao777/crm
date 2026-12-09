@@ -106,6 +106,13 @@ test.skipIf(!chrome)(
 				fileURLToPath(
 					new URL("./mail-compose-defaults.browser-server.ts", import.meta.url),
 				),
+				"--stylesheet",
+				fileURLToPath(
+					new URL(
+						"../../../packages/ui/src/styles/mail-editor-image.css",
+						import.meta.url,
+					),
+				),
 			],
 			{ stdout: "pipe", stderr: "inherit", windowsHide: true },
 		);
@@ -199,16 +206,19 @@ test.skipIf(!chrome)(
 					await page.getByText("report.txt", { exact: true }).count(),
 				).toBe(1);
 				expect(await body.locator("img[data-mail-asset]").count()).toBe(1);
-				const pasted = await page.evaluate(() => {
+				const pasted = await page.evaluate(async () => {
 					const target = document.querySelector(".ProseMirror");
 					if (!target) throw new Error("Paste target unavailable.");
-					const bytes = Uint8Array.from(
-						atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"),
-						(byte) => byte.charCodeAt(0),
+					const canvas = document.createElement("canvas");
+					canvas.width = 120;
+					canvas.height = 60;
+					const blob = await new Promise<Blob | null>((resolve) =>
+						canvas.toBlob(resolve),
 					);
+					if (!blob) throw new Error("Missing clipboard image.");
 					const dataTransfer = new DataTransfer();
 					dataTransfer.items.add(
-						new File([bytes], "pasted.gif", { type: "image/gif" }),
+						new File([blob], "pasted.png", { type: "image/png" }),
 					);
 					return target.dispatchEvent(
 						new ClipboardEvent("paste", {
@@ -219,8 +229,25 @@ test.skipIf(!chrome)(
 					);
 				});
 				expect(pasted).toBe(false);
-				await body.locator('img[alt="pasted.gif"]').waitFor();
+				const pastedImage = body.locator('img[alt="pasted.png"]');
+				await pastedImage.click();
 				expect(await body.locator("img[data-mail-asset]").count()).toBe(2);
+				const handle = body
+					.locator('.mail-editor-image-resize[data-selected="true"]')
+					.getByRole("button", { name: "Resize image" });
+				const corner = await handle.boundingBox();
+				if (!corner) throw new Error("Missing resize handle.");
+				const x = corner.x + corner.width / 2;
+				const y = corner.y + corner.height / 2;
+				await page.mouse.move(x, y);
+				await page.mouse.down();
+				await page.mouse.move(x - 40, y - 20, { steps: 5 });
+				await page.mouse.up();
+				expect(await pastedImage.getAttribute("width")).toBe("80");
+				expect(await pastedImage.boundingBox()).toMatchObject({
+					width: 80,
+					height: 40,
+				});
 				expect(await drop("main", ["outside.txt"])).toEqual([true, true]);
 				expect(
 					await page.getByText("outside.txt", { exact: true }).count(),
@@ -243,6 +270,7 @@ test.skipIf(!chrome)(
 				const preview = page.getByRole("dialog", { name: "Message preview" });
 				await preview.waitFor();
 				const html = await preview.locator("iframe").getAttribute("srcdoc");
+				expect(html).toContain('alt="pasted.png" width="80"');
 				expect(html).toContain("line-height:1.5");
 				expect(html).toContain("background-color:#FFF2A8");
 				expect(html).toContain("/api/mail/attachments/draft/");
@@ -258,6 +286,7 @@ test.skipIf(!chrome)(
 					.getByRole("button", { name: "Open saved new draft with defaults" })
 					.click();
 				await body.locator('img[alt="inline.gif"]').waitFor();
+				expect(await pastedImage.getAttribute("width")).toBe("80");
 				expect(await body.locator('p[style*="line-height"]').count()).toBe(1);
 				expect(
 					await body.locator('span[style*="background-color"]').count(),
