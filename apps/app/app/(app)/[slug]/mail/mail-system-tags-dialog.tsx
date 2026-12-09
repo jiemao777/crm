@@ -10,7 +10,6 @@ import {
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "@crm/ui/components/dialog";
 import { Field, FieldGroup, FieldLabel } from "@crm/ui/components/field";
 import { MailSettingsActions } from "@crm/ui/components/mail-settings-layout";
@@ -24,22 +23,25 @@ export function MailSystemTagsDialog({
 	messageId,
 	tagIds,
 	onChanged,
+	open,
+	onOpenChange,
 }: {
 	messageId: string;
 	tagIds: string[];
 	onChanged: () => Promise<unknown>;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
 }) {
 	const trpc = useTRPC();
 	const { language } = useLanguage();
 	const zh = language !== "en";
 	const id = useId();
-	const [open, setOpen] = useState(false);
 	const [selected, setSelected] = useState(tagIds);
 	const mutation = useMutation(
 		trpc.google.setSystemTags.mutationOptions({
 			onSuccess: async () => {
 				await onChanged();
-				setOpen(false);
+				onOpenChange(false);
 			},
 		}),
 	);
@@ -52,14 +54,9 @@ export function MailSystemTagsDialog({
 					setSelected(tagIds);
 					mutation.reset();
 				}
-				setOpen(value);
+				onOpenChange(value);
 			}}
 		>
-			<DialogTrigger asChild>
-				<Button size="sm" variant="outline">
-					{zh ? localizeUiText(language, "系统邮件标签") : "System mail tags"}
-				</Button>
-			</DialogTrigger>
 			<DialogContent scrollable>
 				<DialogHeader>
 					<DialogTitle>

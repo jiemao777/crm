@@ -234,6 +234,65 @@ function formatBytes(bytes: number | null): string {
 
 type MailThread = RouterOutputs["google"]["thread"];
 
+function MailMessageActions({
+	messageId,
+	tagIds,
+	canTag,
+	onChanged,
+}: {
+	messageId: string;
+	tagIds: string[];
+	canTag: boolean;
+	onChanged: () => Promise<unknown>;
+}) {
+	const access = useAccess();
+	const { language } = useLanguage();
+	const [tagsOpen, setTagsOpen] = useState(false);
+	const canExport = access.can("mail", "export");
+	if (!canTag && !canExport) return null;
+	return (
+		<>
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<Button
+						size="icon-xs"
+						variant="ghost"
+						aria-label={localizeUiText(
+							language,
+							"邮件更多操作",
+							"Message actions",
+						)}
+						title={localizeUiText(language, "更多", "More")}
+					>
+						<MoreVertical />
+					</Button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end">
+					{canTag ? (
+						<DropdownMenuItem onSelect={() => setTagsOpen(true)}>
+							{localizeUiText(language, "系统邮件标签", "System mail tags")}
+						</DropdownMenuItem>
+					) : null}
+					{canExport ? (
+						<DropdownMenuItem asChild>
+							<MailExportLink messageId={messageId} />
+						</DropdownMenuItem>
+					) : null}
+				</DropdownMenuContent>
+			</DropdownMenu>
+			{canTag ? (
+				<MailSystemTagsDialog
+					messageId={messageId}
+					tagIds={tagIds}
+					onChanged={onChanged}
+					open={tagsOpen}
+					onOpenChange={setTagsOpen}
+				/>
+			) : null}
+		</>
+	);
+}
+
 function MailMessageAttachments({
 	message,
 	canDownload,
@@ -3442,81 +3501,98 @@ export function Mailbox() {
 													: null
 											}
 										>
-											<TranslatedThreadMessage
-												readingHeader
-												messageId={message.id}
-												detailsLabel={localizeUiText(
-													language,
-													"详细信息",
-													"Message details",
-												)}
-												attachmentContent={
-													<MailMessageAttachments
-														onImport={
-															thread.data.canDownload &&
-															access.can("mail", "download") &&
-															access.can("company", "update")
-																? (attachmentId, filename) =>
-																		setQuoteTarget({
-																			mode: "attachment",
-																			companyId: mailQuotationCustomer(
-																				thread.data,
-																				message,
-																				mailOrigin,
-																			),
-																			messageId: message.id,
-																			attachmentId,
-																			filename,
-																		})
-																: undefined
+											<div className="relative">
+												<div className="absolute top-0 right-0 z-10">
+													<MailMessageActions
+														messageId={message.id}
+														tagIds={message.systemTagIds}
+														canTag={
+															thread.data.canManage &&
+															access.can("mail", "update")
 														}
-														message={message}
-														canDownload={thread.data.canDownload}
-														company={thread.data.company}
+														onChanged={async () => {
+															await thread.refetch();
+															await list.refetch();
+														}}
 													/>
-												}
-												from={message.fromName ?? message.fromEmail}
-												fromEmail={message.fromEmail}
-												fromImageUrl={message.fromImageUrl}
-												sentAt={timeFormat.format(new Date(message.sentAt))}
-												direction={message.direction}
-												body={message.body}
-												html={message.bodyHtml}
-												attachments={message.attachments}
-												readingSenderAction={renderMailCustomerAction(
-													message,
-													message.fromEmail,
-													message.fromName,
-												)}
-												readingRecipients={
-													inlineCustomerActions
-														? message.recipients.map((recipient) => ({
-																label: `${recipient.kind === "cc" ? "Cc: " : ""}${recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}`,
-																action:
-																	recipient.kind === "to" &&
-																	recipient.email.trim().toLowerCase() !==
-																		message.fromEmail.trim().toLowerCase()
-																		? renderMailCustomerAction(
-																				message,
-																				recipient.email,
-																				recipient.name,
-																			)
-																		: null,
-															}))
-														: undefined
-												}
-												recipientLabel={
-													language !== "en"
-														? localizeUiText(language, "收件人")
-														: "To"
-												}
-												recipientSummary={message.recipients
-													.map(
-														(recipient) =>
-															`${recipient.kind === "cc" ? "Cc: " : ""}${recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}`,
-													)
-													.join(", ")}
-											/>
+												</div>
+												<TranslatedThreadMessage
+													className="pr-8"
+													readingHeader
+													messageId={message.id}
+													detailsLabel={localizeUiText(
+														language,
+														"详细信息",
+														"Message details",
+													)}
+													attachmentContent={
+														<MailMessageAttachments
+															onImport={
+																thread.data.canDownload &&
+																access.can("mail", "download") &&
+																access.can("company", "update")
+																	? (attachmentId, filename) =>
+																			setQuoteTarget({
+																				mode: "attachment",
+																				companyId: mailQuotationCustomer(
+																					thread.data,
+																					message,
+																					mailOrigin,
+																				),
+																				messageId: message.id,
+																				attachmentId,
+																				filename,
+																			})
+																	: undefined
+															}
+															message={message}
+															canDownload={thread.data.canDownload}
+															company={thread.data.company}
+														/>
+													}
+													from={message.fromName ?? message.fromEmail}
+													fromEmail={message.fromEmail}
+													fromImageUrl={message.fromImageUrl}
+													sentAt={timeFormat.format(new Date(message.sentAt))}
+													direction={message.direction}
+													body={message.body}
+													html={message.bodyHtml}
+													attachments={message.attachments}
+													readingSenderAction={renderMailCustomerAction(
+														message,
+														message.fromEmail,
+														message.fromName,
+													)}
+													readingRecipients={
+														inlineCustomerActions
+															? message.recipients.map((recipient) => ({
+																	label: `${recipient.kind === "cc" ? "Cc: " : ""}${recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}`,
+																	action:
+																		recipient.kind === "to" &&
+																		recipient.email.trim().toLowerCase() !==
+																			message.fromEmail.trim().toLowerCase()
+																			? renderMailCustomerAction(
+																					message,
+																					recipient.email,
+																					recipient.name,
+																				)
+																			: null,
+																}))
+															: undefined
+													}
+													recipientLabel={
+														language !== "en"
+															? localizeUiText(language, "收件人")
+															: "To"
+													}
+													recipientSummary={message.recipients
+														.map(
+															(recipient) =>
+																`${recipient.kind === "cc" ? "Cc: " : ""}${recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}`,
+														)
+														.join(", ")}
+												/>
+											</div>
 											{message.privateNote ? (
 												<div className="px-4 py-2">
 													<p className="text-sm font-medium">
@@ -3531,20 +3607,6 @@ export function Mailbox() {
 													</p>
 												</div>
 											) : null}
-											<div data-slot="mail-message-tools">
-												{thread.data.canManage &&
-												access.can("mail", "update") ? (
-													<MailSystemTagsDialog
-														messageId={message.id}
-														tagIds={message.systemTagIds}
-														onChanged={async () => {
-															await thread.refetch();
-															await list.refetch();
-														}}
-													/>
-												) : null}
-												<MailExportLink messageId={message.id} />
-											</div>
 										</MailConversationItem>
 									);
 								})}
