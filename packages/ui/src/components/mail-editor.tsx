@@ -66,7 +66,10 @@ import {
 	type MailEditorDefaultFormatting,
 	mailTypingStyle,
 } from "../lib/mail-editor-formatting";
-import { mailPasteTransaction } from "../lib/mail-editor-paste";
+import {
+	mailClipboardImageFiles,
+	mailPasteTransaction,
+} from "../lib/mail-editor-paste";
 import { Alert, AlertDescription } from "./alert";
 import { Button } from "./button";
 import {
@@ -158,6 +161,7 @@ export function MailEditor({
 	onInvalid,
 	onNotice,
 	onImage,
+	onPasteImages,
 	disabled = false,
 	autofocus = false,
 	defaultFormatting,
@@ -173,6 +177,7 @@ export function MailEditor({
 	onInvalid: (error: string | null) => void;
 	onNotice?: (notice: string) => void;
 	onImage?: () => void;
+	onPasteImages?: (files: File[]) => void;
 	disabled?: boolean;
 	autofocus?: false | "start" | "end";
 	defaultFormatting?: MailEditorDefaultFormatting;
@@ -188,6 +193,7 @@ export function MailEditor({
 		onChange,
 		onInvalid,
 		onNotice,
+		onPasteImages,
 		disabled: disabled || editorLock.current,
 		propDisabled: disabled,
 		defaultFormatting,
@@ -198,6 +204,7 @@ export function MailEditor({
 		onChange,
 		onInvalid,
 		onNotice,
+		onPasteImages,
 		disabled: disabled || editorLock.current,
 		propDisabled: disabled,
 		defaultFormatting,
@@ -209,6 +216,7 @@ export function MailEditor({
 	const [error, setError] = useState<string | null>(null);
 	const [painting, setPainting] = useState(false);
 	const copiedFormatting = useRef<CopiedFormatting | null>(null);
+	const clipboardHasImages = useRef(false);
 	const [pendingPaste, setPendingPaste] = useState<{
 		view: Editor["view"];
 		document: Editor["state"]["doc"];
@@ -427,6 +435,13 @@ export function MailEditor({
 					return true;
 				const format = live.current.pasteFormat;
 				const clipboard = event.clipboardData;
+				const imageFiles = mailClipboardImageFiles(clipboard);
+				if (imageFiles.length && live.current.onPasteImages) {
+					event.preventDefault();
+					clipboardHasImages.current = false;
+					live.current.onPasteImages(imageFiles);
+					return true;
+				}
 				const text =
 					clipboard?.getData("text/plain") ||
 					slice.content.textBetween(0, slice.content.size, "\n");
@@ -463,6 +478,13 @@ export function MailEditor({
 				return true;
 			},
 			handleDOMEvents: {
+				paste: (_view, event) => {
+					clipboardHasImages.current =
+						Boolean(live.current.onPasteImages) &&
+						mailClipboardImageFiles((event as ClipboardEvent).clipboardData)
+							.length > 0;
+					return false;
+				},
 				beforeinput: (view, event) => {
 					if (
 						live.current.disabled ||
@@ -478,7 +500,10 @@ export function MailEditor({
 				},
 			},
 			transformPastedHTML: (html) => {
-				if (/<(?:img|h[1-6]|pre|iframe|svg)\b/i.test(html))
+				if (
+					/<(?:img|h[1-6]|pre|iframe|svg)\b/i.test(html) &&
+					!clipboardHasImages.current
+				)
 					live.current.onNotice?.(
 						"Unsupported paste formatting was simplified. Clipboard images were not imported; use Insert image to upload them.",
 					);
