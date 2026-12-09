@@ -1001,6 +1001,7 @@ export const traditionalUiText: Readonly<Record<string, string>> = {
 	"其 {count} 位联系人会保留在 CRM 中，但不再关联公司。":
 		"其 {count} 位聯繫人會保留在 CRM 中，但不再關聯公司。",
 	其他: "其他",
+	"263 企业邮箱": "263 企業郵箱",
 	"其他 IMAP/SMTP 邮箱": "其他 IMAP/SMTP 郵箱",
 	具有任一标签: "具有任一標籤",
 	兼容模式: "兼容模式",

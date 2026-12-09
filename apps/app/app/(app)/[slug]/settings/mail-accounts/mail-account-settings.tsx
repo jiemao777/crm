@@ -786,9 +786,15 @@ function ConnectionDialog({
 	const refresh = useRefreshAccounts();
 	const router = useRouter();
 	const workspaceUrl = useWorkspaceUrl();
-	const [provider, setProvider] = useState<"ZOHO" | "IMAP">(
-		account?.provider === "IMAP" ? "IMAP" : "ZOHO",
+	const [mailboxType, setMailboxType] = useState<"ZOHO" | "MAIL_263" | "IMAP">(
+		account?.provider === "IMAP"
+			? account.imapHost === "imap.263.net" &&
+				account.smtpHost === "smtp.263.net"
+				? "MAIL_263"
+				: "IMAP"
+			: "ZOHO",
 	);
+	const provider: "ZOHO" | "IMAP" = mailboxType === "ZOHO" ? "ZOHO" : "IMAP";
 	const [email, setEmail] = useState(account?.email ?? "");
 	const [label, setLabel] = useState(account?.label ?? "");
 	const [password, setPassword] = useState("");
@@ -887,10 +893,14 @@ function ConnectionDialog({
 						<MailSettingsGrid>
 							<MailSettingSelect
 								label={txt("邮箱类型", "Mailbox type")}
-								value={provider}
+								value={mailboxType}
 								disabled={connect.isPending || !!account}
 								choices={[
 									{ value: "ZOHO", label: "Zoho Mail" },
+									{
+										value: "MAIL_263",
+										label: txt("263 企业邮箱", "263 Enterprise Mail"),
+									},
 									{
 										value: "IMAP",
 										label: txt(
@@ -900,11 +910,25 @@ function ConnectionDialog({
 									},
 								]}
 								onChange={(value) => {
-									setProvider(value === "IMAP" ? "IMAP" : "ZOHO");
-									if (value === "ZOHO") chooseRegion("com");
-									else {
+									if (value === "ZOHO") {
+										setMailboxType("ZOHO");
+										chooseRegion("com");
+									} else if (value === "MAIL_263") {
+										setMailboxType("MAIL_263");
+										setImapHost("imap.263.net");
+										setSmtpHost("smtp.263.net");
+										setImapPort("993");
+										setSmtpPort("465");
+										setImapSecure(true);
+										setSmtpSecure(true);
+									} else {
+										setMailboxType("IMAP");
 										setImapHost("");
 										setSmtpHost("");
+										setImapPort("993");
+										setSmtpPort("465");
+										setImapSecure(true);
+										setSmtpSecure(true);
 									}
 								}}
 							/>
