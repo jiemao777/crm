@@ -3404,120 +3404,150 @@ export function Mailbox() {
 										}}
 									/>
 								) : null}
-								{thread.data.messages.map((message) => (
-									<MailConversationItem
-										key={`${thread.data.id}-${message.id}`}
-										collapsed={
-											message.id !==
-											(selectedMessage ?? thread.data.messages[0]?.id)
-										}
-										focus={message.id === selectedMessage}
-										from={message.fromName ?? message.fromEmail}
-										email={message.fromEmail}
-										image={message.fromImageUrl}
-										date={timeFormat.format(new Date(message.sentAt))}
-										snippet={message.snippet}
-									>
-										<TranslatedThreadMessage
-											readingHeader
-											messageId={message.id}
-											detailsLabel={localizeUiText(
-												language,
-												"详细信息",
-												"Message details",
-											)}
-											attachmentContent={
-												<MailMessageAttachments
-													onImport={
-														thread.data.canDownload &&
-														access.can("mail", "download") &&
-														access.can("company", "update")
-															? (attachmentId, filename) =>
-																	setQuoteTarget({
-																		mode: "attachment",
-																		companyId: mailQuotationCustomer(
-																			thread.data,
-																			message,
-																			mailOrigin,
-																		),
-																		messageId: message.id,
-																		attachmentId,
-																		filename,
-																	})
-															: undefined
-													}
-													message={message}
-													canDownload={thread.data.canDownload}
-													company={thread.data.company}
-												/>
+								{thread.data.messages.map((message) => {
+									const attachmentCount = mailFileAttachments(
+										message.bodyHtml,
+										message.attachments ?? [],
+									).length;
+									return (
+										<MailConversationItem
+											key={`${thread.data.id}-${message.id}`}
+											collapsed={
+												message.id !==
+												(selectedMessage ?? thread.data.messages[0]?.id)
 											}
+											focus={message.id === selectedMessage}
 											from={message.fromName ?? message.fromEmail}
-											fromEmail={message.fromEmail}
-											fromImageUrl={message.fromImageUrl}
-											sentAt={timeFormat.format(new Date(message.sentAt))}
-											direction={message.direction}
-											body={message.body}
-											html={message.bodyHtml}
-											attachments={message.attachments}
-											readingSenderAction={renderMailCustomerAction(
-												message,
-												message.fromEmail,
-												message.fromName,
-											)}
-											readingRecipients={
-												inlineCustomerActions
-													? message.recipients.map((recipient) => ({
-															label: `${recipient.kind === "cc" ? "Cc: " : ""}${recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}`,
-															action:
-																recipient.kind === "to" &&
-																recipient.email.trim().toLowerCase() !==
-																	message.fromEmail.trim().toLowerCase()
-																	? renderMailCustomerAction(
-																			message,
-																			recipient.email,
-																			recipient.name,
-																		)
-																	: null,
-														}))
-													: undefined
+											email={message.fromEmail}
+											image={message.fromImageUrl}
+											date={timeFormat.format(new Date(message.sentAt))}
+											snippet={message.snippet}
+											attachments={
+												attachmentCount > 0
+													? {
+															count: attachmentCount,
+															label: localizeUiText(
+																language,
+																{
+																	parts: ["", " 个附件"],
+																	values: [attachmentCount],
+																},
+																`${attachmentCount} ${
+																	attachmentCount === 1
+																		? "attachment"
+																		: "attachments"
+																}`,
+															),
+														}
+													: null
 											}
-											recipientLabel={
-												language !== "en"
-													? localizeUiText(language, "收件人")
-													: "To"
-											}
-											recipientSummary={message.recipients
-												.map(
-													(recipient) =>
-														`${recipient.kind === "cc" ? "Cc: " : ""}${recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}`,
-												)
-												.join(", ")}
-										/>
-										{message.privateNote ? (
-											<div className="px-4 py-2">
-												<p className="text-sm font-medium">
-													{localizeUiText(language, "个人备注", "Private note")}
-												</p>
-												<p className="whitespace-pre-wrap break-words text-sm">
-													{message.privateNote}
-												</p>
-											</div>
-										) : null}
-										<div data-slot="mail-message-tools">
-											{thread.data.canManage && access.can("mail", "update") ? (
-												<MailSystemTagsDialog
-													messageId={message.id}
-													tagIds={message.systemTagIds}
-													onChanged={async () => {
-														await thread.refetch();
-														await list.refetch();
-													}}
-												/>
+										>
+											<TranslatedThreadMessage
+												readingHeader
+												messageId={message.id}
+												detailsLabel={localizeUiText(
+													language,
+													"详细信息",
+													"Message details",
+												)}
+												attachmentContent={
+													<MailMessageAttachments
+														onImport={
+															thread.data.canDownload &&
+															access.can("mail", "download") &&
+															access.can("company", "update")
+																? (attachmentId, filename) =>
+																		setQuoteTarget({
+																			mode: "attachment",
+																			companyId: mailQuotationCustomer(
+																				thread.data,
+																				message,
+																				mailOrigin,
+																			),
+																			messageId: message.id,
+																			attachmentId,
+																			filename,
+																		})
+																: undefined
+														}
+														message={message}
+														canDownload={thread.data.canDownload}
+														company={thread.data.company}
+													/>
+												}
+												from={message.fromName ?? message.fromEmail}
+												fromEmail={message.fromEmail}
+												fromImageUrl={message.fromImageUrl}
+												sentAt={timeFormat.format(new Date(message.sentAt))}
+												direction={message.direction}
+												body={message.body}
+												html={message.bodyHtml}
+												attachments={message.attachments}
+												readingSenderAction={renderMailCustomerAction(
+													message,
+													message.fromEmail,
+													message.fromName,
+												)}
+												readingRecipients={
+													inlineCustomerActions
+														? message.recipients.map((recipient) => ({
+																label: `${recipient.kind === "cc" ? "Cc: " : ""}${recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}`,
+																action:
+																	recipient.kind === "to" &&
+																	recipient.email.trim().toLowerCase() !==
+																		message.fromEmail.trim().toLowerCase()
+																		? renderMailCustomerAction(
+																				message,
+																				recipient.email,
+																				recipient.name,
+																			)
+																		: null,
+															}))
+														: undefined
+												}
+												recipientLabel={
+													language !== "en"
+														? localizeUiText(language, "收件人")
+														: "To"
+												}
+												recipientSummary={message.recipients
+													.map(
+														(recipient) =>
+															`${recipient.kind === "cc" ? "Cc: " : ""}${recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}`,
+													)
+													.join(", ")}
+											/>
+											{message.privateNote ? (
+												<div className="px-4 py-2">
+													<p className="text-sm font-medium">
+														{localizeUiText(
+															language,
+															"个人备注",
+															"Private note",
+														)}
+													</p>
+													<p className="whitespace-pre-wrap break-words text-sm">
+														{message.privateNote}
+													</p>
+												</div>
 											) : null}
-											<MailExportLink messageId={message.id} />
-										</div>
-									</MailConversationItem>
-								))}
+											<div data-slot="mail-message-tools">
+												{thread.data.canManage &&
+												access.can("mail", "update") ? (
+													<MailSystemTagsDialog
+														messageId={message.id}
+														tagIds={message.systemTagIds}
+														onChanged={async () => {
+															await thread.refetch();
+															await list.refetch();
+														}}
+													/>
+												) : null}
+												<MailExportLink messageId={message.id} />
+											</div>
+										</MailConversationItem>
+									);
+								})}
 							</div>
 							<MailReplyActions
 								placement="bottom"

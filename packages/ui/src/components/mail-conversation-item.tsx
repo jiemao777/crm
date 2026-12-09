@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Paperclip } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { PersonAvatar } from "@crm/ui/components/person-avatar";
 
@@ -11,6 +11,7 @@ export function MailConversationItem({
 	image,
 	date,
 	snippet,
+	attachments,
 	children,
 	focus = false,
 }: {
@@ -20,6 +21,7 @@ export function MailConversationItem({
 	image?: string | null;
 	date: string;
 	snippet?: string | null;
+	attachments?: { count: number; label: string } | null;
 	children: ReactNode;
 	focus?: boolean;
 }) {
@@ -39,6 +41,17 @@ export function MailConversationItem({
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center gap-2 text-xs">
 						<span className="min-w-0 flex-1 truncate font-medium">{from}</span>
+						{attachments && attachments.count > 0 ? (
+							<span
+								data-slot="mail-history-attachments"
+								className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 font-medium text-[10px] text-muted-foreground"
+								aria-label={attachments.label}
+								title={attachments.label}
+							>
+								<Paperclip className="size-3" aria-hidden="true" />
+								{attachments.count}
+							</span>
+						) : null}
 						<span className="shrink-0 text-muted-foreground tabular-nums">
 							{date}
 						</span>
