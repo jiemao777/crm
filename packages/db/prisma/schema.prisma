@@ -3357,12 +3357,32 @@ model MailboxAccount {
   folders                  MailboxAccountFolder[]
   syncs                    MailboxSync[]
   messageSyncs             EmailMessageSync[]
+  ingestSkips              MailIngestSkip[]
   createdAt                DateTime                      @default(now())
   updatedAt                DateTime                      @updatedAt
 
   @@unique([userId, provider, email])
   @@index([enabled, status, retryAfter])
   @@map("mailboxAccount")
+}
+
+model MailIngestSkip {
+  id                String         @id @default(cuid())
+  mailboxAccountId  String
+  mailboxAccount    MailboxAccount @relation(fields: [mailboxAccountId], references: [id], onDelete: Cascade)
+  identityKey       String
+  providerMessageId String?
+  createdByUserId   String
+  note              String
+  createdAt         DateTime       @default(now())
+  revokedAt         DateTime?
+  refetchedAt       DateTime?
+  retryStatus       String         @default("PENDING")
+  retryError        String?
+  retryAttemptedAt  DateTime?
+
+  @@unique([mailboxAccountId, identityKey, providerMessageId])
+  @@map("mailIngestSkip")
 }
 
 model MailReadReceipt {

@@ -1640,6 +1640,11 @@
 			"model": "EmailMessageSync",
 			"list": true,
 			"optional": false
+		},
+		"ingestSkips": {
+			"model": "MailIngestSkip",
+			"list": true,
+			"optional": false
 		}
 	},
 	"MailboxAccountFolder": {
@@ -1747,6 +1752,13 @@
 	"MailImportEntry": {
 		"job": {
 			"model": "MailImportJob",
+			"list": false,
+			"optional": false
+		}
+	},
+	"MailIngestSkip": {
+		"mailboxAccount": {
+			"model": "MailboxAccount",
 			"list": false,
 			"optional": false
 		}

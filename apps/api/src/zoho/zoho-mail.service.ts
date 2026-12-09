@@ -35,6 +35,11 @@ const SOCKET_TIMEOUT_MS = 120_000;
 const MAX_LITERAL_SIZE = 50 * 1024 * 1024;
 const SOURCE_CHUNK_BYTES = 2 * 1024 * 1024;
 const PREFIX_BATCH_SIZE = 4;
+const HISTORY_BATCH_SIZE = 1;
+const UNPARSED_SKIP_NOTE =
+	"Unparsed IMAP message skipped during history backfill.";
+const LOW_PRIORITY_FOLDER =
+	/(?:^|\/)(?:垃圾邮件|垃圾箱|已删除(?:邮件)?|trash|deleted(?: items| messages)?|junk(?:[ -]?e-?mail)?|spam)$/i;
 const MAX_BODY_LENGTH = 1_000_000;
 const MAX_HTML_LENGTH = 500_000;
 const RETRY_DELAY_MS = 60_000;
@@ -86,10 +91,27 @@ type MessageFlags = {
 	flagged: boolean;
 };
 
-async function* fetchMailPrefixes(client: ImapFlow, ids: number[]) {
-	for (let offset = 0; offset < ids.length; offset += PREFIX_BATCH_SIZE) {
+type IngestBatchOptions = {
+	batchSize?: number;
+	skipUnparsedAccountId?: string;
+};
+
+function folderSyncPriority(
+	folder: Pick<ZohoMailboxFolder, "kind" | "path">,
+): number {
+	if (folder.kind === "INBOX") return 0;
+	if (folder.kind === "SENT") return 1;
+	return LOW_PRIORITY_FOLDER.test(folder.path.trim()) ? 3 : 2;
+}
+
+async function* fetchMailPrefixes(
+	client: ImapFlow,
+	ids: number[],
+	batchSize = PREFIX_BATCH_SIZE,
+) {
+	for (let offset = 0; offset < ids.length; offset += batchSize) {
 		const prefixes: FetchMessageObject[] = [];
-		const group = ids.slice(offset, offset + PREFIX_BATCH_SIZE);
+		const group = ids.slice(offset, offset + batchSize);
 		for await (const message of client.fetch(
 			group,
 			{
@@ -393,8 +415,7 @@ export class ZohoMailService {
 			let messagesWritten = 0;
 
 			const folders = [...row.folders].sort(
-				(left, right) =>
-					Number(right.kind === "SENT") - Number(left.kind === "SENT"),
+				(left, right) => folderSyncPriority(left) - folderSyncPriority(right),
 			);
 			for (const folder of folders) {
 				const folderStartedAt = Date.now();
@@ -617,8 +638,8 @@ export class ZohoMailService {
 			folder.initialInboxThroughUid = null;
 			return 0;
 		}
-		for (let offset = 0; offset < batch.length; offset += PREFIX_BATCH_SIZE) {
-			const chunk = batch.slice(offset, offset + PREFIX_BATCH_SIZE);
+		for (let offset = 0; offset < batch.length; offset += HISTORY_BATCH_SIZE) {
+			const chunk = batch.slice(offset, offset + HISTORY_BATCH_SIZE);
 			written += await this.ingestBatch(
 				client,
 				row,
@@ -626,6 +647,10 @@ export class ZohoMailService {
 				session,
 				chunk,
 				trace,
+				{
+					batchSize: HISTORY_BATCH_SIZE,
+					skipUnparsedAccountId: accountId,
+				},
 			);
 			const nextCursor =
 				ids.length > offset + chunk.length ? Math.min(...chunk) - 1 : null;
@@ -651,13 +676,18 @@ export class ZohoMailService {
 		session: MailboxIngestionSession,
 		batch: number[],
 		trace?: SyncTrace,
+		options?: IngestBatchOptions,
 	) {
 		const pending = new Set(batch);
 		const received = new Set<number>();
 		let written = 0;
 
 		traceStep(trace, "fetch");
-		for await (const message of fetchMailPrefixes(client, batch)) {
+		for await (const message of fetchMailPrefixes(
+			client,
+			batch,
+			options?.batchSize,
+		)) {
 			if (!pending.has(message.uid) || received.has(message.uid))
 				throw new Error(
 					"Incomplete or inconsistent message batch; cursor was not advanced.",
@@ -696,17 +726,40 @@ export class ZohoMailService {
 					seen: message.flags?.has("\\Seen") ?? false,
 					flagged: message.flags?.has("\\Flagged") ?? false,
 				});
-			} catch {
+			} catch (error) {
+				if (options?.skipUnparsedAccountId) {
+					await this.skipUnparsedMessage(
+						row,
+						folder,
+						message.uid,
+						options.skipUnparsedAccountId,
+						error,
+					);
+					continue;
+				}
 				this.logger.warn({
 					message: "Zoho IMAP message could not be parsed",
+					reason: "unparsed_message",
 					userId: row.userId,
-					folder: folder.kind,
+					folder: folder.path,
 					uid: message.uid,
+					errorName:
+						error instanceof Error ? error.constructor.name : typeof error,
 				});
 				throw new Error("Unparsed message; cursor was not advanced.");
 			}
-			if (!parsed)
+			if (!parsed) {
+				if (options?.skipUnparsedAccountId) {
+					await this.skipUnparsedMessage(
+						row,
+						folder,
+						message.uid,
+						options.skipUnparsedAccountId,
+					);
+					continue;
+				}
 				throw new Error("Unparsed message; cursor was not advanced.");
+			}
 			const stored = await session.ingest({
 				...parsed,
 				zohoSent: folder.kind === "SENT",
@@ -727,6 +780,54 @@ export class ZohoMailService {
 		if (batch.some((id) => !received.has(id)))
 			throw new Error("Incomplete message batch; cursor was not advanced.");
 		return written;
+	}
+
+	private async skipUnparsedMessage(
+		row: ZohoMailbox,
+		folder: ZohoMailboxFolder,
+		uid: number,
+		mailboxAccountId: string,
+		error?: unknown,
+	) {
+		this.logger.warn({
+			message: "Zoho IMAP unparsed message skipped",
+			reason: "unparsed_message",
+			userId: row.userId,
+			folder: folder.path,
+			uid,
+			...(error
+				? {
+						errorName:
+							error instanceof Error ? error.constructor.name : typeof error,
+					}
+				: {}),
+		});
+		try {
+			await this.db.mailIngestSkip.createMany({
+				data: [
+					{
+						mailboxAccountId,
+						identityKey: `unparsed:${folder.id}:${uid}`,
+						providerMessageId: String(uid),
+						createdByUserId: row.userId,
+						note: UNPARSED_SKIP_NOTE,
+					},
+				],
+				skipDuplicates: true,
+			});
+		} catch (recordError) {
+			this.logger.warn({
+				message: "Zoho IMAP unparsed message skip could not be recorded",
+				reason: "unparsed_message",
+				userId: row.userId,
+				folder: folder.path,
+				uid,
+				errorName:
+					recordError instanceof Error
+						? recordError.constructor.name
+						: typeof recordError,
+			});
+		}
 	}
 
 	private async reconcileFolder(
@@ -1016,6 +1117,7 @@ export class ZohoMailService {
 				: {}),
 			errorName: error instanceof Error ? error.constructor.name : typeof error,
 			errorCode: errorCode(error),
+			reasonCode: failureReasonCode(error, reason),
 		});
 		return {
 			userId: row.userId,
@@ -1105,6 +1207,35 @@ function errorCode(error: unknown): string | null {
 	return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code)
 		? code
 		: null;
+}
+
+const FAILURE_REASON_CODE = /^[a-z][a-z0-9_]{0,39}$/;
+
+function failureReasonCode(error: unknown, reason: string): string {
+	const explicit =
+		typeof error === "object" && error !== null && "reasonCode" in error
+			? (error as { reasonCode?: unknown }).reasonCode
+			: null;
+	if (typeof explicit === "string" && FAILURE_REASON_CODE.test(explicit))
+		return explicit;
+	if (/uidvalidity|continuity/i.test(reason)) return "uidvalidity_changed";
+	if (/unparsed/i.test(reason)) return "unparsed_message";
+	if (/missing source/i.test(reason)) return "missing_source";
+	if (/incomplete(?: or inconsistent)? message batch/i.test(reason))
+		return "incomplete_batch";
+	if (/incomplete(?: message)? source/i.test(reason))
+		return "incomplete_source";
+	if (
+		/auth(?:entication)? failed|invalid credentials|login failed/i.test(reason)
+	)
+		return "authentication_failed";
+	if (/uid search|imap search|search failed/i.test(reason))
+		return "imap_search_failed";
+	if (errorCode(error) === "ETIMEDOUT" || /timed? out|timeout/i.test(reason))
+		return "network_timeout";
+	if (/socket|network|connect|econn|enotfound|eai_again|epipe/i.test(reason))
+		return "network_error";
+	return "unknown";
 }
 
 function safeReason(value: string): string {
