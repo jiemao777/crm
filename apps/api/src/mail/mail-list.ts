@@ -640,7 +640,7 @@ export async function listMailThreads(
 					select: {
 						attachments: {
 							select: { id: true, filename: true, size: true },
-							take: 5,
+							take: 20,
 						},
 						id: true,
 						rfcMessageId: true,
@@ -747,28 +747,37 @@ export async function listMailThreads(
 						})
 					: [],
 			]);
-		const attachmentGroups = (
+		const fileAttachments = (
 			await Promise.all(
 				Array.from(
 					{ length: Math.ceil(attachmentMessages.length / 2000) },
 					(_, index) =>
-						db.emailAttachment.groupBy({
-							by: ["messageId"],
-							where: {
-								messageId: {
-									in: attachmentMessages
-										.slice(index * 2000, (index + 1) * 2000)
-										.map((message) => message.id),
-								},
-							},
-							_count: { _all: true },
-						}),
+						db.$queryRaw<{ id: string; messageId: string }[]>(Prisma.sql`
+							SELECT a.id, a."messageId"
+							FROM "emailAttachment" a
+							JOIN "emailMessage" m ON m.id = a."messageId"
+							WHERE a."messageId" = ANY(${attachmentMessages
+								.slice(index * 2000, (index + 1) * 2000)
+								.map((message) => message.id)}::text[])
+								AND (
+									a."contentId" IS NULL
+									OR m."bodyHtml" IS NULL
+									OR strpos(
+										lower(m."bodyHtml"),
+										lower('cid:' || btrim(a."contentId", '<> '))
+									) = 0
+								)
+						`),
 				),
 			)
 		).flat();
-		const messageAttachmentCounts = new Map(
-			attachmentGroups.map((group) => [group.messageId, group._count._all]),
-		);
+		const fileAttachmentIds = new Set(fileAttachments.map((file) => file.id));
+		const messageAttachmentCounts = new Map<string, number>();
+		for (const file of fileAttachments)
+			messageAttachmentCounts.set(
+				file.messageId,
+				(messageAttachmentCounts.get(file.messageId) ?? 0) + 1,
+			);
 		const unreadIds = new Set(unread.map((row) => row.threadId));
 		const ownedIds = new Set(owned.map((row) => row.threadId));
 		const attachmentCounts = new Map<string, number>();
@@ -796,14 +805,17 @@ export async function listMailThreads(
 				const viewOwner = input.mailOwnerIds
 					? (latest.syncs[0]?.userId ?? latest.syncedByUserId ?? undefined)
 					: userId;
-				const projected = input.mailOwnerIds
-					? {
-							...latest,
-							personalStates: latest.personalStates.filter(
+				const projected = {
+					...latest,
+					attachments: latest.attachments
+						.filter((file) => fileAttachmentIds.has(file.id))
+						.slice(0, 5),
+					personalStates: input.mailOwnerIds
+						? latest.personalStates.filter(
 								(state) => state.userId === viewOwner,
-							),
-						}
-					: latest;
+							)
+						: latest.personalStates,
+				};
 				return [
 					{
 						id: row.id,
