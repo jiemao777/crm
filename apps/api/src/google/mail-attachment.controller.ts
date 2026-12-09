@@ -62,6 +62,25 @@ export class MailAttachmentController {
 		sendMailFile(row, response, true);
 	}
 
+	@Get("draft/:draftId/attachment/:attachmentId")
+	@Header("Cache-Control", "private, no-store")
+	async draftAttachment(
+		@Param("draftId") draftId: string,
+		@Param("attachmentId") attachmentId: string,
+		@Query("preview") preview: string | undefined,
+		@Session() session: CrmSession | null,
+		@Res() response: Response,
+	) {
+		if (!session?.user?.id) throw new UnauthorizedException();
+		const row = await this.drafts.attachmentContent(
+			draftId,
+			attachmentId,
+			session.user.id,
+			preview === "1",
+		);
+		sendMailFile(row, response, preview === "1");
+	}
+
 	@Get("subordinate/:subordinateId/:attachmentId")
 	@Header("Cache-Control", "private, no-store")
 	async subordinateDownload(

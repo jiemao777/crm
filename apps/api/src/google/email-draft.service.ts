@@ -140,6 +140,48 @@ export class EmailDraftService {
 		return this.delivery.recover(input, userId);
 	}
 
+	async attachmentContent(
+		draftId: string,
+		attachmentId: string,
+		userId: string,
+		preview: boolean,
+	) {
+		await requireWorkspaceRole(this.db, userId);
+		const draft = await this.db.emailDraft.findFirst({
+			where: { id: draftId, userId },
+			select: MAIL_DRAFT_SOURCE_SELECT,
+		});
+		if (!draft) throw new NotFoundException("Draft not found.");
+		await new AccessService(this.db).assert(
+			userId,
+			"mail",
+			preview ? "read" : "download",
+		);
+		await assertMailDraftSourceReadable(this.db, userId, draft, true);
+		const row = await this.db.emailDraftAttachment.findFirst({
+			where: { id: attachmentId, draftId, draft: { userId } },
+			select: {
+				filename: true,
+				mimeType: true,
+				size: true,
+				content: true,
+				contentId: true,
+				sourceMessageId: true,
+			},
+		});
+		if (!row) throw new NotFoundException("Attachment not found.");
+		await assertMailDraftAttachmentSources(this.db, userId, {
+			...draft,
+			attachments: [row],
+		});
+		return {
+			filename: row.filename,
+			mimeType: row.mimeType,
+			size: row.size,
+			content: row.content,
+		};
+	}
+
 	async inlineAsset(draftId: string, assetId: string, userId: string) {
 		const draft = await this.findOwned(
 			draftId,

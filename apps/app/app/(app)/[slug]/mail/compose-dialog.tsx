@@ -88,9 +88,17 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
+import {
+	AttachmentPreview,
+	type AttachmentPreviewItem,
+} from "@/components/attachment-preview";
 import { createDraftSaveSession } from "@/lib/draft-save-session";
 import { useLanguage } from "@/lib/i18n";
 import { applyMailSuggestion } from "@/lib/mail-assist-document";
+import {
+	draftAttachmentUrl,
+	visibleComposeAttachments,
+} from "@/lib/mail-compose-attachments";
 import {
 	applyContactSelection,
 	uniqueMailRecipients,
@@ -340,10 +348,14 @@ export function ComposeDialog({
 	);
 	const [attachments, setAttachments] = useState(initial?.attachments ?? []);
 	const bodyImages = new Set(mailDocumentAssetIds(form.editorDocument));
-	const visibleAttachments = attachments.filter(
-		(file) =>
-			!file.contentId || !bodyImages.has(file.contentId.split("@")[0] ?? ""),
-	);
+	const visibleAttachments = visibleComposeAttachments(attachments, bodyImages);
+	const attachmentPreviewItems: AttachmentPreviewItem[] = draftId
+		? visibleAttachments.map((file) => ({
+				filename: file.filename,
+				mimeType: file.mimeType,
+				url: draftAttachmentUrl(draftId, file.id),
+			}))
+		: [];
 	const [senderOwnerId, setSenderOwnerId] = useState(
 		initial?.senderOwnerId ?? null,
 	);
@@ -2036,15 +2048,26 @@ export function ComposeDialog({
 						</div>
 						{visibleAttachments.length ? (
 							<div className="flex flex-wrap gap-2 border-t px-5 py-2">
-								{visibleAttachments.map((attachment) => (
+								{visibleAttachments.map((attachment, index) => (
 									<span
 										key={attachment.id}
 										className="inline-flex max-w-full items-center gap-1.5 rounded-md border bg-background px-2 py-1 text-xs"
 									>
 										<Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
-										<span className="max-w-48 truncate">
-											{attachment.filename}
-										</span>
+										{draftId ? (
+											<AttachmentPreview
+												filename={attachment.filename}
+												mimeType={attachment.mimeType}
+												url={draftAttachmentUrl(draftId, attachment.id)}
+												items={attachmentPreviewItems}
+												initialIndex={index}
+												className="max-w-48"
+											/>
+										) : (
+											<span className="max-w-48 truncate">
+												{attachment.filename}
+											</span>
+										)}
 										<span className="text-[10px] text-muted-foreground">
 											{formatBytes(attachment.size)}
 										</span>

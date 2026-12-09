@@ -21,10 +21,19 @@ function harness(
 		...overrides,
 	}));
 	const service = { attachmentContent: read } as unknown as ConversationService;
+	const draftRead = mock(async () => ({
+		filename: "notes.txt",
+		mimeType: "text/plain",
+		size: content.length,
+		content,
+		...overrides,
+	}));
 	const controller = new MailAttachmentController(
 		service,
 		{
 			attemptAttachment: read,
+			inlineAsset: read,
+			attachmentContent: draftRead,
 		} as never,
 		{ assert: async () => {} } as never,
 		{} as never,
@@ -35,7 +44,15 @@ function harness(
 		setHeader: (name: string, value: string) => headers.set(name, value),
 		send,
 	} as unknown as Response;
-	return { controller, read, headers, send, response, content };
+	return {
+		controller,
+		read,
+		draftRead,
+		headers,
+		send,
+		response,
+		content,
+	};
 }
 
 describe("mail attachment access", () => {
@@ -110,5 +127,79 @@ describe("mail attachment access", () => {
 		expect(test.headers.get("Content-Type")).toBe("image/jpeg");
 		expect(test.headers.get("Content-Disposition")).toStartWith("inline;");
 		expect(test.send).toHaveBeenCalledWith(test.content);
+	});
+
+	it("rejects anonymous draft attachment previews before reading content", async () => {
+		const test = harness();
+		await expect(
+			test.controller.draftAttachment(
+				"draft",
+				"attachment",
+				"1",
+				null,
+				test.response,
+			),
+		).rejects.toBeInstanceOf(UnauthorizedException);
+		expect(test.draftRead).not.toHaveBeenCalled();
+	});
+
+	it("serves a text draft attachment preview with the caller identity", async () => {
+		const test = harness();
+		const session = { user: { id: "member" } } as NonNullable<
+			Parameters<MailAttachmentController["download"]>[2]
+		>;
+		await test.controller.draftAttachment(
+			"draft",
+			"attachment",
+			"1",
+			session,
+			test.response,
+		);
+		expect(test.draftRead).toHaveBeenCalledWith(
+			"draft",
+			"attachment",
+			"member",
+			true,
+		);
+		expect(test.headers.get("Content-Type")).toBe("text/plain");
+		expect(test.headers.get("Content-Disposition")).toStartWith("inline;");
+		expect(test.headers.get("Cache-Control")).toBe("private, no-store");
+		expect(test.send).toHaveBeenCalledWith(test.content);
+	});
+
+	it("keeps unsupported draft attachment previews as downloads", async () => {
+		const test = harness({ mimeType: "application/zip" });
+		const session = { user: { id: "member" } } as NonNullable<
+			Parameters<MailAttachmentController["download"]>[2]
+		>;
+		await test.controller.draftAttachment(
+			"draft",
+			"attachment",
+			"1",
+			session,
+			test.response,
+		);
+		expect(test.headers.get("Content-Disposition")).toStartWith("attachment;");
+	});
+
+	it("serves a draft attachment download without the preview flag", async () => {
+		const test = harness();
+		const session = { user: { id: "member" } } as NonNullable<
+			Parameters<MailAttachmentController["download"]>[2]
+		>;
+		await test.controller.draftAttachment(
+			"draft",
+			"attachment",
+			undefined,
+			session,
+			test.response,
+		);
+		expect(test.draftRead).toHaveBeenCalledWith(
+			"draft",
+			"attachment",
+			"member",
+			false,
+		);
+		expect(test.headers.get("Content-Disposition")).toStartWith("attachment;");
 	});
 });
