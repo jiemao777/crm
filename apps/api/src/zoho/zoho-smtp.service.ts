@@ -1,5 +1,5 @@
 import type { Db } from "@crm/db";
-import { Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import nodemailer from "nodemailer";
 import { AccessService } from "../access/access.service";
 import { requireWorkspaceRole } from "../crm/access";
@@ -77,6 +77,63 @@ export type ZohoMailSendResult = {
 	subject: string;
 };
 
+export function smtpVerificationError(error: unknown) {
+	if (error instanceof BadRequestException) return error;
+	const field = (key: string) =>
+		error && typeof error === "object" ? Reflect.get(error, key) : undefined;
+	const code = String(field("code") ?? "");
+	const responseCode = field("responseCode");
+	if (code === "EAUTH" || responseCode === 535 || responseCode === 534) {
+		return new BadRequestException(
+			"SMTP 登录被拒绝（IMAP 已通过）。请检查邮箱后台是否开启 SMTP 客户端发信权限，或确认应用专用密码 / 客户端授权密码正确。",
+		);
+	}
+	if (code === "ETIMEDOUT" || code === "ETIMEOUT") {
+		return new BadRequestException(
+			"连接 SMTP 服务器超时（IMAP 已通过）。请检查 SMTP 服务器地址、端口（如 465 TLS 或 587 STARTTLS）及网络后重试。",
+		);
+	}
+	if (
+		[
+			"ERR_SSL_WRONG_VERSION_NUMBER",
+			"ERR_SSL_PACKET_LENGTH_TOO_LONG",
+		].includes(code)
+	) {
+		return new BadRequestException(
+			"SMTP 端口与加密方式不匹配（IMAP 已通过）。465 端口请使用 TLS，25/587 端口请使用 STARTTLS。",
+		);
+	}
+	if (
+		[
+			"CERT_HAS_EXPIRED",
+			"DEPTH_ZERO_SELF_SIGNED_CERT",
+			"ERR_TLS_CERT_ALTNAME_INVALID",
+			"UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+		].includes(code)
+	) {
+		return new BadRequestException(
+			"SMTP 服务器证书验证失败（IMAP 已通过）。请核对服务器地址或联系邮箱服务商处理证书问题。",
+		);
+	}
+	if (
+		[
+			"ENOTFOUND",
+			"EAI_AGAIN",
+			"ECONNREFUSED",
+			"ECONNRESET",
+			"ESOCKET",
+			"ECONNECTION",
+		].includes(code)
+	) {
+		return new BadRequestException(
+			"无法连接 SMTP 服务器（IMAP 已通过）。请检查 SMTP 服务器地址、端口、加密方式及网络后重试。",
+		);
+	}
+	return new BadRequestException(
+		"SMTP 连接或登录未通过（IMAP 已通过）。请核对 SMTP 服务器地址、端口、加密方式以及邮箱的 SMTP 发信权限后重试。",
+	);
+}
+
 @Injectable()
 export class ZohoSmtpService {
 	private readonly logger = new Logger(ZohoSmtpService.name);
@@ -104,8 +161,24 @@ export class ZohoSmtpService {
 		});
 		try {
 			await transport.verify();
-		} catch {
-			throw new MailSubmissionError("rejected", { reason: "ACCOUNT_CHANGED" });
+		} catch (error) {
+			const field = (key: string) =>
+				error && typeof error === "object"
+					? Reflect.get(error, key)
+					: undefined;
+			const code = String(field("code") ?? "");
+			const command = String(field("command") ?? "");
+			const responseCode = field("responseCode");
+			this.logger.warn({
+				message: "SMTP verification failed",
+				host: input.host,
+				port: input.port,
+				secure: input.secure,
+				code: code || undefined,
+				command: command || undefined,
+				responseCode: typeof responseCode === "number" ? responseCode : undefined,
+			});
+			throw smtpVerificationError(error);
 		} finally {
 			transport.close();
 		}

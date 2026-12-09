@@ -10,7 +10,10 @@ import {
 import type { Db } from "@crm/db";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
-import { ZohoSmtpService } from "../src/zoho/zoho-smtp.service";
+import {
+	smtpVerificationError,
+	ZohoSmtpService,
+} from "../src/zoho/zoho-smtp.service";
 
 const restorers: Array<() => void> = [];
 const originalSending = process.env.MAIL_SENDING_ENABLED;
@@ -289,5 +292,28 @@ describe("Zoho SMTP adapter", () => {
 			expect((error as Error).message).not.toContain("private.test");
 		}
 		expect(f.close).toHaveBeenCalledTimes(1);
+	});
+
+	it("classifies SMTP verification failures into actionable Chinese messages without leaking secrets", () => {
+		const authErr = smtpVerificationError(
+			Object.assign(new Error("Invalid login SECRET_PW"), {
+				code: "EAUTH",
+				responseCode: 535,
+			}),
+		);
+		expect(authErr.message).toContain("SMTP 登录被拒绝");
+		expect(authErr.message).not.toContain("SECRET_PW");
+
+		const tlsMismatch = smtpVerificationError(
+			Object.assign(new Error("wrong version"), {
+				code: "ERR_SSL_WRONG_VERSION_NUMBER",
+			}),
+		);
+		expect(tlsMismatch.message).toContain("端口与加密方式不匹配");
+
+		const timeout = smtpVerificationError(
+			Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }),
+		);
+		expect(timeout.message).toContain("连接 SMTP 服务器超时");
 	});
 });
