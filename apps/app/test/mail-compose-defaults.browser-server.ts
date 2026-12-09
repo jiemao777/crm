@@ -428,7 +428,7 @@ const build = await Bun.build({
 		).pathname.replace(/^\/([A-Z]:)/, "$1"),
 	],
 	target: "browser",
-	define: { "process.env.NODE_ENV": JSON.stringify("production") },
+	define: { "process.env": JSON.stringify({ NODE_ENV: "production" }) },
 	minify: true,
 });
 if (!build.success) throw new Error(build.logs.map(String).join("\n"));
