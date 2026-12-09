@@ -537,10 +537,12 @@ export class MailIngestionService implements OnModuleInit {
 				});
 			} catch (error) {
 				if (!isUniqueViolation(error)) throw error;
-				thread = await this.db.emailThread.findUnique({
-					where: { rootMessageId: message.rootMessageId },
-					select: { id: true },
-				});
+				thread = await withAccess(null, () =>
+					this.db.emailThread.findUnique({
+						where: { rootMessageId: message.rootMessageId },
+						select: { id: true },
+					}),
+				);
 				if (!thread) throw error;
 			}
 		}
@@ -649,25 +651,28 @@ export class MailIngestionService implements OnModuleInit {
 			throw error;
 		}
 
-		const stats = await this.db.emailMessage.aggregate({
-			where: { threadId: thread.id },
-			_count: { _all: true },
-			_min: { sentAt: true },
-			_max: { sentAt: true },
-		});
-		const firstMessageAt = stats._min.sentAt ?? message.sentAt;
-		const lastMessageAt = stats._max.sentAt ?? message.sentAt;
+		const lastMessageAt = await withAccess(null, async () => {
+			const stats = await this.db.emailMessage.aggregate({
+				where: { threadId: thread.id },
+				_count: { _all: true },
+				_min: { sentAt: true },
+				_max: { sentAt: true },
+			});
+			const firstMessageAt = stats._min.sentAt ?? message.sentAt;
+			const nextLastMessageAt = stats._max.sentAt ?? message.sentAt;
 
-		await this.db.emailThread.update({
-			where: { id: thread.id },
-			data: {
-				messageCount: stats._count._all,
-				firstMessageAt,
-				lastMessageAt,
-				...(message.sentAt <= firstMessageAt
-					? { subject: message.subject }
-					: {}),
-			},
+			await this.db.emailThread.update({
+				where: { id: thread.id },
+				data: {
+					messageCount: stats._count._all,
+					firstMessageAt,
+					lastMessageAt: nextLastMessageAt,
+					...(message.sentAt <= firstMessageAt
+						? { subject: message.subject }
+						: {}),
+				},
+			});
+			return nextLastMessageAt;
 		});
 
 		if (config.createActivity !== false) {
