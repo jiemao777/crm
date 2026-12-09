@@ -54,6 +54,7 @@ import {
 	mailSettingsAccessDenied,
 	mailSettingsQueryKey,
 	parseDefaultRecipients,
+	resolveMailSettingsAccess,
 } from "./mail-settings-state";
 import { QuickTexts } from "./quick-texts";
 
@@ -82,27 +83,36 @@ export function MailSettings() {
 	const permission = useQuery({
 		...trpc.access.me.queryOptions(),
 		staleTime: 0,
-		retry: false,
 		refetchOnMount: "always",
 		refetchInterval: 15000,
 		refetchIntervalInBackground: false,
 	});
 	const userId = permission.data?.userId;
-	const fresh = !permission.isError && permission.isFetchedAfterMount;
-	const canRead =
-		fresh &&
+	const canReadPermission =
 		!!permission.data &&
 		(!permission.data.enabled ||
 			grantScopes(permission.data.grants, "mail", "read").length > 0);
-	const canWrite =
-		canRead &&
-		!permission.isFetching &&
+	const canWritePermission =
 		!!permission.data &&
 		(!permission.data.enabled ||
 			grantScopes(permission.data.grants, "mail", "update").length > 0);
-	const currentAccess = useRef({ userId, canRead, canWrite });
-	currentAccess.current = { userId, canRead, canWrite };
-	if (!permission.isFetchedAfterMount && permission.isFetching)
+	const access = resolveMailSettingsAccess(
+		permission,
+		userId,
+		canReadPermission,
+		canWritePermission,
+	);
+	const currentAccess = useRef({
+		userId: access.status === "ready" ? access.userId : undefined,
+		canRead: access.status === "ready",
+		canWrite: access.status === "ready" ? access.canWrite : false,
+	});
+	currentAccess.current = {
+		userId: access.status === "ready" ? access.userId : undefined,
+		canRead: access.status === "ready",
+		canWrite: access.status === "ready" ? access.canWrite : false,
+	};
+	if (access.status === "checking")
 		return (
 			<Alert role="status">
 				<AlertDescription>
@@ -112,13 +122,20 @@ export function MailSettings() {
 				</AlertDescription>
 			</Alert>
 		);
-	if (!userId || !canRead)
+	if (access.status !== "ready")
 		return (
-			<Alert variant={permission.isError ? "destructive" : "default"}>
+			<Alert variant={access.status === "error" ? "destructive" : "default"}>
 				<AlertDescription>
-					{language !== "en"
-						? localizeUiText(language, "当前无法读取邮件设置，请刷新后重试。")
-						: "Mail settings are unavailable. Refresh to try again."}
+					{access.status === "error"
+						? language !== "en"
+							? localizeUiText(language, "当前无法读取邮件设置，请刷新后重试。")
+							: "Mail settings are unavailable. Refresh to try again."
+						: language !== "en"
+							? localizeUiText(
+									language,
+									"当前账号没有邮件设置访问权限，请联系管理员开通后重试。",
+								)
+							: "Your account does not have permission to access mail settings."}
 				</AlertDescription>
 				<Button
 					variant="outline"
@@ -133,12 +150,12 @@ export function MailSettings() {
 		);
 	return (
 		<MailSettingsSession
-			key={userId}
-			userId={userId}
-			canRead={canRead}
-			canWrite={canWrite}
+			key={access.userId}
+			userId={access.userId}
+			canRead={access.canRead}
+			canWrite={access.canWrite}
 			isCurrent={() =>
-				currentAccess.current.userId === userId &&
+				currentAccess.current.userId === access.userId &&
 				currentAccess.current.canRead &&
 				currentAccess.current.canWrite
 			}

@@ -4,6 +4,7 @@ import {
 	mailSettingsAccessDenied,
 	mailSettingsQueryKey,
 	parseDefaultRecipients,
+	resolveMailSettingsAccess,
 } from "../app/(app)/[slug]/settings/mail/mail-settings-state";
 
 const ready = { isError: false, isFetching: false, isFetchedAfterMount: true };
@@ -153,5 +154,125 @@ describe("mail settings current sources and recipient validation", () => {
 			{ status: 500 },
 		])
 			expect(mailSettingsAccessDenied(error)).toBe(false);
+	});
+
+	it("stays in checking state during SSR and before mount refetch instead of flashing access denied", () => {
+		expect(
+			resolveMailSettingsAccess(
+				{
+					isPending: false,
+					isError: false,
+					isFetching: false,
+					isFetchedAfterMount: false,
+				},
+				"member-a",
+				true,
+				true,
+			),
+		).toEqual({ status: "checking" });
+		expect(
+			resolveMailSettingsAccess(
+				{
+					isPending: true,
+					isError: false,
+					isFetching: true,
+					isFetchedAfterMount: false,
+				},
+				undefined,
+				false,
+				false,
+			),
+		).toEqual({ status: "checking" });
+		expect(
+			resolveMailSettingsAccess(
+				{
+					isPending: false,
+					isError: true,
+					isFetching: true,
+					isFetchedAfterMount: false,
+				},
+				"member-a",
+				true,
+				true,
+			),
+		).toEqual({ status: "checking" });
+	});
+
+	it("separates query errors, real permission denial, and ready access states", () => {
+		expect(
+			resolveMailSettingsAccess(
+				{
+					isPending: false,
+					isError: true,
+					isFetching: false,
+					isFetchedAfterMount: true,
+				},
+				"member-a",
+				true,
+				true,
+			),
+		).toEqual({ status: "error" });
+		expect(
+			resolveMailSettingsAccess(
+				{
+					isPending: false,
+					isError: false,
+					isFetching: false,
+					isFetchedAfterMount: true,
+				},
+				"member-a",
+				false,
+				false,
+			),
+		).toEqual({ status: "denied" });
+		expect(
+			resolveMailSettingsAccess(
+				{
+					isPending: false,
+					isError: false,
+					isFetching: false,
+					isFetchedAfterMount: true,
+				},
+				"",
+				true,
+				true,
+			),
+		).toEqual({ status: "denied" });
+		expect(
+			resolveMailSettingsAccess(
+				{
+					isPending: false,
+					isError: false,
+					isFetching: false,
+					isFetchedAfterMount: true,
+				},
+				"member-a",
+				true,
+				true,
+			),
+		).toEqual({
+			status: "ready",
+			userId: "member-a",
+			canRead: true,
+			canWrite: true,
+		});
+		expect(
+			resolveMailSettingsAccess(
+				{
+					isPending: false,
+					isError: false,
+					isFetching: true,
+					isFetchedAfterMount: true,
+				},
+				"member-a",
+				true,
+				true,
+			),
+		).toEqual({
+			status: "ready",
+			userId: "member-a",
+			canRead: true,
+			canWrite: false,
+		});
 	});
 });

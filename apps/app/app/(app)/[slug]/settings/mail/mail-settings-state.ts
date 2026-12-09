@@ -10,6 +10,37 @@ export type MailSettingsQueryState = {
 	isFetching: boolean;
 };
 
+export type MailSettingsAccessQueryState = MailSettingsQueryState & {
+	isPending: boolean;
+};
+
+export type MailSettingsAccessState =
+	| { status: "checking" }
+	| { status: "error" }
+	| { status: "denied" }
+	| { status: "ready"; userId: string; canRead: true; canWrite: boolean };
+
+export function resolveMailSettingsAccess(
+	query: MailSettingsAccessQueryState,
+	userId: string | undefined,
+	canReadPermission: boolean,
+	canWritePermission: boolean,
+): MailSettingsAccessState {
+	if (
+		query.isPending ||
+		(!query.isFetchedAfterMount && (!query.isError || query.isFetching))
+	)
+		return { status: "checking" };
+	if (query.isError) return { status: "error" };
+	if (!userId || !canReadPermission) return { status: "denied" };
+	return {
+		status: "ready",
+		userId,
+		canRead: true,
+		canWrite: !query.isFetching && canWritePermission,
+	};
+}
+
 export function mailSettingsQueryKey(key: TRPCQueryKey, userId: string) {
 	const viewerKey: [
 		string[],
