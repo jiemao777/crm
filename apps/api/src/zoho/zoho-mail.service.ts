@@ -222,25 +222,27 @@ export class ZohoMailService {
 				synced.push({
 					kind: "OTHER",
 					path: folder.path,
-					snapshot: snapshotOf(mailbox),
+					snapshot: await resolveFolderSnapshot(client, mailbox),
 				});
 			}
 
 			const inboxMailbox = await client.mailboxOpen(inbox.path, {
 				readOnly: true,
 			});
+			const inboxSnapshot = await resolveFolderSnapshot(client, inboxMailbox);
 			const sentMailbox = await client.mailboxOpen(sent.path, {
 				readOnly: true,
 			});
+			const sentSnapshot = await resolveFolderSnapshot(client, sentMailbox);
 
 			return {
 				folders: [
 					{
 						kind: "INBOX",
 						path: inbox.path,
-						snapshot: snapshotOf(inboxMailbox),
+						snapshot: inboxSnapshot,
 					},
-					{ kind: "SENT", path: sent.path, snapshot: snapshotOf(sentMailbox) },
+					{ kind: "SENT", path: sent.path, snapshot: sentSnapshot },
 					...synced,
 				],
 			};
@@ -279,7 +281,7 @@ export class ZohoMailService {
 		const outcome = await this.sync(row, account.id);
 		if (
 			outcome.status === "synced" &&
-			account.folders.some((folder) => folder.initialInboxThroughUid != null)
+			row.folders.some((folder) => folder.initialInboxThroughUid != null)
 		)
 			this.startInitialInboxSync(account.id, account.userId);
 		return outcome;
@@ -504,12 +506,36 @@ export class ZohoMailService {
 		)
 			throw new Error("UIDVALIDITY changed; continuity requires review.");
 		if (folder.uidValidity !== uidValidity || folder.lastUid === null) {
-			const initial = {
-				where: { id: folder.id },
-				data: { uidValidity, lastUid: mailbox.uidNext - 1 },
-			};
-			if (mailboxAccountId) await this.db.mailboxAccountFolder.update(initial);
-			else await this.db.zohoMailboxFolder.update(initial);
+			const snapshot = await resolveFolderSnapshot(client, mailbox);
+			const needsInitialBackfill =
+				Boolean(mailboxAccountId) &&
+				folder.lastUid === null &&
+				snapshot.lastUid > 0;
+			if (mailboxAccountId) {
+				await this.db.mailboxAccountFolder.update({
+					where: { id: folder.id },
+					data: {
+						uidValidity: snapshot.uidValidity,
+						lastUid: snapshot.lastUid,
+						...(needsInitialBackfill
+							? { initialInboxThroughUid: snapshot.lastUid }
+							: {}),
+					},
+				});
+				if (needsInitialBackfill) {
+					(folder as SyncFolder).uidValidity = snapshot.uidValidity;
+					(folder as SyncFolder).lastUid = snapshot.lastUid;
+					(folder as SyncFolder).initialInboxThroughUid = snapshot.lastUid;
+				}
+			} else {
+				await this.db.zohoMailboxFolder.update({
+					where: { id: folder.id },
+					data: {
+						uidValidity: snapshot.uidValidity,
+						lastUid: snapshot.lastUid,
+					},
+				});
+			}
 			return 0;
 		}
 
@@ -1009,14 +1035,32 @@ function isEmail(value: string): boolean {
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-function snapshotOf(mailbox: {
-	uidValidity: bigint;
-	uidNext: number;
-}): FolderSnapshot {
-	return {
-		uidValidity: mailbox.uidValidity.toString(),
-		lastUid: Math.max(0, mailbox.uidNext - 1),
-	};
+async function resolveFolderSnapshot(
+	client: Pick<ImapFlow, "search">,
+	mailbox: {
+		uidValidity: bigint;
+		uidNext?: number;
+		exists?: number;
+	},
+): Promise<FolderSnapshot> {
+	const uidValidity = mailbox.uidValidity.toString();
+	if (
+		typeof mailbox.uidNext === "number" &&
+		Number.isInteger(mailbox.uidNext) &&
+		mailbox.uidNext > 0
+	) {
+		return {
+			uidValidity,
+			lastUid: Math.max(0, mailbox.uidNext - 1),
+		};
+	}
+	if (mailbox.exists === 0) {
+		return { uidValidity, lastUid: 0 };
+	}
+	const listed = await client.search({ all: true }, { uid: true });
+	const lastUid =
+		Array.isArray(listed) && listed.length > 0 ? Math.max(...listed) : 0;
+	return { uidValidity, lastUid };
 }
 
 function isVirtualOrDraftFolder(path: string, specialUse: string): boolean {

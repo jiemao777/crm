@@ -105,3 +105,44 @@ for (const scenario of [
 		expect(close).toHaveBeenCalledTimes(1);
 	});
 }
+
+test("falls back to UID SEARCH ALL when IMAP server omits UIDNEXT (e.g. 263)", async () => {
+	const service = new ZohoMailService(
+		{} as never,
+		{} as never,
+		{} as never,
+	);
+	let currentPath = "";
+	const client = {
+		usable: true,
+		connect: async () => {},
+		logout: async () => {},
+		close: () => {},
+		list: async () => [
+			{ path: "INBOX" },
+			{ path: "已发送" },
+			{ path: "空目录" },
+		],
+		mailboxOpen: async (path: string) => {
+			currentPath = path;
+			if (path === "空目录") return { uidValidity: 10n, exists: 0 };
+			return { uidValidity: path === "INBOX" ? 1n : 2n, exists: 3 };
+		},
+		search: async () => {
+			if (currentPath === "INBOX") return [12, 45, 99];
+			if (currentPath === "已发送") return [5, 8];
+			return [];
+		},
+	};
+	Reflect.set(service, "client", () => client);
+	const verified = await service.verify({
+		email: "lucy@pangoo.biz",
+		host: "imap.263.net",
+		password: "secret",
+	});
+	expect(verified.folders).toEqual([
+		{ kind: "INBOX", path: "INBOX", snapshot: { uidValidity: "1", lastUid: 99 } },
+		{ kind: "SENT", path: "已发送", snapshot: { uidValidity: "2", lastUid: 8 } },
+		{ kind: "OTHER", path: "空目录", snapshot: { uidValidity: "10", lastUid: 0 } },
+	]);
+});
