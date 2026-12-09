@@ -1551,6 +1551,10 @@ export const DICT = {
 		zh: "不支持的粘贴格式已简化；剪贴板图片未导入，请使用插入图片上传。",
 		en: "Unsupported paste formatting was simplified. Clipboard images were not imported; use Insert image to upload them.",
 	},
+	"mail.editor.unsupportedInlineImage": {
+		zh: "仅支持 PNG、JPEG、WebP 或 GIF 图片。",
+		en: "Only PNG, JPEG, WebP, or GIF images are supported.",
+	},
 	"mail.editor.pasteTitle": { zh: "选择粘贴格式", en: "Paste formatting" },
 	"mail.editor.pastePlain": { zh: "粘贴为纯文本", en: "Paste as plain text" },
 	"mail.editor.pastePreserve": { zh: "保留格式", en: "Keep formatting" },

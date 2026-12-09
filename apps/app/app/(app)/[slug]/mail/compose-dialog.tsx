@@ -825,8 +825,12 @@ export function ComposeDialog({
 			const files = Array.isArray(source) ? source : [await source()];
 			let success = true;
 			const accepted = files.filter((file) => {
-				if (file.size > 0 && file.size <= MAX_MAIL_ATTACHMENT_BYTES)
-					return true;
+				if (file.size > 0 && file.size <= MAX_MAIL_ATTACHMENT_BYTES) {
+					if (!inline || inlineImageTypes.has(file.type)) return true;
+					toast.error(t("mail.editor.unsupportedInlineImage"));
+					success = false;
+					return false;
+				}
 				toast.error(
 					file.size === 0
 						? t("mail.emptyAttachment")
@@ -2003,6 +2007,7 @@ export function ComposeDialog({
 									onImage={() =>
 										document.getElementById(inlineImageInputId)?.click()
 									}
+									onPasteImages={(files) => void uploadFiles(files, true)}
 									labels={editorLabels}
 									toolbarEnd={
 										!inline ? (

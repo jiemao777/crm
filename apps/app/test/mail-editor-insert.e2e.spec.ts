@@ -75,7 +75,7 @@ test.skipIf(!chrome)(
 					),
 				),
 			]);
-			expect(checks.length).toBe(9);
+			expect(checks.length).toBe(15);
 			for (const check of checks)
 				expect({
 					name: check.name,
@@ -199,6 +199,28 @@ test.skipIf(!chrome)(
 					await page.getByText("report.txt", { exact: true }).count(),
 				).toBe(1);
 				expect(await body.locator("img[data-mail-asset]").count()).toBe(1);
+				const pasted = await page.evaluate(() => {
+					const target = document.querySelector(".ProseMirror");
+					if (!target) throw new Error("Paste target unavailable.");
+					const bytes = Uint8Array.from(
+						atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"),
+						(byte) => byte.charCodeAt(0),
+					);
+					const dataTransfer = new DataTransfer();
+					dataTransfer.items.add(
+						new File([bytes], "pasted.gif", { type: "image/gif" }),
+					);
+					return target.dispatchEvent(
+						new ClipboardEvent("paste", {
+							clipboardData: dataTransfer,
+							bubbles: true,
+							cancelable: true,
+						}),
+					);
+				});
+				expect(pasted).toBe(false);
+				await body.locator('img[alt="pasted.gif"]').waitFor();
+				expect(await body.locator("img[data-mail-asset]").count()).toBe(2);
 				expect(await drop("main", ["outside.txt"])).toEqual([true, true]);
 				expect(
 					await page.getByText("outside.txt", { exact: true }).count(),

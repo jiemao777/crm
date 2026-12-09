@@ -48,6 +48,11 @@ async function waitFor(condition: () => boolean, timeoutMs = 10000) {
 function Fixture() {
 	const editor = useRef<MailEditorHandle>(null);
 	const [disabled, setDisabled] = useState(false);
+	const [pasteFormat, setPasteFormat] = useState<"preserve" | "ask">(
+		"preserve",
+	);
+	const pastedImages = useRef<File[]>([]);
+	const notices = useRef<string[]>([]);
 	const disabledRef = useRef(disabled);
 	disabledRef.current = disabled;
 	useEffect(() => {
@@ -133,6 +138,7 @@ function Fixture() {
 			const editableBody = document.querySelector<HTMLElement>(".ProseMirror");
 			if (!editableBody || !editor.current)
 				throw new Error("Missing editor body");
+			const body = editableBody;
 			editor.current.replace({
 				type: "doc",
 				content: [
@@ -231,6 +237,165 @@ function Fixture() {
 					text().includes("Target"),
 				JSON.stringify(dropped),
 			);
+
+			editor.current.setDisabled(false);
+			await nextFrame();
+			await nextFrame();
+			function selectEnd() {
+				const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+				let last: Text | null = null;
+				while (walker.nextNode()) last = walker.currentNode as Text;
+				const range = document.createRange();
+				if (last) range.setStart(last, last.textContent?.length ?? 0);
+				else range.selectNodeContents(body);
+				range.collapse(true);
+				const selection = window.getSelection();
+				selection?.removeAllRanges();
+				selection?.addRange(range);
+				body.focus();
+				document.dispatchEvent(new Event("selectionchange"));
+			}
+			function pasteClipboard({
+				text: plain,
+				html,
+				files,
+			}: {
+				text?: string;
+				html?: string;
+				files?: File[];
+			}) {
+				const transfer = new DataTransfer();
+				if (plain !== undefined) transfer.setData("text/plain", plain);
+				if (html !== undefined) transfer.setData("text/html", html);
+				for (const file of files ?? []) transfer.items.add(file);
+				return body.dispatchEvent(
+					new ClipboardEvent("paste", {
+						clipboardData: transfer,
+						bubbles: true,
+						cancelable: true,
+					}),
+				);
+			}
+			const imageFile = (name: string) =>
+				new File([Uint8Array.from([137, 80, 78, 71])], name, {
+					type: "image/png",
+					lastModified: 1,
+				});
+			async function settle() {
+				await nextFrame();
+				await nextFrame();
+			}
+
+			selectEnd();
+			await settle();
+			const noticesBeforeImage = notices.current.length;
+			pasteClipboard({
+				text: "粘贴图片时不应保留这段文字",
+				html: '<p>粘贴图片时不应保留这段文字<img src="https://example.test/clipboard.png"></p>',
+				files: [imageFile("screenshot.png")],
+			});
+			await waitFor(() => pastedImages.current.length === 1);
+			const pastedDocument = editor.current.document();
+			record(
+				"clipboard image files are handed to the upload callback and inserted at the caret",
+				pastedImages.current[0]?.name === "screenshot.png" &&
+					JSON.stringify(pastedDocument).includes("pasted-screenshot") &&
+					!text().includes("粘贴图片时不应保留这段文字") &&
+					notices.current.length === noticesBeforeImage,
+				JSON.stringify({
+					files: pastedImages.current.map((file) => file.name),
+					document: pastedDocument,
+					notices: notices.current,
+				}),
+			);
+
+			selectEnd();
+			await settle();
+			pasteClipboard({ text: "纯文本粘贴" });
+			await waitFor(() => text().includes("纯文本粘贴"));
+			record(
+				"plain clipboard text still pastes at the caret with preserve formatting",
+				text().includes("纯文本粘贴"),
+				text(),
+			);
+
+			selectEnd();
+			await settle();
+			pasteClipboard({
+				text: "富文本粘贴 安全链接",
+				html: '<p><strong>富文本粘贴</strong> <a href="https://example.test/rich">安全链接</a></p>',
+			});
+			await waitFor(() => text().includes("富文本粘贴"));
+			const richDocument = JSON.stringify(editor.current.document());
+			record(
+				"rich clipboard HTML keeps supported marks and links",
+				richDocument.includes('"type":"bold"') &&
+					richDocument.includes('"href":"https://example.test/rich"'),
+				richDocument,
+			);
+
+			const noticesBeforeWebImage = notices.current.length;
+			selectEnd();
+			await settle();
+			pasteClipboard({
+				text: "网页图片",
+				html: '<p>网页图片<img src="https://example.test/web-image.png" alt="web"></p>',
+			});
+			await waitFor(() => notices.current.length > noticesBeforeWebImage);
+			record(
+				"webpage HTML images without clipboard files keep the safe notice and are stripped",
+				notices.current.length > noticesBeforeWebImage &&
+					!JSON.stringify(editor.current.document()).includes("web-image"),
+				JSON.stringify({
+					document: editor.current.document(),
+					notices: notices.current,
+				}),
+			);
+
+			setPasteFormat("ask");
+			await settle();
+			selectEnd();
+			pasteClipboard({
+				text: "询问粘贴",
+				html: "<p><em>询问粘贴</em></p>",
+			});
+			await waitFor(() =>
+				Boolean(
+					[...document.querySelectorAll('[role="dialog"]')].some((dialog) =>
+						dialog.textContent?.includes("Paste formatting"),
+					),
+				),
+			);
+			const keepFormatting = [
+				...document.querySelectorAll<HTMLButtonElement>(
+					'[role="dialog"] button',
+				),
+			].find((button) => button.textContent?.trim() === "Keep formatting");
+			if (!keepFormatting) throw new Error("Missing preserve paste choice.");
+			keepFormatting.click();
+			await waitFor(() => text().includes("询问粘贴"));
+			record(
+				"the ask paste choice still keeps rich clipboard HTML",
+				text().includes("询问粘贴"),
+				text(),
+			);
+
+			const pastedBeforeAskImage = pastedImages.current.length;
+			selectEnd();
+			await settle();
+			pasteClipboard({ files: [imageFile("ask-paste.png")] });
+			await waitFor(() => pastedImages.current.length > pastedBeforeAskImage);
+			record(
+				"clipboard image files bypass the ask paste dialog",
+				document.querySelector('[role="dialog"]') === null &&
+					JSON.stringify(editor.current.document()).includes(
+						"pasted-ask-paste",
+					),
+				JSON.stringify({
+					files: pastedImages.current.map((file) => file.name),
+					document: editor.current.document(),
+				}),
+			);
 		}
 		run()
 			.catch((error: unknown) =>
@@ -259,8 +424,20 @@ function Fixture() {
 				"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 			}
 			disabled={disabled}
+			pasteFormat={pasteFormat}
 			onChange={() => undefined}
 			onInvalid={() => undefined}
+			onNotice={(notice) => notices.current.push(notice)}
+			onPasteImages={(files) => {
+				pastedImages.current = [...pastedImages.current, ...files];
+				for (const file of files)
+					editor.current?.image(
+						`pasted-${file.name
+							.replace(/\.[^.]+$/, "")
+							.replace(/[^a-zA-Z0-9_-]/g, "-")}`,
+						file.name,
+					);
+			}}
 			labels={labels}
 		/>
 	);

@@ -8,6 +8,25 @@ import {
 import { Fragment, Slice } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 
+export function mailClipboardImageFiles(
+	clipboard: DataTransfer | null,
+): File[] {
+	if (!clipboard) return [];
+	const files: File[] = [];
+	const seen = new Set<string>();
+	const collect = (file: File | null) => {
+		if (!file?.type.startsWith("image/")) return;
+		const key = `${file.name}\u0000${file.type}\u0000${file.size}\u0000${file.lastModified}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		files.push(file);
+	};
+	for (const file of Array.from(clipboard.files ?? [])) collect(file);
+	for (const item of Array.from(clipboard.items ?? []))
+		if (item.kind === "file") collect(item.getAsFile());
+	return files;
+}
+
 function styled(
 	node: MailNode,
 	attrs: Record<string, unknown> | null,

@@ -1,5 +1,6 @@
 "use client";
 import {
+	MAIL_INLINE_IMAGE_TYPES,
 	type MailDocument,
 	plainMailDocument,
 	readMailDocument,
@@ -79,6 +80,8 @@ type Edit = {
 	scope: "PERSONAL" | "TEAM";
 	document: MailDocument;
 };
+const inlineImageTypes = new Set<string>(MAIL_INLINE_IMAGE_TYPES);
+
 export type TemplateApplication = {
 	templateId: string;
 	templateVersion: number;
@@ -248,24 +251,40 @@ function MailLibrary({
 			setEdit(null);
 		});
 	}
-	async function uploadImage(file: File | undefined) {
-		if (!file || !edit) return;
+	async function uploadImages(files: File[]) {
+		if (!files.length || !edit) return;
 		await run(async () => {
-			if (file.size > 2 * 1024 * 1024)
-				throw new Error(
-					txt("图片不得超过2 MiB", "Images must be 2 MiB or smaller"),
-				);
-			const bytes = new Uint8Array(await file.arrayBuffer());
-			let binary = "";
-			for (const byte of bytes) binary += String.fromCharCode(byte);
-			const asset = await upload.mutateAsync({
-				filename: file.name,
-				mimeType: file.type as "image/png",
-				contentBase64: btoa(binary),
-			});
-			editor.current?.image(asset.id, file.name);
+			for (const file of files) {
+				if (!inlineImageTypes.has(file.type)) {
+					toast.error(
+						txt(
+							"仅支持 PNG、JPEG、WebP 或 GIF 图片。",
+							"Only PNG, JPEG, WebP, or GIF images are supported.",
+						),
+					);
+					continue;
+				}
+				if (file.size > 2 * 1024 * 1024) {
+					toast.error(
+						txt("图片不得超过2 MiB", "Images must be 2 MiB or smaller"),
+					);
+					continue;
+				}
+				const bytes = new Uint8Array(await file.arrayBuffer());
+				let binary = "";
+				for (const byte of bytes) binary += String.fromCharCode(byte);
+				const asset = await upload.mutateAsync({
+					filename: file.name,
+					mimeType: file.type as "image/png",
+					contentBase64: btoa(binary),
+				});
+				editor.current?.image(asset.id, file.name);
+			}
 			await cache.mailLibrary();
 		});
+	}
+	async function uploadImage(file: File | undefined) {
+		if (file) await uploadImages([file]);
 	}
 	const editorPanel = edit ? (
 		<FieldGroup>
@@ -367,6 +386,7 @@ function MailLibrary({
 						setEdit((current) => (current ? { ...current, document } : null))
 					}
 					onImage={() => document.getElementById(imageId)?.click()}
+					onPasteImages={(files) => void uploadImages(files)}
 				/>
 			</Suspense>
 			<input

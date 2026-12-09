@@ -2,7 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { mailDocumentText, readMailDocument } from "@crm/db/mail-content";
 import { Fragment, Schema, Slice } from "@tiptap/pm/model";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
-import { mailPasteTransaction } from "../src/lib/mail-editor-paste";
+import {
+	mailClipboardImageFiles,
+	mailPasteTransaction,
+} from "../src/lib/mail-editor-paste";
 
 const schema = new Schema({
 	nodes: {
@@ -46,6 +49,65 @@ function rich(text = "Rich text") {
 		0,
 	);
 }
+describe("clipboard image files", () => {
+	const image = (name: string, type = "image/png", lastModified = 1) =>
+		new File([new Uint8Array([1, 2, 3])], name, { type, lastModified });
+	const clipboard = (
+		files: File[] = [],
+		items: { kind: string; type: string; getAsFile: () => File | null }[] = [],
+	) => ({ files, items }) as unknown as DataTransfer;
+
+	it("collects image files from the clipboard and ignores other files", () => {
+		const screenshot = image("screenshot.png");
+		const document = new File(["text"], "notes.txt", { type: "text/plain" });
+		expect(
+			mailClipboardImageFiles(
+				clipboard([
+					screenshot,
+					document,
+					image("photo.jpg", "image/jpeg", 2),
+					image("vector.svg", "image/svg+xml", 3),
+				]),
+			).map((file) => file.name),
+		).toEqual(["screenshot.png", "photo.jpg", "vector.svg"]);
+	});
+
+	it("falls back to clipboard items and deduplicates files listed twice", () => {
+		const screenshot = image("screenshot.png");
+		expect(
+			mailClipboardImageFiles(
+				clipboard(
+					[screenshot],
+					[
+						{ kind: "file", type: "image/png", getAsFile: () => screenshot },
+						{ kind: "file", type: "text/plain", getAsFile: () => null },
+						{ kind: "string", type: "text/plain", getAsFile: () => null },
+					],
+				),
+			),
+		).toEqual([screenshot]);
+		expect(
+			mailClipboardImageFiles(
+				clipboard(
+					[],
+					[
+						{
+							kind: "file",
+							type: "image/png",
+							getAsFile: () => screenshot,
+						},
+					],
+				),
+			),
+		).toEqual([screenshot]);
+	});
+
+	it("returns no files when the clipboard is missing or has no images", () => {
+		expect(mailClipboardImageFiles(null)).toEqual([]);
+		expect(mailClipboardImageFiles(clipboard())).toEqual([]);
+	});
+});
+
 describe("validated mail paste transactions", () => {
 	it("preserves supported clipboard marks at the actual selection without mutating the prior state", () => {
 		const previous = state();
