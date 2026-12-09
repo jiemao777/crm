@@ -8,11 +8,15 @@ export async function pdfPreviewBytes(url: string, signal?: AbortSignal) {
 			(await response.json().catch(() => null))?.code ??
 				"PDF preview unavailable",
 		);
-	const result: { data?: unknown } = await response.json();
-	if (typeof result.data !== "string") throw new Error("Invalid PDF preview");
-	return Uint8Array.from(atob(result.data), (character) =>
-		character.charCodeAt(0),
-	);
+	const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+	if (contentType.includes("application/json")) {
+		const result: { data?: unknown } = await response.json();
+		if (typeof result.data !== "string") throw new Error("Invalid PDF preview");
+		return Uint8Array.from(atob(result.data), (character) =>
+			character.charCodeAt(0),
+		);
+	}
+	return new Uint8Array(await response.arrayBuffer());
 }
 export async function loadPdfPreview(url: string, signal: AbortSignal) {
 	const [{ getDocument, GlobalWorkerOptions }, data] = await Promise.all([

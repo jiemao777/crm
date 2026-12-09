@@ -37,7 +37,6 @@ import { OcrAction } from "@/components/pdf-editor/ocr-action";
 import { OcrDialog } from "@/components/pdf-editor/ocr-dialog";
 import { PdfEditor } from "@/components/pdf-editor/pdf-editor";
 import {
-	downloadPdf,
 	failureMessage,
 	fileUrl,
 	usePdfCapabilities,
@@ -103,7 +102,38 @@ export default function PdfToolsPage() {
 		),
 	);
 	async function download(id: string, name: string) {
-		await downloadPdf(id, name);
+		const response = await fetch(fileUrl(id));
+		if (!response.ok) {
+			throw new Error(
+				(await response.json().catch(() => null))?.code ??
+					"PDF preview unavailable",
+			);
+		}
+		const contentType =
+			response.headers.get("content-type")?.toLowerCase() ?? "";
+		let bytes: Uint8Array<ArrayBuffer>;
+		if (contentType.includes("application/json")) {
+			const result: { data?: unknown } = await response.json();
+			if (typeof result.data !== "string")
+				throw new Error("Invalid PDF preview");
+			const decoded = Uint8Array.from(atob(result.data), (character) =>
+				character.charCodeAt(0),
+			);
+			bytes = new Uint8Array(decoded.buffer.slice(0));
+		} else {
+			bytes = new Uint8Array(await response.arrayBuffer());
+		}
+		const url = URL.createObjectURL(
+			new Blob([bytes], { type: "application/pdf" }),
+		);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = name;
+		link.hidden = true;
+		document.body.append(link);
+		link.click();
+		link.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 60000);
 		await refresh();
 	}
 	const [ocrFile, setOcrFile] = useState<SourceFile | null>(null);

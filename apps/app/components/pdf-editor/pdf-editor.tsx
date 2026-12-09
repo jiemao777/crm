@@ -95,7 +95,71 @@ import { clamp, transformElement, type Point, type Size } from "./geometry";
 import { useLocalDraft } from "./local-draft";
 import { failureMessage } from "./pdf-tool-client";
 import { sharedRedactionPages } from "./pdf-tool-errors";
-import { PageThumbnails, usePage, usePdf } from "./pdf-pages";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
+import { PageThumbnails, usePage } from "./pdf-pages";
+
+async function loadEditorPdfDocument(url: string, signal: AbortSignal) {
+	const endpoint = new URL(url, window.location.origin);
+	endpoint.searchParams.set("preview", "1");
+	endpoint.searchParams.set("format", "base64");
+	const [{ getDocument, GlobalWorkerOptions }, response] = await Promise.all([
+		import("pdfjs-dist"),
+		fetch(endpoint, { signal }),
+	]);
+	if (!response.ok)
+		throw new Error(
+			(await response.json().catch(() => null))?.code ??
+				"PDF preview unavailable",
+		);
+	const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+	let data: Uint8Array;
+	if (contentType.includes("application/json")) {
+		const result: { data?: unknown } = await response.json();
+		if (typeof result.data !== "string") throw new Error("Invalid PDF preview");
+		data = Uint8Array.from(atob(result.data), (character) =>
+			character.charCodeAt(0),
+		);
+	} else {
+		data = new Uint8Array(await response.arrayBuffer());
+	}
+	signal.throwIfAborted();
+	GlobalWorkerOptions.workerSrc = new URL(
+		"pdfjs-dist/build/pdf.worker.min.mjs",
+		import.meta.url,
+	).href;
+	return getDocument({
+		data,
+		enableXfa: false,
+	});
+}
+
+function useEditorPdf(url: string) {
+	const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
+	const [failed, setFailed] = useState(false);
+	useEffect(() => {
+		let closed = false;
+		const controller = new AbortController();
+		let task: PDFDocumentLoadingTask | undefined;
+		async function load() {
+			task = await loadEditorPdfDocument(url, controller.signal);
+			if (closed) {
+				await task.destroy();
+				return;
+			}
+			const document = await task.promise;
+			if (!closed) setPdf(document);
+		}
+		void load().catch(() => {
+			if (!closed) setFailed(true);
+		});
+		return () => {
+			closed = true;
+			controller.abort();
+			void task?.destroy().catch(() => {});
+		};
+	}, [url]);
+	return { pdf, failed };
+}
 import { DateFormat, NumberField, Properties } from "./properties";
 
 import { changeField, imageRemoval, missingRequired } from "./pdf-field-state";
@@ -218,7 +282,7 @@ function EditorSession({
 	const [activeField, setActiveField] = useState<string | null>(null);
 	const [scan, setScan] = useState<PageImage | null>(null);
 	const [imageNotice, setImageNotice] = useState<TranslationKey | null>(null);
-	const { pdf, failed } = usePdf(pdfUrl);
+	const { pdf, failed } = useEditorPdf(pdfUrl);
 	const [index, setIndex] = useState(0);
 	const page = usePage(pdf, index);
 	const [editing, setEditing] = useState<InlineDraft | null>(null);

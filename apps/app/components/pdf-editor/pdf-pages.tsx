@@ -1,3 +1,5 @@
+"use client";
+
 import {
 	PageThumbnail,
 	ThumbnailNav,
@@ -9,10 +11,46 @@ import type {
 	RenderTask,
 } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
-import { loadPdfPreview } from "@/lib/load-pdf-preview";
 import { PdfPagePreview } from "@crm/ui/components/pdf-field-frame";
 import { useRemovalPreview, type PreviewSource } from "./removal-preview";
 import { useLanguage } from "@/lib/i18n";
+
+async function loadPdfBytes(url: string, signal: AbortSignal) {
+	const endpoint = new URL(url, window.location.origin);
+	endpoint.searchParams.set("preview", "1");
+	endpoint.searchParams.set("format", "base64");
+	const response = await fetch(endpoint, { signal });
+	if (!response.ok)
+		throw new Error(
+			(await response.json().catch(() => null))?.code ??
+				"PDF preview unavailable",
+		);
+	const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+	if (contentType.includes("application/json")) {
+		const result: { data?: unknown } = await response.json();
+		if (typeof result.data !== "string") throw new Error("Invalid PDF preview");
+		return Uint8Array.from(atob(result.data), (character) =>
+			character.charCodeAt(0),
+		);
+	}
+	return new Uint8Array(await response.arrayBuffer());
+}
+
+async function loadPdfDocument(url: string, signal: AbortSignal) {
+	const [{ getDocument, GlobalWorkerOptions }, data] = await Promise.all([
+		import("pdfjs-dist"),
+		loadPdfBytes(url, signal),
+	]);
+	signal.throwIfAborted();
+	GlobalWorkerOptions.workerSrc = new URL(
+		"pdfjs-dist/build/pdf.worker.min.mjs",
+		import.meta.url,
+	).href;
+	return getDocument({
+		data,
+		enableXfa: false,
+	});
+}
 
 export function usePdf(url: string) {
 	const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
@@ -22,7 +60,7 @@ export function usePdf(url: string) {
 		const controller = new AbortController();
 		let task: PDFDocumentLoadingTask | undefined;
 		async function load() {
-			task = await loadPdfPreview(url, controller.signal);
+			task = await loadPdfDocument(url, controller.signal);
 			if (closed) {
 				await task.destroy();
 				return;
