@@ -472,7 +472,9 @@ const server = Bun.serve({
 				headers: { "content-type": "application/javascript" },
 			});
 		if (url.pathname.startsWith("/api/mail/attachments/draft/")) {
-			const [, , , , draftId, assetId] = url.pathname.split("/");
+			const [draftId, assetId] = url.pathname
+				.slice("/api/mail/attachments/draft/".length)
+				.split("/");
 			for (const session of sessions.values()) {
 				const file =
 					draftId &&

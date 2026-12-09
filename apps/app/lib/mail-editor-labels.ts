@@ -15,6 +15,7 @@ export function useMailEditorLabels() {
 		cancel: t("common.cancel"),
 		table: t("mail.editor.table"),
 		image: t("mail.editor.image"),
+		imageResize: t("mail.editor.resizeImage"),
 		undo: t("mail.editor.undo"),
 		redo: t("mail.editor.redo"),
 		fontFamily: t("mail.editor.fontFamily"),

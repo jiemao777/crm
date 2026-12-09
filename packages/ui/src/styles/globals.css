@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./lark.css";
+@import "./mail-editor-image.css";
 
 @source "../../../../apps/app/**/*.{ts,tsx}";
 @source "../../../**/*.{ts,tsx}";
@@ -1436,7 +1437,6 @@
 	margin-left: 6px !important;
 	padding-left: 8px !important;
 }
-
 @font-face {
 	font-family: PdfEditorCJK;
 	src: url("/api/pdf-tools/editor-font");
