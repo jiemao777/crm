@@ -33,7 +33,7 @@ const MAX_MISSING_COPIES_PER_TICK = 200;
 const CONNECTION_TIMEOUT_MS = 20_000;
 const SOCKET_TIMEOUT_MS = 60_000;
 const MAX_LITERAL_SIZE = 50 * 1024 * 1024;
-const SOURCE_CHUNK_BYTES = 64 * 1024;
+const SOURCE_CHUNK_BYTES = 2 * 1024 * 1024;
 const PREFIX_BATCH_SIZE = 4;
 const MAX_BODY_LENGTH = 1_000_000;
 const MAX_HTML_LENGTH = 500_000;
@@ -113,20 +113,27 @@ async function completeMailSource(
 	prefix: Buffer,
 	size: number,
 ) {
-	if (size === prefix.length) return prefix;
-	const parts = [prefix];
-	for (let start = prefix.length; start < size; start += SOURCE_CHUNK_BYTES) {
-		const maxLength = Math.min(SOURCE_CHUNK_BYTES, size - start);
+	if (prefix.length > size)
+		throw new Error("Incomplete message source; cursor was not advanced.");
+	if (prefix.length === size) return prefix;
+	const source = Buffer.allocUnsafe(size);
+	prefix.copy(source, 0);
+	let offset = prefix.length;
+	while (offset < size) {
+		const maxLength = Math.min(SOURCE_CHUNK_BYTES, size - offset);
 		const part = await client.fetchOne(
 			uid,
-			{ source: { start, maxLength } },
+			{ source: { start: offset, maxLength } },
 			{ uid: true },
 		);
 		if (!part || part.uid !== uid || part.source?.length !== maxLength)
 			throw new Error("Incomplete message source; cursor was not advanced.");
-		parts.push(part.source);
+		part.source.copy(source, offset);
+		offset += maxLength;
 	}
-	return Buffer.concat(parts, size);
+	if (offset !== size)
+		throw new Error("Incomplete message source; cursor was not advanced.");
+	return source;
 }
 
 export type ZohoSyncOutcome = {
@@ -600,12 +607,13 @@ export class ZohoMailService {
 		batch: number[],
 		trace?: SyncTrace,
 	) {
+		const pending = new Set(batch);
 		const received = new Set<number>();
 		let written = 0;
 
 		traceStep(trace, "fetch");
 		for await (const message of fetchMailPrefixes(client, batch)) {
-			if (!batch.includes(message.uid) || received.has(message.uid))
+			if (!pending.has(message.uid) || received.has(message.uid))
 				throw new Error(
 					"Incomplete or inconsistent message batch; cursor was not advanced.",
 				);
@@ -614,6 +622,8 @@ export class ZohoMailService {
 				throw new Error("Missing source; cursor was not advanced.");
 			if (
 				typeof message.size !== "number" ||
+				!Number.isSafeInteger(message.size) ||
+				message.size < 0 ||
 				message.size > MAX_LITERAL_SIZE ||
 				message.source.length !== Math.min(SOURCE_CHUNK_BYTES, message.size)
 			) {

@@ -9,6 +9,8 @@ import type {
 import type { ZohoCredentialsService } from "../src/zoho/zoho-credentials.service";
 import { ZohoMailService } from "../src/zoho/zoho-mail.service";
 
+const SOURCE_CHUNK_BYTES = 2 * 1024 * 1024;
+
 it("contains post-connect IMAP transport errors without leaking credentials", () => {
 	const service = new ZohoMailService(
 		{} as Db,
@@ -96,7 +98,7 @@ function harness(
 	);
 	Reflect.get(service, "logger").warn = mock(() => {});
 	let fetchQuery: { source: { maxLength: number }; size?: boolean } | undefined;
-	const offsets: number[] = [];
+	const requests: { start: number; maxLength: number }[] = [];
 	const client = {
 		mailboxOpen: async () => ({ uidValidity: 123n, uidNext: 2 }),
 		search,
@@ -120,7 +122,7 @@ function harness(
 		) => {
 			const { start, maxLength } = query.source;
 			if (maxLength > maxRequest) throw new Error("IMAP literal timed out");
-			offsets.push(start);
+			requests.push({ start, maxLength });
 			return { uid, source: source.subarray(start, start + maxLength) };
 		},
 	} as unknown as ImapFlow;
@@ -148,7 +150,7 @@ function harness(
 		captured,
 		ingest,
 		update,
-		offsets,
+		requests,
 		query: () => fetchQuery,
 		run: () => sync.syncFolder(client, row, folder, session),
 	};
@@ -212,19 +214,44 @@ describe("Zoho complete MIME ingestion", () => {
 		expect(fixture.captured[0]?.bodyHtml).toContain("One two");
 		expect(fixture.captured[0]?.body).not.toContain("\0");
 	});
-	it("downloads slow IMAP attachments in bounded ranges before advancing the cursor", async () => {
-		const content = Buffer.from(
-			Array.from({ length: 180_000 }, (_, n) => n % 251),
-		);
+	it("downloads large IMAP attachments in bounded 2 MiB ranges before advancing the cursor", async () => {
+		const content = Buffer.alloc(3 * 1024 * 1024 + 137, 7);
 		const source = mimeMessage(content);
-		const test = harness(source, source.length, async () => [1], 64 * 1024);
+		expect(source.length).toBeGreaterThan(SOURCE_CHUNK_BYTES * 2);
+		const test = harness(
+			source,
+			source.length,
+			async () => [1],
+			SOURCE_CHUNK_BYTES,
+		);
 		expect(await test.run()).toBe(1);
-		expect(test.offsets.length).toBeGreaterThan(1);
 		expect(test.captured[0]?.attachments[0]?.content.equals(content)).toBe(
 			true,
 		);
 		expect(test.update).toHaveBeenCalledTimes(1);
-		const truncated = harness(source, source.length + 53);
+		expect(test.requests.length).toBeGreaterThan(1);
+		expect(
+			test.requests.every(
+				(request) => request.maxLength <= SOURCE_CHUNK_BYTES,
+			),
+		).toBe(true);
+		let expectedStart = SOURCE_CHUNK_BYTES;
+		for (const request of test.requests) {
+			expect(request.start).toBe(expectedStart);
+			expectedStart += request.maxLength;
+		}
+		expect(expectedStart).toBe(source.length);
+	});
+
+	it("rejects a server-truncated chunk without advancing the cursor", async () => {
+		const source = mimeMessage(Buffer.alloc(3 * 1024 * 1024, 3));
+		expect(source.length).toBeGreaterThan(SOURCE_CHUNK_BYTES);
+		const truncated = harness(
+			source,
+			source.length + 53,
+			async () => [1],
+			SOURCE_CHUNK_BYTES,
+		);
 		await expect(truncated.run()).rejects.toThrow("Incomplete");
 		expect(truncated.update).not.toHaveBeenCalled();
 		expect(truncated.ingest).not.toHaveBeenCalled();
@@ -250,6 +277,7 @@ describe("Zoho complete MIME ingestion", () => {
 		expect(test.captured[0]?.body).toBe(body);
 		expect(test.captured[0]?.bodyHtml).toBeNull();
 		expect(test.captured[0]?.attachments).toHaveLength(0);
+		expect(test.requests).toHaveLength(0);
 	});
 
 	it("preserves attachments beyond the old 10 MiB source cutoff", async () => {
@@ -264,6 +292,12 @@ describe("Zoho complete MIME ingestion", () => {
 		);
 		expect(test.captured[0]?.attachments?.[1]?.contentId).toBe("<last>");
 		expect(test.query()?.size).toBe(true);
+		expect(test.requests.length).toBeLessThan(20);
+		expect(
+			test.requests.every(
+				(request) => request.maxLength <= SOURCE_CHUNK_BYTES,
+			),
+		).toBe(true);
 	});
 
 	it("does not ingest a source shorter than its advertised MIME size", async () => {
@@ -279,6 +313,7 @@ describe("Zoho complete MIME ingestion", () => {
 		await expect(test.run()).rejects.toThrow("Incomplete");
 		expect(test.ingest).not.toHaveBeenCalled();
 		expect(test.update).not.toHaveBeenCalled();
-		expect(test.query()?.source.maxLength).toBeLessThanOrEqual(64 * 1024);
+		expect(test.query()?.source.maxLength).toBe(SOURCE_CHUNK_BYTES);
+		expect(test.requests).toHaveLength(0);
 	});
 });
