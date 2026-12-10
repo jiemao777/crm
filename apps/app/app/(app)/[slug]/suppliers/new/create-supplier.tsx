@@ -1,6 +1,7 @@
 "use client";
-import { StatusBadge } from "@crm/ui/components/status-badge";
+import { Badge } from "@crm/ui/components/badge";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { CheckCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCrmCache } from "@/lib/trpc/cache";
@@ -38,13 +39,13 @@ export function CreateSupplier() {
 					<h1 className="font-semibold text-xl">新建供应商</h1>
 					{allowed ? (
 						<>
-							<StatusBadge tone="success">档案编号自动生成</StatusBadge>
+							<Badge variant="tag">档案编号自动生成</Badge>
 							{reviewEnabled !== undefined ? (
-								<StatusBadge tone={reviewEnabled ? "warning" : "neutral"}>
+								<Badge variant="secondary">
 									{reviewEnabled
 										? "新建状态：线索 · 需档案审核"
 										: "新建状态：线索"}
-								</StatusBadge>
+								</Badge>
 							) : null}
 						</>
 					) : null}
@@ -76,8 +77,16 @@ export function CreateSupplier() {
 					save={async (input) => {
 						const result = await mutation.mutateAsync(input);
 						await cache.partner("supplier");
-						toast.success(
+						toast(
 							"reviewPending" in result ? "已提交档案审核" : "供应商已创建",
+							{
+								icon: (
+									<CheckCircle2
+										className="size-4 text-primary"
+										aria-hidden="true"
+									/>
+								),
+							},
 						);
 						router.replace(
 							url(

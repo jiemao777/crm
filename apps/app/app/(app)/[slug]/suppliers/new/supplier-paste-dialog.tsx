@@ -49,9 +49,9 @@ export function SupplierPasteDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={changeOpen}>
-			<div className="flex flex-col items-start gap-3 rounded-lg border border-success/25 bg-success/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col items-start gap-3 rounded-lg border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
 				<div className="flex min-w-0 flex-1 items-start gap-3">
-					<span className="grid size-8 shrink-0 place-items-center rounded-md bg-success text-success-foreground">
+					<span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
 						<Sparkles className="size-4" aria-hidden="true" />
 					</span>
 					<div className="min-w-0">

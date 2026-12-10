@@ -152,8 +152,8 @@ export function SupplierAttachment({
 					dragOver
 						? "border-primary bg-primary/10"
 						: file && !invalidFile
-							? "border-success/25 bg-success/5"
-							: "border-dashed bg-muted/30",
+							? "border-primary/25 bg-primary/5"
+							: "border-border border-dashed bg-muted/30",
 				)}
 				aria-label="拖拽上传区"
 				onDragOver={(event) => {

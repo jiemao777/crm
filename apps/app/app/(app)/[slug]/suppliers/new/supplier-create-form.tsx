@@ -492,7 +492,7 @@ export function SupplierCreateForm({
 							/>
 						) : readiness.required && !needsCorrection ? (
 							<CheckCircle2
-								className="size-4 text-success"
+								className="size-4 text-primary"
 								aria-hidden="true"
 							/>
 						) : (

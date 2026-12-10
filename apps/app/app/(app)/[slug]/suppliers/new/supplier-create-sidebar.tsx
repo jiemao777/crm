@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@crm/ui/components/badge";
 import { Button } from "@crm/ui/components/button";
 import {
 	Card,
@@ -7,7 +8,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@crm/ui/components/card";
-import { StatusBadge } from "@crm/ui/components/status-badge";
 import { useQuery } from "@tanstack/react-query";
 import {
 	ArrowUpRight,
@@ -96,7 +96,7 @@ function SupplierDuplicateCheck({
 						{failed ? (
 							<div className="flex flex-wrap items-center gap-2">
 								<CircleAlert
-									className="size-4 text-warning"
+									className="size-4 text-destructive"
 									aria-hidden="true"
 								/>
 								<span>部分或全部查重请求失败</span>
@@ -115,7 +115,7 @@ function SupplierDuplicateCheck({
 						) : null}
 						{matches.size ? (
 							<>
-								<p className="flex items-center gap-2">
+								<p className="flex items-center gap-2 rounded-md bg-muted p-2.5 text-foreground">
 									<CircleAlert
 										className="size-4 text-warning"
 										aria-hidden="true"
@@ -162,8 +162,11 @@ function SupplierDuplicateCheck({
 								) : null}
 							</>
 						) : !failed ? (
-							<p className="flex items-center gap-2 rounded-md border border-success/25 bg-success/5 p-2.5 text-success">
-								<CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+							<p className="flex items-center gap-2 rounded-md border border-primary/25 bg-primary/5 p-2.5 text-foreground">
+								<CheckCircle2
+									className="size-4 shrink-0 text-primary"
+									aria-hidden="true"
+								/>
 								未检索到重名或相似供应商
 							</p>
 						) : null}
@@ -233,9 +236,7 @@ export function SupplierCreateSidebar({
 						<h2>业务就绪检查</h2>
 					</CardTitle>
 					<CardAction>
-						<StatusBadge tone={readiness.score ? "success" : "neutral"}>
-							{readiness.score} / 3
-						</StatusBadge>
+						<Badge variant="tag">{readiness.score} / 3</Badge>
 					</CardAction>
 				</CardHeader>
 				<ul className="grid gap-2.5">
@@ -243,7 +244,7 @@ export function SupplierCreateSidebar({
 						<li key={label} className="flex items-start gap-2 text-xs">
 							{done ? (
 								<CheckCircle2
-									className="size-4 shrink-0 text-success"
+									className="size-4 shrink-0 text-primary"
 									aria-hidden="true"
 								/>
 							) : (
@@ -270,12 +271,12 @@ export function SupplierCreateSidebar({
 				<ol className="grid gap-2.5">
 					{steps.map(([title, hint], index) => (
 						<li key={title} className="flex items-start gap-2 text-xs">
-							<StatusBadge
-								tone={index === 0 ? "success" : "neutral"}
+							<Badge
+								variant={index === 0 ? "default" : "secondary"}
 								aria-hidden="true"
 							>
 								{index + 1}
-							</StatusBadge>
+							</Badge>
 							<div>
 								<p className="font-medium">{title}</p>
 								<p className="mt-0.5 text-muted-foreground">{hint}</p>
