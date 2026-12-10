@@ -1,6 +1,8 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { sessionUserId } from "../lib/access";
 import { readCompanyHistory } from "../lib/accounts";
+import { readCompanyProfile } from "../lib/company-profile";
 import { focusOn } from "../lib/focus";
 import { mailReader } from "../lib/mail-identity";
 import { withReadAccess } from "../lib/read-access";
@@ -37,10 +39,12 @@ export default defineTool({
 			}),
 		);
 		if (!history) return { found: false as const, reason: "No such company." };
+		const actor = sessionUserId(ctx.session);
 
 		return {
 			found: true as const,
 			...history,
+			...(actor ? { profile: await readCompanyProfile(companyId, actor) } : {}),
 			note:
 				history.people.length === 0
 					? "We have no contacts on file at this company, so there is nobody here to research yet."

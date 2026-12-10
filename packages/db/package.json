@@ -75,6 +75,7 @@
 		"./mail-research": "./src/mail-research.ts",
 		"./customer-field-access": "./src/customer-field-access.ts",
 		"./customer-field-database": "./src/customer-field-database.ts",
+		"./customer-field-permission": "./src/customer-field-permission.ts",
 		"./payment-plan-values": "./src/payment-plan-values.ts"
 	},
 	"scripts": {
