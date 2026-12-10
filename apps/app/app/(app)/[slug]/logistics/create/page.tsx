@@ -1,26 +1,16 @@
-import { getRequestLanguage } from "@/lib/i18n-server";
+import { PageTransition } from "@/components/page-transition";
 import { requireSession } from "@/lib/session";
-import { workspaceUrl } from "@/lib/workspace-url";
-import { shippingCopy } from "../../shipments/shipping-copy";
-import { ShippingShell } from "../../shipments/shipping-shell";
-import { CreateLogistics } from "../logistics-editor";
+import { CreateLogistics } from "./logistics-create-form";
 
-export async function generateMetadata() {
-	return { title: shippingCopy(await getRequestLanguage(), "createLogistics") };
-}
+export const metadata = { title: "新建物流公司" };
 
-export default async function CreateLogisticsPage({
-	params,
-}: {
-	params: Promise<{ slug: string }>;
-}) {
-	const [{ slug }] = await Promise.all([params, requireSession()]);
+export default async function CreateLogisticsPage() {
+	await requireSession();
 	return (
-		<ShippingShell
-			title="createLogistics"
-			backHref={workspaceUrl(slug, "/logistics")}
-		>
-			<CreateLogistics />
-		</ShippingShell>
+		<PageTransition>
+			<main className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/40">
+				<CreateLogistics />
+			</main>
+		</PageTransition>
 	);
 }
