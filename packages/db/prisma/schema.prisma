@@ -30,6 +30,7 @@ model User {
   paymentRequestAsApprovedBy PaymentRequest[] @relation("PaymentRequestApprovedBy")
   supplierPaymentAsPaidBy SupplierPayment[] @relation("SupplierPaymentPaidBy")
   supplierPaymentAsVoidedBy SupplierPayment[] @relation("SupplierPaymentVoidedBy")
+  createdSuppliers Supplier[] @relation("SupplierCreatedBy")
   shipmentAsOwner Shipment[] @relation("ShipmentOwner")
   receiptAsCreatedBy Receipt[] @relation("ReceiptCreatedBy")
   receiptAsVoidedBy Receipt[] @relation("ReceiptVoidedBy")
@@ -4452,6 +4453,10 @@ model Supplier {
   incoterm        String?
   productScope    String?
   notes           String?
+  createdById     String?
+  createdBy       User?                 @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdByName   String?
+  legacyCreatorName String?
   version         Int                   @default(1)
   legacySource    LegacySource?
   legacySourceId  String?
@@ -4468,6 +4473,7 @@ model Supplier {
 
   @@unique([legacySource, legacySourceId])
   @@index([status, legacySource])
+  @@index([createdById])
   @@map("supplier")
 }
 

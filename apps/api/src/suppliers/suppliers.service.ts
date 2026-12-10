@@ -23,6 +23,11 @@ import {
 } from "../partner-reviews/partner-review";
 import { authorizeProduct } from "../products/product-access";
 import { countsByKey, paginate, resolveOrderBy } from "../trpc/list-input";
+import {
+	presentSupplierCreator,
+	supplierCreateData,
+	supplierCreatorLabel,
+} from "./supplier-presenter";
 import type {
 	supplierBankInput,
 	supplierChildDeleteInput,
@@ -49,6 +54,10 @@ const supplierListFields = {
 	phone: true,
 	legacySource: true,
 	updatedAt: true,
+	createdById: true,
+	createdByName: true,
+	legacyCreatorName: true,
+	createdBy: { select: { name: true, email: true } },
 } satisfies Prisma.SupplierSelect;
 
 const supplierDetailFields = {
@@ -254,10 +263,17 @@ export class SuppliersService {
 			}),
 		]);
 		return {
-			rows: rows.map(({ _count, ...row }) => ({
-				...row,
-				documentCount: canReadDocuments ? _count.documents : null,
-			})),
+			rows: rows.map(
+				({ _count, createdBy, createdByName, legacyCreatorName, ...row }) => ({
+					...row,
+					creator: presentSupplierCreator({
+						createdBy,
+						createdByName,
+						legacyCreatorName,
+					}),
+					documentCount: canReadDocuments ? _count.documents : null,
+				}),
+			),
 			total,
 			facetCounts: {
 				status: countsByKey(statuses, "status"),
@@ -279,6 +295,7 @@ export class SuppliersService {
 			[
 				"供应商编号",
 				"供应商名称",
+				"录入人",
 				"简称",
 				"国家或地区",
 				"状态",
@@ -289,6 +306,13 @@ export class SuppliersService {
 			...rows.map((row) => [
 				row.code,
 				row.name,
+				supplierCreatorLabel(
+					presentSupplierCreator({
+						createdBy: row.createdBy,
+						createdByName: row.createdByName,
+						legacyCreatorName: row.legacyCreatorName,
+					}),
+				),
 				row.shortName ?? "",
 				row.countryCode ?? "",
 				statuses[row.status] ?? row.status,
@@ -301,11 +325,12 @@ export class SuppliersService {
 
 	async detail(userId: string, id: string) {
 		const grants = await authorize(this.db, userId, "supplier", "read");
-		const supplier = await this.db.supplier.findUnique({
+		const row = await this.db.supplier.findUnique({
 			where: { id },
 			select: supplierDetailFields,
 		});
-		if (!supplier) throw new NotFoundException("供应商不存在");
+		if (!row) throw new NotFoundException("供应商不存在");
+		const { createdBy, createdByName, legacyCreatorName, ...supplier } = row;
 		const [contacts, accounts, documents, products] = await Promise.all([
 			has(grants, "supplier_contact", "read")
 				? this.db.supplierContact.findMany({
@@ -349,6 +374,11 @@ export class SuppliersService {
 		]);
 		return {
 			...supplier,
+			creator: presentSupplierCreator({
+				createdBy,
+				createdByName,
+				legacyCreatorName,
+			}),
 			canSubmitChanges:
 				!supplier.legacySource &&
 				(await canEditPartner(this.db, "supplier", id, userId)),
@@ -390,7 +420,10 @@ export class SuppliersService {
 							data: { ...data, version: { increment: 1 } },
 							select,
 						})
-					: await tx.supplier.create({ data, select });
+					: await tx.supplier.create({
+							data: supplierCreateData(userId, data),
+							select,
+						});
 				await audit(tx, userId, row.id, id ? "update" : "create", row.version);
 				return row;
 			},

@@ -27,6 +27,7 @@ import { PartnerReviewList } from "@/components/partner-review-list";
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
 import { useAccess } from "@/lib/use-access";
 import { useWorkspaceUrl } from "@/lib/use-workspace-url";
+import { SupplierCreator } from "./supplier-creator";
 import {
 	SupplierChoice,
 	SupplierEditor,
@@ -206,6 +207,7 @@ export function SupplierList() {
 						columns={[
 							{ header: sortHeader("code", "编号") },
 							{ header: sortHeader("name", "供应商名称") },
+							{ header: "录入人" },
 							{ header: "状态" },
 							{ header: "国家或地区" },
 							{ header: "邮箱" },
@@ -224,6 +226,9 @@ export function SupplierList() {
 											<AttachmentCount count={row.documentCount} />
 										</Link>
 									</Button>
+								</TableCell>
+								<TableCell>
+									<SupplierCreator creator={row.creator} />
 								</TableCell>
 								<TableCell>{supplierStatusLabel(row.status)}</TableCell>
 								<TableCell>{row.countryCode || "—"}</TableCell>

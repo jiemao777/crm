@@ -3097,6 +3097,11 @@
 		}
 	},
 	"Supplier": {
+		"createdBy": {
+			"model": "User",
+			"list": false,
+			"optional": true
+		},
 		"contacts": {
 			"model": "SupplierContact",
 			"list": true,
@@ -3309,6 +3314,11 @@
 		},
 		"supplierPaymentAsVoidedBy": {
 			"model": "SupplierPayment",
+			"list": true,
+			"optional": false
+		},
+		"createdSuppliers": {
+			"model": "Supplier",
 			"list": true,
 			"optional": false
 		},

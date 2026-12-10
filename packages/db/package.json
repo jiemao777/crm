@@ -85,6 +85,7 @@
 		"db:reset": "bun scripts/require-local-db.ts db:reset && prisma migrate reset",
 		"db:seed": "bun scripts/require-local-db.ts db:seed && prisma db seed",
 		"db:grant-product-access": "bun scripts/grant-product-access.ts",
+		"db:backfill-supplier-creators": "bun scripts/fumeng-import/backfill-supplier-creators.ts",
 		"db:studio": "prisma studio",
 		"test": "bun test",
 		"test:unit": "bun test ./src ./test --path-ignore-patterns='**/*.integration.*' --path-ignore-patterns='**/*.e2e.*'",

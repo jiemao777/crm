@@ -39,6 +39,7 @@ import {
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
 import { useAccess } from "@/lib/use-access";
 import { useWorkspaceUrl } from "@/lib/use-workspace-url";
+import { SupplierCreator } from "./supplier-creator";
 import {
 	type RecordField,
 	RecordFields,
@@ -307,6 +308,10 @@ export function SupplierDetail({ id }: { id: string }) {
 					<Details
 						rows={[
 							["供应商编号", supplier.code],
+							[
+								"录入人",
+								<SupplierCreator key="creator" creator={supplier.creator} />,
+							],
 							["简称", supplier.shortName],
 							["法定名称", supplier.legalName],
 							[
