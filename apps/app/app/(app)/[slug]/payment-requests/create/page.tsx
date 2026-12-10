@@ -1,11 +1,12 @@
+import { Badge } from "@crm/ui/components/badge";
 import { Button } from "@crm/ui/components/button";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import {
 	PageShell,
 	PageShellActions,
 	PageShellContent,
 	PageShellHeader,
-	PageShellHeading,
 	PageShellTitle,
 } from "@/components/page-shell";
 import { shanghaiDate } from "@/lib/business-date";
@@ -22,14 +23,21 @@ export default async function CreatePaymentRequestPage({
 }) {
 	const [{ slug }] = await Promise.all([params, requireSession()]);
 	return (
-		<PageShell>
-			<PageShellHeader>
-				<PageShellHeading>
+		<PageShell className="-m-4 w-auto bg-muted/40 p-4">
+			<PageShellHeader className="mx-auto w-full max-w-[1120px]">
+				<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
 					<PageShellTitle>新建请款单</PageShellTitle>
-				</PageShellHeading>
+					<div className="flex flex-wrap gap-2">
+						<Badge variant="tag">请款编号保存后生成</Badge>
+						<Badge variant="outline">草稿 · 保存后提交审批</Badge>
+					</div>
+				</div>
 				<PageShellActions>
 					<Button variant="outline" asChild>
-						<Link href={workspaceUrl(slug, "/payment-requests")}>返回列表</Link>
+						<Link href={workspaceUrl(slug, "/payment-requests")}>
+							<ArrowLeft data-icon="inline-start" aria-hidden />
+							返回请款列表
+						</Link>
 					</Button>
 				</PageShellActions>
 			</PageShellHeader>
