@@ -13,6 +13,7 @@
 		"./customer-monitor-proposals": "./src/customer-monitor-proposals.ts",
 		"./customer-monitor": "./src/customer-monitor.ts",
 		"./contact-display-name": "./src/contact-display-name.ts",
+		"./access-role-lifecycle": "./src/access-role-lifecycle.ts",
 		"./access-policy": "./src/access-policy.ts",
 		"./pdf-tools-contracts": "./src/pdf-tools.contracts.ts",
 		"./pdf-tools-phase3-contracts": "./src/pdf-tools-phase3.contracts.ts",

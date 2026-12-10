@@ -24,8 +24,11 @@ import {
 	accessPreviewInput,
 	accessRecordInput,
 	accessRecordShareInput,
+	accessRenameAccountInput,
 	accessResetPasswordInput,
 	accessRoleInput,
+	accessRoleVersionInput,
+	accessRoleVisibilityInput,
 	accessSenderInput,
 	accessTeamInput,
 	accessUserInput,
@@ -120,6 +123,30 @@ export class AccessRouter {
 		@Input() input: z.infer<typeof accessRoleInput>,
 	) {
 		return this.access.saveRole(ctx.user.id, input);
+	}
+
+	@Mutation({ input: accessRoleVisibilityInput })
+	async setRoleHidden(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof accessRoleVisibilityInput>,
+	) {
+		return this.access.changeRole(ctx.user.id, input);
+	}
+
+	@Mutation({ input: accessRoleVersionInput })
+	async deleteRole(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof accessRoleVersionInput>,
+	) {
+		return this.access.changeRole(ctx.user.id, input);
+	}
+
+	@Mutation({ input: accessRenameAccountInput })
+	async renameAccount(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof accessRenameAccountInput>,
+	) {
+		return this.accounts.rename(ctx.user.id, input);
 	}
 
 	@Mutation({ input: accessAssignmentInput })

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { auth, WORKSPACE_ID } from "@crm/auth";
 import { type Db, Prisma } from "@crm/db";
+import { lockAssignmentRoles } from "@crm/db/access-role-lifecycle";
 import {
 	BadRequestException,
 	ConflictException,
@@ -16,6 +17,7 @@ import type {
 	accessCreateAccountInput,
 	accessResetPasswordInput,
 } from "./access.contracts";
+import { accessRenameAccountInput } from "./access.contracts";
 import { checkApprovalHandoff } from "./account-approval-handoff";
 
 const TRANSFER_BATCH = 200;
@@ -48,14 +50,14 @@ export class AccessAccountsService {
 			if (policy && !input.roleIds.length)
 				throw new BadRequestException("请至少选择一个角色");
 			if (
-				(await tx.accessRole.count({
-					where: { id: { in: input.roleIds } },
-				})) !== new Set(input.roleIds).size ||
+				(await lockAssignmentRoles(tx, input.roleIds)).filter(
+					(role) => !role.hidden,
+				).length !== new Set(input.roleIds).size ||
 				(await tx.accessTeam.count({
 					where: { id: { in: input.teamIds } },
 				})) !== new Set(input.teamIds).size
 			)
-				throw new BadRequestException("角色或团队不存在");
+				throw new BadRequestException("角色已隐藏，或角色、团队不存在");
 			if (
 				await tx.user.findFirst({
 					where: { email: { equals: email, mode: "insensitive" } },
@@ -115,6 +117,34 @@ export class AccessAccountsService {
 		});
 		this.logger.log({ message: "Account created", actorId, userId });
 		return { userId, email, name };
+	}
+
+	async rename(actorId: string, raw: z.infer<typeof accessRenameAccountInput>) {
+		const { userId, name } = accessRenameAccountInput.parse(raw);
+		return this.db.$transaction(async (tx) => {
+			await tx.$queryRaw`SELECT id FROM "accessPolicy" WHERE id = ${WORKSPACE_ID} FOR UPDATE`;
+			await tx.$queryRaw`SELECT id FROM "member" WHERE "organizationId" = ${WORKSPACE_ID} AND "userId" = ANY(${[actorId, userId]}::text[]) ORDER BY id FOR UPDATE`;
+			const role = await requireWorkspaceAdmin(tx, actorId);
+			await tx.$queryRaw`SELECT u.id FROM "user" u JOIN "member" m ON m."userId" = u.id WHERE m."organizationId" = ${WORKSPACE_ID} AND u.id = ${userId} FOR UPDATE OF u`;
+			const target = await tx.member.findFirst({
+				where: { organizationId: WORKSPACE_ID, userId },
+				select: { role: true, user: { select: { name: true } } },
+			});
+			if (!target) throw new NotFoundException("成员不存在");
+			if (target.role !== "member" && role !== "owner")
+				throw new ForbiddenException("只有所有者可以修改管理员或所有者的姓名");
+			await tx.user.update({ where: { id: userId }, data: { name } });
+			await tx.accessAudit.create({
+				data: {
+					actorId,
+					action: "user.rename",
+					targetId: userId,
+					before: { name: target.user.name },
+					after: { name },
+				},
+			});
+			return { userId, name };
+		});
 	}
 
 	async resetPassword(

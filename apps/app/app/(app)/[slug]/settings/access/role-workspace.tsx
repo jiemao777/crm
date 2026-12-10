@@ -22,9 +22,10 @@ import {
 	TableRow,
 } from "@crm/ui/components/table";
 import { useMountEffect } from "@crm/ui/hooks/use-mount-effect";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
 import { useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
 import type { RouterOutputs } from "@/lib/trpc/types";
 import { RoleEditor } from "./access-settings";
@@ -68,6 +69,23 @@ export function RoleWorkspace({
 	refresh: () => Promise<unknown>;
 }) {
 	const t = useRoleText();
+	const trpc = useTRPC();
+	const [deleting, setDeleting] = useState<Role | null>(null);
+	const visibility = useMutation(
+		trpc.access.setRoleHidden.mutationOptions({
+			onSuccess: refresh,
+			onError: (error) => toast.error(error.message),
+		}),
+	);
+	const remove = useMutation(
+		trpc.access.deleteRole.mutationOptions({
+			onSuccess: async () => {
+				setDeleting(null);
+				await refresh();
+			},
+			onError: (error) => toast.error(error.message),
+		}),
+	);
 	const [{ roleView, roleId }, setView] = useQueryStates(
 		{
 			roleView: parseAsStringEnum(["list", "edit", "members"]).withDefault(
@@ -145,7 +163,10 @@ export function RoleWorkspace({
 						);
 						return (
 							<TableRow key={row.id}>
-								<TableCell>{row.name}</TableCell>
+								<TableCell>
+									{row.name}
+									{row.hidden && "（已隐藏）"}
+								</TableCell>
 								<TableCell>
 									{
 										new Set(
@@ -182,6 +203,31 @@ export function RoleWorkspace({
 										>
 											{t("管理成员", "Manage members")}
 										</Button>
+										{row.id !== "access-legacy" && (
+											<>
+												<Button
+													variant="link"
+													size="sm"
+													disabled={visibility.isPending}
+													onClick={() =>
+														visibility.mutate({
+															id: row.id,
+															version: row.version,
+															hidden: !row.hidden,
+														})
+													}
+												>
+													{row.hidden ? "恢复显示" : "隐藏角色"}
+												</Button>
+												<Button
+													variant="link"
+													size="sm"
+													onClick={() => setDeleting(row)}
+												>
+													删除角色
+												</Button>
+											</>
+										)}
 									</SettingsRowActions>
 								</TableCell>
 							</TableRow>
@@ -189,6 +235,38 @@ export function RoleWorkspace({
 					})}
 				</TableBody>
 			</Table>
+			<Dialog
+				open={!!deleting}
+				onOpenChange={(open) => {
+					if (!open && !remove.isPending) setDeleting(null);
+				}}
+			>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>删除「{deleting?.name}」？</DialogTitle>
+					</DialogHeader>
+					<p>
+						角色和字段权限配置将一并删除。审计记录会保留删除前的完整权限配置。
+					</p>
+					<Button
+						variant="outline"
+						disabled={remove.isPending}
+						onClick={() => setDeleting(null)}
+					>
+						取消
+					</Button>
+					<Button
+						variant="destructive"
+						disabled={remove.isPending}
+						onClick={() =>
+							deleting &&
+							remove.mutate({ id: deleting.id, version: deleting.version })
+						}
+					>
+						确认删除
+					</Button>
+				</DialogContent>
+			</Dialog>
 		</div>
 	);
 }
@@ -266,6 +344,7 @@ function RoleMemberWorkspace({
 		overview.assignments.find((row) => row.userId === userId);
 	const eligible = overview.members.filter(
 		(member) =>
+			!role.hidden &&
 			!member.user.disabledAt &&
 			!assignment(member.userId)?.roleIds.includes(role.id),
 	);
@@ -325,7 +404,7 @@ function RoleMemberWorkspace({
 					);
 					if (
 						!memberBefore ||
-						memberBefore.user.disabledAt ||
+						(memberBefore.user.disabledAt && (job.selected || !role.hidden)) ||
 						!latestBefore.roles.some((row) => row.id === role.id)
 					)
 						throw new Error(
@@ -425,7 +504,10 @@ function RoleMemberWorkspace({
 							blocked: false,
 							message: undefined,
 						};
-					if (!member || member.user.disabledAt)
+					if (
+						!member ||
+						(member.user.disabledAt && (job.selected || !role.hidden))
+					)
 						return {
 							...job,
 							status: "failed",
@@ -547,9 +629,12 @@ function RoleMemberWorkspace({
 				>
 					{t("返回列表", "Back to list")}
 				</Button>
-				<h2>{role.name}</h2>
+				<h2>
+					{role.name}
+					{role.hidden && "（已隐藏）"}
+				</h2>
 				<Button
-					disabled={running || checking}
+					disabled={role.hidden || running || checking}
 					onClick={() => {
 						setSearch("");
 						setAdding(true);
@@ -613,7 +698,11 @@ function RoleMemberWorkspace({
 								<TableCell>
 									<Button
 										variant="outline"
-										disabled={!!member.user.disabledAt || running || checking}
+										disabled={
+											(!!member.user.disabledAt && !role.hidden) ||
+											running ||
+											checking
+										}
 										onClick={() => prepare([member.userId], false)}
 									>
 										{t("移出此角色", "Remove from this role")}

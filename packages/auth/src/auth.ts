@@ -1,5 +1,6 @@
 import { sso } from "@better-auth/sso";
 import { db } from "@crm/db";
+import { lockAssignmentRoles } from "@crm/db/access-role-lifecycle";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -162,8 +163,9 @@ export const auth = betterAuth({
 					const policy = await db.accessPolicy.findUnique({
 						where: { id: "workspace" },
 					});
-					if (policy) {
+					if (policy && workspaceId) {
 						await db.$transaction(async (tx) => {
+							await tx.$queryRaw`SELECT id FROM "accessPolicy" WHERE id = ${workspaceId} FOR UPDATE`;
 							const account = await tx.user.findUniqueOrThrow({
 								where: { id: session.userId },
 								select: { email: true },
@@ -175,11 +177,31 @@ export const auth = betterAuth({
 								invitation &&
 								!invitation.acceptedAt &&
 								invitation.expiresAt > new Date();
+							const existing = await tx.accessMember.findUnique({
+								where: { userId: session.userId },
+								select: { userId: true },
+							});
+							const available = existing
+								? []
+								: (
+										await lockAssignmentRoles(
+											tx,
+											valid ? invitation.roleIds : ["access-sales"],
+										)
+									).filter((role) => !role.hidden);
+							if (
+								!existing &&
+								valid &&
+								available.length !== new Set(invitation.roleIds).size
+							)
+								throw new APIError("FORBIDDEN", {
+									message: "邀请中的角色已隐藏或删除，请联系管理员更新邀请",
+								});
 							await tx.accessMember.upsert({
 								where: { userId: session.userId },
 								create: {
 									userId: session.userId,
-									roleIds: valid ? invitation.roleIds : ["access-sales"],
+									roleIds: available.map((role) => role.id),
 									teamIds: valid ? invitation.teamIds : [],
 								},
 								update: {},

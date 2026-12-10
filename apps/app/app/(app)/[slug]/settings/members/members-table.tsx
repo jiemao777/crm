@@ -4,6 +4,12 @@ import OverflowMenuHorizontal from "@carbon/icons-react/es/OverflowMenuHorizonta
 import { Alert, AlertDescription } from "@crm/ui/components/alert";
 import { Button } from "@crm/ui/components/button";
 import {
+	Dialog,
+	DialogContent,
+	DialogHeader,
+	DialogTitle,
+} from "@crm/ui/components/dialog";
+import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuGroup,
@@ -11,9 +17,11 @@ import {
 	DropdownMenuTrigger,
 } from "@crm/ui/components/dropdown-menu";
 import { Icon } from "@crm/ui/components/icon";
+import { Input } from "@crm/ui/components/input";
 import { PersonAvatar } from "@crm/ui/components/person-avatar";
 import { Switch } from "@crm/ui/components/switch";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ListSearch } from "@/components/data-table/list-search";
 import {
@@ -46,6 +54,8 @@ function columns(
 	t: (key: TranslationKey, values?: Record<string, string | number>) => string,
 	language: Language,
 	canChangeRoles: boolean,
+	viewerRole: string | undefined,
+	onRename: (member: MemberRow) => void,
 	onChangeRole: (member: MemberRow, role: Role) => void,
 	pending: boolean,
 	externalAccess: {
@@ -55,6 +65,8 @@ function columns(
 	} | null,
 	overview?: RouterOutputs["access"]["overview"],
 ): DataTableColumn<MemberRow>[] {
+	const mayRename = (row: MemberRow) =>
+		viewerRole === "owner" || (viewerRole === "admin" && row.role === "member");
 	const result: DataTableColumn<MemberRow>[] = [
 		{
 			id: "name",
@@ -212,31 +224,37 @@ function columns(
 			align: "right",
 			width: "w-[6%]",
 			cell: (row) =>
-				canChangeRoles ? (
+				canChangeRoles || mayRename(row) ? (
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
 							<Button variant="ghost" size="icon" disabled={pending}>
 								<Icon icon={OverflowMenuHorizontal} />
 								<span className="sr-only">
-									{t("settings.changeRole", { name: row.name })}
+									{row.name} · {t("settings.actions")}
 								</span>
 							</Button>
 						</DropdownMenuTrigger>
 
 						<DropdownMenuContent align="end">
 							<DropdownMenuGroup>
-								{(Object.keys(ROLE_LABEL) as Role[]).map((role) => (
-									<DropdownMenuItem
-										key={role}
-										data-checked={row.role === role}
-										onSelect={() => {
-											if (row.role === role) return;
-											onChangeRole(row, role);
-										}}
-									>
-										{t(ROLE_LABEL[role])}
+								{mayRename(row) && (
+									<DropdownMenuItem onSelect={() => onRename(row)}>
+										修改姓名
 									</DropdownMenuItem>
-								))}
+								)}
+								{canChangeRoles &&
+									(Object.keys(ROLE_LABEL) as Role[]).map((role) => (
+										<DropdownMenuItem
+											key={role}
+											data-checked={row.role === role}
+											onSelect={() => {
+												if (row.role === role) return;
+												onChangeRole(row, role);
+											}}
+										>
+											{t(ROLE_LABEL[role])}
+										</DropdownMenuItem>
+									))}
 							</DropdownMenuGroup>
 						</DropdownMenuContent>
 					</DropdownMenu>
@@ -334,6 +352,19 @@ export function MembersTable({ ubuntuViewer }: { ubuntuViewer?: string }) {
 		}),
 	);
 
+	const [renaming, setRenaming] = useState<MemberRow | null>(null);
+	const [name, setName] = useState("");
+	const rename = useMutation(
+		trpc.access.renameAccount.mutationOptions({
+			onSuccess: async () => {
+				setRenaming(null);
+				await cache.everything();
+				toast.success("姓名已保存");
+			},
+			onError: (error) => toast.error(error.message),
+		}),
+	);
+
 	const facetCounts = members.data?.facetCounts;
 	const setExternalAccess = useMutation(
 		trpc.workspace.setExternalAccess.mutationOptions({
@@ -378,6 +409,37 @@ export function MembersTable({ ubuntuViewer }: { ubuntuViewer?: string }) {
 	return (
 		<>
 			{ubuntu.panel}
+			<Dialog
+				open={!!renaming}
+				onOpenChange={(open) => {
+					if (!open && !rename.isPending) setRenaming(null);
+				}}
+			>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>修改姓名</DialogTitle>
+					</DialogHeader>
+					<form
+						onSubmit={(event) => {
+							event.preventDefault();
+							if (renaming && name.trim() && !rename.isPending)
+								rename.mutate({ userId: renaming.userId, name: name.trim() });
+						}}
+					>
+						<label htmlFor="member-new-name">姓名（{renaming?.email}）</label>
+						<Input
+							id="member-new-name"
+							required
+							maxLength={100}
+							value={name}
+							onChange={(event) => setName(event.target.value)}
+						/>
+						<Button type="submit" disabled={!name.trim() || rename.isPending}>
+							保存姓名
+						</Button>
+					</form>
+				</DialogContent>
+			</Dialog>
 			<DataTable
 				density="settings"
 				query={query}
@@ -386,6 +448,11 @@ export function MembersTable({ ubuntuViewer }: { ubuntuViewer?: string }) {
 					t,
 					language,
 					workspace.data?.canChangeRoles ?? false,
+					access.permission?.systemRole,
+					(member) => {
+						setName(member.name);
+						setRenaming(member);
+					},
 					(member, role) => setRole.mutate({ memberId: member.id, role }),
 					setRole.isPending,
 					useAuthority

@@ -15,6 +15,7 @@
 		"check-types": "tsc --noEmit",
 		"lint": "biome check .",
 		"test": "bun test",
+		"test:unit": "bun test ./test --path-ignore-patterns='**/*.integration.*'",
 		"clean": "rm -rf .turbo node_modules"
 	},
 	"dependencies": {

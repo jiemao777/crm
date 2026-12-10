@@ -15,7 +15,7 @@ const t = initTRPC.create();
 const publicProcedure = t.procedure;
 import { accessQueryMembersInput, accessQueryOptions, accessQueryRecordsInput, accessQueryInput, accessQueryOutput } from "../access/access-query.contracts";
 import { saveBuiltinFieldInput, readFieldPolicyInput, saveFieldPolicyInput } from "../access/customer-field-access.service";
-import { accessRecordInput, accessUserInput, accessRoleInput, accessAssignmentInput, accessTeamInput, accessDisableInput, accessPreviewInput, accessMailImpactInput, accessPolicyInput, accessCreateAccountInput, accessResetPasswordInput, accessInviteInput, accessMailboxInput, accessSenderInput, accessRecordShareInput } from "../access/access.contracts";
+import { accessRecordInput, accessUserInput, accessRoleInput, accessRoleVisibilityInput, accessRoleVersionInput, accessRenameAccountInput, accessAssignmentInput, accessTeamInput, accessDisableInput, accessPreviewInput, accessMailImpactInput, accessPolicyInput, accessCreateAccountInput, accessResetPasswordInput, accessInviteInput, accessMailboxInput, accessSenderInput, accessRecordShareInput } from "../access/access.contracts";
 import { approverRestrictionSaveInput, approverRestrictionRemoveInput } from "../access/approver-restrictions.contracts";
 import { workflowRulesSaveInput } from "../access/workflow-rules.contracts";
 import { mailInventoryInput } from "../access-hierarchy/mail-inventory.contracts";
@@ -223,6 +223,15 @@ const appRouter = t.router({
     saveRole: publicProcedure
       .input(accessRoleInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["saveRole"]>>),
+    setRoleHidden: publicProcedure
+      .input(accessRoleVisibilityInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["setRoleHidden"]>>),
+    deleteRole: publicProcedure
+      .input(accessRoleVersionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["deleteRole"]>>),
+    renameAccount: publicProcedure
+      .input(accessRenameAccountInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["renameAccount"]>>),
     assign: publicProcedure
       .input(accessAssignmentInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["assign"]>>),
