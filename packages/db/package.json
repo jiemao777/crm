@@ -20,6 +20,7 @@
 		"./access-departments": "./src/access-departments.ts",
 		"./customer-fields": "./src/customer-fields.ts",
 		"./customer-criteria-fields": "./src/customer-criteria-fields.ts",
+		"./partner-field-options": "./src/partner-field-options.ts",
 		"./customer-field-options": "./src/customer-field-options.ts",
 		"./customer-follow-rules": "./src/customer-follow-rules.ts",
 		"./customer-activity-mail": "./src/customer-activity-mail.ts",

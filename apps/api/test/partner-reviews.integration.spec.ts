@@ -10,10 +10,13 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { cleanupExpiredPartnerAttachments } from "../src/partner-reviews/partner-attachment";
+import { ShipmentsRouter } from "../src/shipments/shipments.router";
+import { ShipmentsService } from "../src/shipments/shipments.service";
 import { PartnerAttachmentController } from "../src/partner-reviews/partner-attachment.controller";
 import { randomUUID } from "node:crypto";
 import { auth } from "@crm/auth";
-import { db } from "@crm/db";
+import { db, type Db } from "@crm/db";
+import { partnerDocumentLabel } from "@crm/db/partner-field-options";
 import { isOwnedTestDatabase } from "@crm/db/owned-test-database";
 import { WORKSPACE_ID } from "@crm/db/workspace";
 import { ExpressAdapter } from "@nestjs/platform-express";
@@ -151,6 +154,49 @@ afterAll(async () => {
 	});
 	await db.$disconnect();
 });
+test("历史物流公司没有创建人，读取及更新权限均不能揭示账号", async () => {
+	const rollback = new Error("回滚只读历史档案样本");
+	await expect(
+		db.$transaction(async (tx) => {
+			const service = new LogisticsService(tx as Db);
+			const historical = await tx.logisticsCompany.create({
+				data: {
+					name: prefix + "历史物流",
+					code: prefix,
+					normalizedCode: prefix,
+					legacySource: "FUMENG",
+					legacySourceId: prefix,
+					legacyPayload: {},
+					bankAccounts: {
+						create: {
+							legacySourceId: prefix,
+							bankName: "银行",
+							accountName: "户名",
+							accountNo: "1234 0099",
+						},
+					},
+				},
+				include: { bankAccounts: true },
+			});
+			expect(historical.createdById).toBeNull();
+			expect(await service.detail(other, historical.id)).toMatchObject({
+				createdBy: null,
+				canRevealBankNumber: false,
+				bankAccounts: [{ maskedAccountNo: "••••0099" }],
+			});
+			for (const actor of [author, reviewer, other])
+				await expect(
+					service.bankNumber(
+						actor,
+						historical.id,
+						historical.bankAccounts[0]!.id,
+					),
+				).rejects.toMatchObject({ status: 403 });
+			throw rollback;
+		}),
+	).rejects.toBe(rollback);
+});
+
 test("不同公司的申请可并行提交和批准，批准时才分配编号", async () => {
 	const names = [prefix + "并行甲", prefix + "并行乙"];
 	const requests = await Promise.all(
@@ -301,6 +347,8 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 			CustomerFieldAccessService,
 			PartnerReviewsRouter,
 			SuppliersRouter,
+			ShipmentsRouter,
+			{ provide: ShipmentsService, useValue: {} },
 			PartnerReviewsService,
 			SuppliersService,
 			LogisticsService,
@@ -354,6 +402,19 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 					encodeURIComponent(JSON.stringify({ kind: "supplier" })),
 				{ headers: { cookie } },
 			);
+		const getBank = (
+			cookie: string,
+			route: string,
+			input: Record<string, string>,
+		) =>
+			fetch(
+				base +
+					"/api/trpc/" +
+					route +
+					"?input=" +
+					encodeURIComponent(JSON.stringify(input)),
+				{ headers: { cookie } },
+			);
 		const writer = await login(author);
 		const reviewerCookie = await login(reviewer);
 		const admin = await login(other);
@@ -361,25 +422,31 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 		const directory = await mkdtemp(join(tmpdir(), "partner-create-test-"));
 		process.env.CUSTOMER_DOCUMENT_STORAGE_DIR = directory;
 		try {
-			const sendFile = async (kind: "supplier" | "logistics" = "supplier") => {
+			const upload = async (kind: "supplier" | "logistics", type: string) => {
 				const form = new FormData();
 				form.append(
 					"file",
 					new Blob(["供应商,名称\\n示例,甲"], { type: "text/csv" }),
 					"样本.csv",
 				);
-				const res = await fetch(
+				return fetch(
 					base +
 						"/api/partner-attachments/" +
 						kind +
 						"?type=" +
-						encodeURIComponent("营业执照"),
+						encodeURIComponent(type),
 					{
 						method: "POST",
 						headers: { cookie: writer, "x-partner-upload": "1" },
 						body: form,
 					},
 				);
+			};
+			const sendFile = async (
+				kind: "supplier" | "logistics" = "supplier",
+				type = "business_license",
+			) => {
+				const res = await upload(kind, type);
 				expect(res.status).toBe(201);
 				return z.object({ id: z.uuid() }).parse(await res.json()).id;
 			};
@@ -409,7 +476,10 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 				},
 			});
 			try {
-				const abandoned = await sendFile();
+				for (const type of ["营业执照", "unknown", ""]) {
+					expect((await upload("supplier", type)).status).toBe(400);
+				}
+				const abandoned = await sendFile("supplier", "other");
 				await db.partnerAttachment.update({
 					where: { id: abandoned },
 					data: { expiresAt: new Date(0) },
@@ -440,9 +510,13 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 						(r) => r.id === pending.id,
 					);
 					expect(own?.details.find((f) => f.key === "number")?.after).toBe(
-						"••••0099",
+						number,
 					);
-					expect(JSON.stringify(own)).not.toContain(number);
+					expect(
+						(await list(other, "supplier")).rows.some(
+							(r) => r.id === pending.id,
+						),
+					).toBe(false);
 					expect(own?.details.some((f) => f.key === "code")).toBe(false);
 					expect(
 						(await list(reviewer, "supplier")).rows
@@ -468,6 +542,23 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 						await writeFile(file, original);
 					}
 					await decide(reviewer, pending.id, outcome);
+					const processed = (
+						await reviews.list(author, {
+							kind: "supplier",
+							status: outcome,
+							page: 1,
+						})
+					).rows.find((r) => r.id === pending.id);
+					expect(
+						processed?.details.find((f) => f.key === "number")?.after,
+					).toBe("••••0099");
+					expect(
+						(
+							await db.partnerReview.findUniqueOrThrow({
+								where: { id: pending.id },
+							})
+						).payload,
+					).not.toHaveProperty("number");
 					expect((await download(attachmentId, writer)).status).toBe(404);
 					if (outcome === "approved") {
 						const record = await db.supplier.findFirstOrThrow({
@@ -479,7 +570,14 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 						expect(record.accounts).toMatchObject([
 							{ number, isDefault: true },
 						]);
-						expect(record.documents).toHaveLength(1);
+						const archivedDocs = (await suppliers.detail(other, record.id))
+							.documents;
+						expect(archivedDocs).toMatchObject([
+							{ documentType: "business_license" },
+						]);
+						expect(partnerDocumentLabel(archivedDocs[0]!.documentType)).toBe(
+							"营业执照",
+						);
 						const archive = await fetch(
 							base +
 								"/api/supplier-documents/" +
@@ -495,14 +593,45 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 						).rejects.toMatchObject({ status: 403 });
 						expect(
 							(await suppliers.detail(author, record.id)).accounts,
-						).toHaveLength(0);
+						).toMatchObject([{ number: "••••0099" }]);
+						const bank = record.accounts[0]!;
+						const input = { supplierId: record.id, id: bank.id };
+						expect(
+							await getBank(writer, "suppliers.bankNumber", input),
+						).toMatchObject({ status: 200 });
+						expect(
+							await getBank(reviewerCookie, "suppliers.bankNumber", input),
+						).toMatchObject({ status: 403 });
+						await expect(
+							suppliers.saveBank(
+								author,
+								supplierBankInput.parse({
+									supplierId: record.id,
+									number,
+									bankName: "新银行",
+								}),
+							),
+						).rejects.toMatchObject({ status: 403 });
+						await expect(
+							suppliers.saveBank(
+								author,
+								supplierBankInput.parse({
+									...input,
+									version: bank.version,
+									bankName: "新银行",
+								}),
+							),
+						).rejects.toMatchObject({ status: 403 });
+						await expect(
+							suppliers.removeBank(author, { ...input, version: bank.version }),
+						).rejects.toMatchObject({ status: 403 });
 						await db.supplierDocument.deleteMany({
 							where: { supplierId: record.id },
 						});
 						await unlink(file);
 					} else expect(await Bun.file(file).exists()).toBe(false);
 				}
-				const logisticsFile = await sendFile("logistics");
+				const logisticsFile = await sendFile("logistics", "bank_info");
 				const logisticsName = prefix + "随附物流";
 				const freight = await logistics.save(
 					author,
@@ -514,6 +643,11 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 						attachmentId: logisticsFile,
 					}),
 				);
+				expect(
+					(await list(author, "logistics")).rows
+						.find((r) => r.id === freight.id)
+						?.details.find((f) => f.key === "number")?.after,
+				).toBe(number);
 				const limited = grants.filter(
 					(g) =>
 						g.resource !== "supplier_bank_account" &&
@@ -546,8 +680,39 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 					{ accountNo: number, isDefault: true },
 				]);
 				const detail = await logistics.detail(author, logisticsRow.id);
-				expect(detail.bankAccounts).toHaveLength(0);
-				expect(detail.documents).toMatchObject([{ id: logisticsFile }]);
+				expect(detail.createdBy?.name).toBe(author);
+				expect(logisticsRow.createdById).toBe(author);
+				expect(logisticsRow.kind).toBe("自定义旧类型");
+				expect(detail.bankAccounts).toMatchObject([
+					{ maskedAccountNo: "••••0099" },
+				]);
+				expect(detail.canRevealBankNumber).toBe(true);
+				const input = {
+					logisticsCompanyId: logisticsRow.id,
+					id: logisticsRow.bankAccounts[0]!.id,
+				};
+				const reveal = (cookie: string) =>
+					getBank(cookie, "shipments.logisticsBankNumber", input);
+				const revealed = await reveal(writer);
+				expect(revealed.status).toBe(200);
+				expect(await revealed.json()).toMatchObject({
+					result: { data: { number } },
+				});
+				for (const cookie of [reviewerCookie, admin])
+					expect((await reveal(cookie)).status).toBe(403);
+				const processed = (
+					await reviews.list(author, {
+						kind: "logistics",
+						status: "approved",
+						page: 1,
+					})
+				).rows.find((r) => r.id === freight.id);
+				expect(processed?.details.find((f) => f.key === "number")?.after).toBe(
+					"••••0099",
+				);
+				expect(detail.documents).toMatchObject([
+					{ id: logisticsFile, documentType: "bank_info" },
+				]);
 				expect((await download(logisticsFile, writer)).status).toBe(200);
 				expect(
 					JSON.stringify(
@@ -558,6 +723,29 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 				).not.toContain(number);
 				await db.partnerReviewPolicy.delete({ where: { id: WORKSPACE_ID } });
 				try {
+					const edited = await logistics.save(
+						other,
+						logisticsSaveInput.parse({
+							id: logisticsRow.id,
+							version: logisticsRow.version,
+							name: logisticsName,
+							kind: "货运/货代",
+						}),
+					);
+					const editedAgain = await logistics.save(
+						other,
+						logisticsSaveInput.parse({
+							id: edited.id,
+							version: edited.version,
+							name: logisticsName,
+							kind: "freight_forwarder",
+						}),
+					);
+					expect(
+						await db.logisticsCompany.findUnique({
+							where: { id: editedAgain.id },
+						}),
+					).toMatchObject({ createdById: author, kind: "freight_forwarder" });
 					await db.logisticsCompany.create({
 						data: {
 							name: prefix + "已有物流",
@@ -593,6 +781,9 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 							kind === "logistics"
 								? await db.logisticsCompany.findMany({ where })
 								: await db.supplier.findMany({ where });
+						expect(official.every((row) => row.createdById === author)).toBe(
+							true,
+						);
 						expect(new Set(official.map((r) => r.code)).size).toBe(4);
 						expect(
 							official.every((r) =>

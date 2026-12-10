@@ -132,7 +132,8 @@ export class PartnerReviewsService {
 					.parse(row.changes)
 					.filter((field) => !(creating && field.key === "code"));
 				const number =
-					canDecide &&
+					row.status === "pending" &&
+					(reviewer || row.applicantId === actor) &&
 					["supplier.save", "logistics.save"].includes(row.operation) &&
 					creating
 						? fields(row.payload).number

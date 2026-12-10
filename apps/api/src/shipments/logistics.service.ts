@@ -1,4 +1,5 @@
 import { type Db, Prisma } from "@crm/db";
+import { normalizeLogisticsKind } from "@crm/db/partner-field-options";
 import { grantScopes } from "@crm/db/access-policy";
 import {
 	ConflictException,
@@ -139,11 +140,13 @@ export class LogisticsService {
 	async detail(userId: string, id: string) {
 		const access = await AccessService.effective(this.db, userId);
 		requireLogistics(access, "read");
-		const canReadAccounts = logisticsPermission(access, "update");
+		const canReadMaskedAccounts = logisticsPermission(access, "update");
 		const row = await this.db.logisticsCompany.findFirst({
 			where: { id, deletedAt: null },
 			select: {
 				...companyFields,
+				createdById: true,
+				createdBy: { select: { name: true } },
 				documents: { select: { id: true, name: true, documentType: true } },
 				contacts: {
 					orderBy: [{ isPrimary: "desc" }, { name: "asc" }, { id: "asc" }],
@@ -164,7 +167,9 @@ export class LogisticsService {
 					},
 				},
 				bankAccounts: {
-					where: canReadAccounts ? {} : { id: { in: [] } },
+					where: canReadMaskedAccounts
+						? {}
+						: { logisticsCompany: { createdById: userId } },
 					orderBy: [{ isDefault: "desc" }, { bankName: "asc" }, { id: "asc" }],
 					select: {
 						id: true,
@@ -186,6 +191,8 @@ export class LogisticsService {
 			(await canEditPartner(this.db, "logistics", id, userId));
 		return {
 			...presentCompany(company),
+			createdBy: row.createdBy,
+			canRevealBankNumber: row.createdById === userId,
 			documents: customerDocumentStorageRoot() ? documents : [],
 			contacts,
 			bankAccounts: bankAccounts.map(({ accountNo, ...account }) => ({
@@ -195,6 +202,21 @@ export class LogisticsService {
 			canUpdate: editable && logisticsPermission(access, "update"),
 			canDelete: editable && logisticsPermission(access, "delete"),
 		};
+	}
+
+	async bankNumber(userId: string, logisticsCompanyId: string, id: string) {
+		const access = await AccessService.effective(this.db, userId);
+		requireLogistics(access, "read");
+		const account = await this.db.logisticsBankAccount.findFirst({
+			where: {
+				id,
+				logisticsCompanyId,
+				logisticsCompany: { createdById: userId, deletedAt: null },
+			},
+			select: { accountNo: true },
+		});
+		if (!account) throw new ForbiddenException("没有查看完整银行账号的权限");
+		return { number: account.accountNo };
 	}
 
 	save(userId: string, input: SaveInput, reviewTx?: Tx) {
@@ -214,7 +236,11 @@ export class LogisticsService {
 					active: input.active,
 					shortName: shipText(input.shortName),
 					englishName: shipText(input.englishName),
-					kind: current ? shipText(input.kind) : input.kind || "其他",
+					kind: input.kind
+						? normalizeLogisticsKind(input.kind)
+						: current
+							? null
+							: "other",
 					contactPerson: shipText(input.contactPerson),
 					phone: shipText(input.phone),
 					fax: shipText(input.fax),
@@ -241,7 +267,10 @@ export class LogisticsService {
 							data: { ...data, version: { increment: 1 } },
 							select: companyFields,
 						})
-					: await tx.logisticsCompany.create({ data, select: companyFields });
+					: await tx.logisticsCompany.create({
+							data: { ...data, createdById: userId },
+							select: companyFields,
+						});
 				if (!current)
 					await applyInitialPartnerFields(
 						tx,

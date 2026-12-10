@@ -280,3 +280,68 @@ test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、
 	expect(audit.map((row) => row.action)).toContain("supplier.quote.create");
 	expect(JSON.stringify(audit)).not.toContain("1234567890");
 });
+
+test("历史供应商只按回填的创建人 ID 放行完整账号，保留单独授权", async () => {
+	const record = await db.supplier.create({
+		data: {
+			code: prefix + "-history-bank",
+			normalizedCode: prefix + "-history-bank",
+			name: "历史供应商",
+			legacySource: "FUMENG",
+			legacySourceId: prefix + "-bank",
+			createdByName: viewer,
+			legacyCreatorName: viewer,
+			salespersonId: viewer,
+			accounts: { create: { bankName: "历史银行", number: "1234 0099" } },
+		},
+		include: { accounts: true },
+	});
+	const id = record.accounts[0]!.id;
+	try {
+		expect(await service.detail(viewer, record.id)).toMatchObject({
+			canReadBankAccounts: false,
+			canRevealBankNumber: false,
+			accounts: [],
+		});
+		await expect(
+			service.bankNumber(viewer, record.id, id),
+		).rejects.toMatchObject({ status: 403 });
+		expect(await service.bankNumber(owner, record.id, id)).toEqual({
+			number: "1234 0099",
+		});
+		await db.supplier.update({
+			where: { id: record.id },
+			data: { createdById: viewer },
+		});
+		expect(await service.detail(viewer, record.id)).toMatchObject({
+			canReadBankAccounts: true,
+			canRevealBankNumber: true,
+			accounts: [{ number: "••••0099" }],
+		});
+		expect(await service.bankNumber(viewer, record.id, id)).toEqual({
+			number: "1234 0099",
+		});
+		await db.user.update({
+			where: { id: viewer },
+			data: { disabledAt: new Date() },
+		});
+		await expect(
+			service.bankNumber(viewer, record.id, id),
+		).rejects.toMatchObject({ status: 403 });
+		await db.user.update({ where: { id: viewer }, data: { disabledAt: null } });
+		await db.accessRole.update({ where: { id: viewer }, data: { grants: [] } });
+		await expect(
+			service.bankNumber(viewer, record.id, id),
+		).rejects.toMatchObject({ status: 403 });
+	} finally {
+		await db.user.update({ where: { id: viewer }, data: { disabledAt: null } });
+		await db.accessRole.update({
+			where: { id: viewer },
+			data: {
+				grants: [{ resource: "supplier", action: "read", scope: "all" }],
+			},
+		});
+		await db.supplierBankAccount.delete({ where: { id } });
+		await db.supplier.delete({ where: { id: record.id } });
+	}
+});

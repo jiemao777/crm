@@ -1,5 +1,7 @@
 "use client";
 
+import { partnerDocumentLabel } from "@crm/db/partner-field-options";
+import { PartnerBankNumber } from "@/components/partner-bank-number";
 import { Alert, AlertDescription } from "@crm/ui/components/alert";
 import {
 	AlertDialog,
@@ -59,7 +61,7 @@ type Editor =
 	| { kind: "bank"; row?: Bank };
 type Deletion = { name: string; run: () => Promise<void> };
 
-function SupplierDocumentRow({
+export function SupplierDocumentRow({
 	document,
 	supplierId,
 	canDownload,
@@ -91,7 +93,7 @@ function SupplierDocumentRow({
 				)}
 			</TableCell>
 			<TableCell>
-				{document.documentType === "business_license" ? "营业执照" : "其他附件"}
+				{partnerDocumentLabel(document.documentType)}
 			</TableCell>
 			<TableCell>
 				{canDownload ? (
@@ -149,55 +151,6 @@ function Details({
 	);
 }
 
-function BankNumber({
-	supplierId,
-	row,
-	canReveal,
-}: {
-	supplierId: string;
-	row: Bank;
-	canReveal: boolean;
-}) {
-	const client = useTRPCClient();
-	const [revealed, setRevealed] = useState<string | null>(null);
-	const [pending, setPending] = useState(false);
-	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<span>{canReveal ? (revealed ?? row.number) : row.number}</span>
-			{canReveal ? (
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={pending}
-					onClick={async () => {
-						if (revealed) {
-							setRevealed(null);
-							return;
-						}
-						setPending(true);
-						try {
-							setRevealed(
-								(
-									await client.suppliers.bankNumber.query({
-										supplierId,
-										id: row.id,
-									})
-								).number,
-							);
-						} catch {
-							toast.error("无法查看完整银行账号");
-						} finally {
-							setPending(false);
-						}
-					}}
-				>
-					{revealed ? "隐藏账号" : "查看完整账号"}
-				</Button>
-			) : null}
-		</div>
-	);
-}
-
 export function SupplierDetail({ id }: { id: string }) {
 	const trpc = useTRPC();
 	const client = useTRPCClient();
@@ -244,7 +197,8 @@ export function SupplierDetail({ id }: { id: string }) {
 		);
 	const supplier = query.data;
 	const current = !supplier.legacySource && supplier.canSubmitChanges !== false;
-	const canBank = access.can("supplier_bank_account", "read");
+	const canBank = supplier.canReadBankAccounts;
+	const canMaintainBank = current && access.can("supplier_bank_account", "read");
 	const canContact = access.can("supplier_contact", "read");
 	const canQuotes = access.can("supplier_quote", "read");
 	const canDocuments = access.can("supplier_document", "read");
@@ -445,7 +399,7 @@ export function SupplierDetail({ id }: { id: string }) {
 							) : null}
 							{canBank ? (
 								<TabsContent value="bank" className="flex flex-col gap-3">
-									{current && access.can("supplier_bank_account", "create") ? (
+									{canMaintainBank && access.can("supplier_bank_account", "create") ? (
 										<div>
 											<Button onClick={() => setEditor({ kind: "bank" })}>
 												新增银行账户
@@ -464,7 +418,7 @@ export function SupplierDetail({ id }: { id: string }) {
 															{row.isDefault ? " · 默认账户" : ""}
 														</h3>
 													</CardTitle>
-													{current && !row.legacySource ? (
+													{canMaintainBank && !row.legacySource ? (
 														<div className="flex gap-2">
 															{access.can("supplier_bank_account", "update") ? (
 																<Button
@@ -510,14 +464,16 @@ export function SupplierDetail({ id }: { id: string }) {
 														rows={[
 															[
 																"银行账号",
-																<BankNumber
+																<PartnerBankNumber
 																	key={row.version}
-																	supplierId={id}
-																	row={row}
-																	canReveal={access.can(
-																		"supplier_bank_account",
-																		"manage",
-																	)}
+																	masked={row.number}
+																	canReveal={supplier.canRevealBankNumber}
+																	reveal={async () =>
+																		(await client.suppliers.bankNumber.query({
+																			supplierId: id,
+																			id: row.id,
+																		})).number
+																	}
 																/>,
 															],
 															["账户名", row.holder],

@@ -1,5 +1,10 @@
 "use client";
 
+import {
+	logisticsKindLabel,
+	partnerDocumentLabel,
+} from "@crm/db/partner-field-options";
+import { PartnerBankNumber } from "@/components/partner-bank-number";
 import { Badge } from "@crm/ui/components/badge";
 import { Button } from "@crm/ui/components/button";
 import { Card, CardHeader, CardTitle } from "@crm/ui/components/card";
@@ -19,7 +24,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { FumengTradeAttachments } from "@/components/crm/fumeng-trade-attachments";
 import { useLanguage } from "@/lib/i18n";
-import { useTRPC } from "@/lib/trpc/client";
+import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
 import type { RouterOutputs } from "@/lib/trpc/types";
 import { useWorkspaceUrl } from "@/lib/use-workspace-url";
 import {
@@ -120,13 +125,21 @@ export function LogisticsDetail({ id }: { id: string }) {
 							{company.legacyNumber ?? company.code}
 						</dd>
 					</div>
+					<div className="min-w-0">
+						<dt className="text-muted-foreground text-xs">创建人</dt>
+						<dd className="break-words text-sm">
+							{company.createdBy?.name || "—"}
+						</dd>
+					</div>
 					{profileFields
 						.filter((key) => company[key])
 						.map((key) => (
 							<div key={key} className="min-w-0">
 								<dt className="text-muted-foreground text-xs">{copy(key)}</dt>
 								<dd className="break-words whitespace-pre-line text-sm">
-									{company[key]}
+									{key === "kind"
+										? logisticsKindLabel(company.kind ?? "")
+										: company[key]}
 								</dd>
 							</div>
 						))}
@@ -144,6 +157,7 @@ export function LogisticsDetail({ id }: { id: string }) {
 }
 
 function HistoricalLogisticsInfo({ company }: { company: Logistics }) {
+	const client = useTRPCClient();
 	const copy = useShippingCopy();
 	return (
 		<>
@@ -154,7 +168,7 @@ function HistoricalLogisticsInfo({ company }: { company: Logistics }) {
 					</CardTitle>
 					{company.documents.map((doc) => (
 						<p key={doc.id}>
-							{doc.documentType} ·{" "}
+							{partnerDocumentLabel(doc.documentType)} ·{" "}
 							<a
 								href={"/api/partner-attachments/" + encodeURIComponent(doc.id)}
 								download
@@ -228,7 +242,20 @@ function HistoricalLogisticsInfo({ company }: { company: Logistics }) {
 							<SimpleTableRow key={account.id}>
 								<TableCell>{account.bankName ?? "—"}</TableCell>
 								<TableCell>{account.accountName ?? "—"}</TableCell>
-								<TableCell>{account.maskedAccountNo ?? "—"}</TableCell>
+								<TableCell>
+									<PartnerBankNumber
+										masked={account.maskedAccountNo ?? "—"}
+										canReveal={company.canRevealBankNumber}
+										reveal={async () =>
+											(
+												await client.shipments.logisticsBankNumber.query({
+													logisticsCompanyId: company.id,
+													id: account.id,
+												})
+											).number
+										}
+									/>
+								</TableCell>
 								<TableCell>{account.branch ?? "—"}</TableCell>
 								<TableCell>{account.swiftCode ?? "—"}</TableCell>
 								<TableCell>{account.currency ?? "—"}</TableCell>

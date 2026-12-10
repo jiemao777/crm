@@ -31,6 +31,7 @@ model User {
   supplierPaymentAsPaidBy SupplierPayment[] @relation("SupplierPaymentPaidBy")
   supplierPaymentAsVoidedBy SupplierPayment[] @relation("SupplierPaymentVoidedBy")
   assignedSuppliers Supplier[] @relation("SupplierSalesperson")
+  createdLogisticsCompanies LogisticsCompany[]
   createdSuppliers Supplier[] @relation("SupplierCreatedBy")
   shipmentAsOwner Shipment[] @relation("ShipmentOwner")
   receiptAsCreatedBy Receipt[] @relation("ReceiptCreatedBy")
@@ -2438,6 +2439,8 @@ model LogisticsCompany {
   legacySourceId     String?
   legacyNumber       String?
   legacyPayload      Json?
+  createdById        String?
+  createdBy          User?                   @relation(fields: [createdById], references: [id], onDelete: SetNull)
   documents          PartnerAttachment[]
   contacts           LogisticsContact[]
   bankAccounts       LogisticsBankAccount[]
@@ -2448,6 +2451,7 @@ model LogisticsCompany {
 
   @@unique([legacySource, legacySourceId])
   @@index([legacySource, active, name])
+  @@index([createdById])
   @@map("logisticsCompany")
 }
 

@@ -1493,6 +1493,11 @@
 		}
 	},
 	"LogisticsCompany": {
+		"createdBy": {
+			"model": "User",
+			"list": false,
+			"optional": true
+		},
 		"documents": {
 			"model": "PartnerAttachment",
 			"list": true,
@@ -3347,6 +3352,11 @@
 		},
 		"assignedSuppliers": {
 			"model": "Supplier",
+			"list": true,
+			"optional": false
+		},
+		"createdLogisticsCompanies": {
+			"model": "LogisticsCompany",
 			"list": true,
 			"optional": false
 		},

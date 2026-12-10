@@ -1,3 +1,4 @@
+import { normalizeLogisticsKind } from "@crm/db/partner-field-options";
 import { z } from "zod";
 import {
 	initialPartnerFields,
@@ -132,6 +133,9 @@ export const logisticsListInput = listInput.extend({
 	active: z.boolean().optional(),
 });
 export const logisticsDetailInput = z.object({ id }).strict();
+export const logisticsBankNumberInput = z
+	.object({ logisticsCompanyId: id, id })
+	.strict();
 export const logisticsSaveInput = z
 	.object({
 		id: id.optional(),
@@ -171,7 +175,11 @@ export const logisticsSaveInput = z
 	.transform((input) => ({
 		...input,
 		code: input.id ? input.code : undefined,
-		kind: input.id ? input.kind : input.kind || "其他",
+		kind: input.kind
+			? normalizeLogisticsKind(input.kind)
+			: input.id
+				? input.kind
+				: "other",
 	}));
 export const logisticsDeleteInput = z.object({ id, version }).strict();
 

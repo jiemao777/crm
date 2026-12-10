@@ -1,5 +1,6 @@
 "use client";
 
+import { logisticsKindLabel } from "@crm/db/partner-field-options";
 import { Button } from "@crm/ui/components/button";
 import {
 	keepPreviousData,
@@ -110,12 +111,13 @@ const fields: Record<string, string> = {
 	quoteDate: "报价日期",
 	validUntil: "有效期",
 };
-function valueLabel(key: string, value: string) {
+function valueLabel(key: string, value: string, t: (label: string) => string) {
 	if (!value) return "—";
+	if (key === "kind") return logisticsKindLabel(value);
 	if (["active", "isPrimary", "isDefault"].includes(key))
-		return value === "true" ? "是" : "否";
+		return t(value === "true" ? "是" : "否");
 	if (key === "status")
-		return (
+		return t(
 			(
 				{
 					lead: "线索",
@@ -123,7 +125,7 @@ function valueLabel(key: string, value: string) {
 					deal: "已合作",
 					archived: "已归档",
 				} as Record<string, string>
-			)[value] ?? value
+			)[value] ?? value,
 		);
 	return value;
 }
@@ -229,20 +231,9 @@ export function PartnerReviewList({
 								</dt>
 								<dd className="whitespace-pre-wrap break-all">
 									{field.before && (
-										<>
-											{["active", "isPrimary", "isDefault", "status"].includes(
-												field.key,
-											)
-												? t(valueLabel(field.key, field.before))
-												: field.before}{" "}
-											→{" "}
-										</>
+										<>{valueLabel(field.key, field.before, t)} → </>
 									)}
-									{["active", "isPrimary", "isDefault", "status"].includes(
-										field.key,
-									)
-										? t(valueLabel(field.key, field.after))
-										: field.after || "—"}
+									{valueLabel(field.key, field.after, t)}
 								</dd>
 							</div>
 						))}

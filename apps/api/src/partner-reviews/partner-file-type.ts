@@ -3,6 +3,14 @@ import { BadRequestException } from "@nestjs/common";
 import { Open } from "unzipper";
 import { CFB } from "xlsx";
 
+function decodeCsv(bytes: Buffer) {
+	try {
+		return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+	} catch {
+		return new TextDecoder("gb18030", { fatal: true }).decode(bytes);
+	}
+}
+
 export async function partnerFileType(name: string, bytes: Buffer) {
 	const ext = extname(name).toLowerCase();
 	const head = bytes.subarray(0, 16).toString("hex");
@@ -59,7 +67,7 @@ export async function partnerFileType(name: string, bytes: Buffer) {
 					: "application/vnd.ms-excel";
 		}
 		if (ext === ".csv") {
-			const csv = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+			const csv = decodeCsv(bytes);
 			if (
 				csv.trim() &&
 				!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(csv) &&

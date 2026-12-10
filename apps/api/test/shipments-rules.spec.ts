@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { Prisma } from "@crm/db";
-import { shipmentSaveInput } from "../src/shipments/shipments.contracts";
+import {
+	logisticsSaveInput,
+	shipmentSaveInput,
+} from "../src/shipments/shipments.contracts";
 import {
 	remainingShipmentQuantity,
 	shipmentActions,
@@ -93,4 +96,25 @@ describe("shipment admission and exact reservation", () => {
 			shipmentActions({ status: "SHIPPED", legacySource: null }, true),
 		).toEqual(["deliver"]);
 	});
+});
+
+test("物流类型保存代码，兼容中文和历史自由文本，创建人由服务端指定", () => {
+	const edit = { id: "公司", name: "物流", version: 1 };
+	for (const [label, code] of [
+		["货运/货代", "freight_forwarder"],
+		["快递", "express"],
+		["银行", "bank"],
+		["检验/认证", "inspection"],
+		["保险", "insurance"],
+		["其他", "other"],
+	]) {
+		expect(logisticsSaveInput.parse({ ...edit, kind: label }).kind).toBe(code);
+		expect(logisticsSaveInput.parse({ ...edit, kind: code }).kind).toBe(code);
+	}
+	expect(logisticsSaveInput.parse({ name: "物流" }).kind).toBe("other");
+	for (const kind of [" 港口合作 ", "", null, undefined])
+		expect(logisticsSaveInput.parse({ ...edit, kind }).kind).toBe(kind);
+	expect(
+		logisticsSaveInput.safeParse({ ...edit, createdById: "另一个人" }).success,
+	).toBe(false);
 });

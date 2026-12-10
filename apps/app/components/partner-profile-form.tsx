@@ -1,5 +1,10 @@
 "use client";
 
+import {
+	logisticsKindOptions,
+	normalizeLogisticsKind,
+	partnerDocumentOptions,
+} from "@crm/db/partner-field-options";
 import { Incoterm } from "@crm/db/enums";
 import { customerCountryOptions } from "@crm/db/customer-country-regions";
 import { Button } from "@crm/ui/components/button";
@@ -28,30 +33,23 @@ import {
 import { useTRPC } from "@/lib/trpc/client";
 
 type Choice = { value: string; label: string };
-const choices = (values: string[]) =>
-	values.map((value) => ({ value, label: value }));
-export function withHistoricalChoice(options: Choice[], value: string) {
+export function withHistoricalChoice(
+	options: readonly Choice[],
+	value: string,
+) {
 	return value && !options.some((o) => o.value === value)
 		? [...options, { value, label: value }]
 		: options;
 }
-const countries = customerCountryOptions("zh");
-const currencies = currencyChoices.map((value) => ({
+export const countries = customerCountryOptions("zh");
+export const currencies = currencyChoices.map((value) => ({
 	value,
 	label: currencyLabel(value),
 }));
-const terms = Object.values(Incoterm).map((value) => ({
+export const terms = Object.values(Incoterm).map((value) => ({
 	value,
 	label: value === "OTHER" ? "其他" : value,
 }));
-const kinds = choices([
-	"货运/货代",
-	"快递",
-	"银行",
-	"检验/认证",
-	"保险",
-	"其他",
-]);
 const defaultChoice = "__unassigned__";
 function formRequestId() {
 	return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
@@ -101,7 +99,7 @@ export function PartnerProfileForm({
 		label: string,
 		max: number,
 		props: {
-			options?: Choice[];
+			options?: readonly Choice[];
 			type?: string;
 			wide?: boolean;
 			hint?: string;
@@ -109,8 +107,9 @@ export function PartnerProfileForm({
 			pattern?: string;
 		} = {},
 	) {
-		const id = prefix + "-" + key,
-			value = String(row?.[key] ?? props.value ?? "");
+		const id = prefix + "-" + key;
+		const initial = String(row?.[key] ?? props.value ?? "");
+		const value = key === "kind" ? normalizeLogisticsKind(initial) : initial;
 		const common = {
 			id,
 			name: key,
@@ -232,7 +231,7 @@ export function PartnerProfileForm({
 				)
 					values[key] = value === defaultChoice ? "" : value;
 			if (file instanceof File && file.name) {
-				const type = textOf(data, "documentType") || "其他";
+				const type = textOf(data, "documentType") || "other";
 				if (
 					!ticket.current ||
 					ticket.current.file !== file ||
@@ -304,8 +303,8 @@ export function PartnerProfileForm({
 				{field("name", "公司名称", supplier ? 300 : 250)}
 				{!supplier &&
 					field("kind", "类型", 80, {
-						options: kinds,
-						value: row ? "" : "其他",
+						options: logisticsKindOptions,
+						value: row ? "" : "other",
 					})}
 				{field("phone", "电话", 100, { type: "tel" })}
 				{field("website", "网站", supplier ? 1000 : 500)}
@@ -364,8 +363,8 @@ export function PartnerProfileForm({
 			{!row && options.data.attachmentsEnabled && (
 				<Section title="附件（可选）">
 					{field("documentType", "文件类型", 40, {
-						options: choices(["营业执照", "银行信息、开户资料", "其他"]),
-						value: "营业执照",
+						options: partnerDocumentOptions,
+						value: "business_license",
 					})}
 					<Field>
 						<FieldLabel htmlFor={prefix + "-file"}>文件</FieldLabel>

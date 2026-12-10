@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { auth } from "@crm/auth";
 import type { Db, Prisma } from "@crm/db";
+import { partnerDocumentOptions } from "@crm/db/partner-field-options";
 import { grantScopes } from "@crm/db/access-policy";
 import {
 	BadRequestException,
@@ -68,7 +69,7 @@ export class PartnerAttachmentController {
 		if (
 			req.headers["x-partner-upload"] !== "1" ||
 			(kind !== "supplier" && kind !== "logistics") ||
-			!["营业执照", "银行信息、开户资料", "其他"].includes(type)
+			!partnerDocumentOptions.some((option) => option.value === type)
 		)
 			throw new BadRequestException("附件类型无效");
 		const user = await actor(req);

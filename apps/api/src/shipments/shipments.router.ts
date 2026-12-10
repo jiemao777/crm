@@ -12,6 +12,7 @@ import type { AuthedTrpcContext } from "../trpc/context.types";
 import { AuthMiddleware } from "../trpc/middlewares/auth.middleware";
 import { LogisticsService } from "./logistics.service";
 import {
+	logisticsBankNumberInput,
 	logisticsDeleteInput,
 	logisticsDetailInput,
 	logisticsListInput,
@@ -80,6 +81,18 @@ export class ShipmentsRouter {
 	@Query({ input: logisticsDetailInput })
 	logisticsDetail(@Ctx() ctx: AuthedTrpcContext, @Input("id") id: string) {
 		return this.logistics.detail(ctx.user.id, id);
+	}
+
+	@Query({ input: logisticsBankNumberInput })
+	logisticsBankNumber(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof logisticsBankNumberInput>,
+	) {
+		return this.logistics.bankNumber(
+			ctx.user.id,
+			input.logisticsCompanyId,
+			input.id,
+		);
 	}
 
 	@Mutation({ input: logisticsSaveInput })

@@ -338,6 +338,11 @@ export class SuppliersService {
 		});
 		if (!row) throw new NotFoundException("供应商不存在");
 		const { createdBy, createdByName, legacyCreatorName, ...supplier } = row;
+		const creator = row.createdById === userId;
+		const bankRead = has(grants, "supplier_bank_account", "read");
+		const canReadBankAccounts = creator || bankRead;
+		const canRevealBankNumber =
+			creator || (bankRead && has(grants, "supplier_bank_account", "manage"));
 		const [contacts, accounts, documents, products] = await Promise.all([
 			has(grants, "supplier_contact", "read")
 				? this.db.supplierContact.findMany({
@@ -346,9 +351,12 @@ export class SuppliersService {
 						orderBy: [{ isPrimary: "desc" }, { name: "asc" }, { id: "asc" }],
 					})
 				: [],
-			has(grants, "supplier_bank_account", "read")
+			canReadBankAccounts
 				? this.db.supplierBankAccount.findMany({
-						where: { supplierId: id },
+						where: {
+							supplierId: id,
+							...(!bankRead && { supplier: { createdById: userId } }),
+						},
 						select: bankFields,
 						orderBy: [
 							{ isDefault: "desc" },
@@ -389,6 +397,8 @@ export class SuppliersService {
 			canSubmitChanges:
 				!supplier.legacySource &&
 				(await canEditPartner(this.db, "supplier", id, userId)),
+			canReadBankAccounts,
+			canRevealBankNumber,
 			contacts,
 			accounts: accounts.map(({ number, ...row }) => ({
 				...row,
@@ -648,16 +658,22 @@ export class SuppliersService {
 
 	async bankNumber(userId: string, supplierId: string, id: string) {
 		const grants = await authorize(this.db, userId, "supplier", "read");
-		if (
-			!has(grants, "supplier_bank_account", "read") ||
-			!has(grants, "supplier_bank_account", "manage")
-		)
-			throw new ForbiddenException("没有查看完整银行账号的权限");
-		const row = await this.db.supplierBankAccount.findUnique({
-			where: { id, supplierId },
+		const bankGrant =
+			has(grants, "supplier_bank_account", "read") &&
+			has(grants, "supplier_bank_account", "manage");
+		const row = await this.db.supplierBankAccount.findFirst({
+			where: {
+				id,
+				supplierId,
+				...(!bankGrant && { supplier: { createdById: userId } }),
+			},
 			select: { number: true },
 		});
-		if (!row) throw new NotFoundException("供应商银行账户不存在");
+		if (!row) {
+			if (!bankGrant)
+				throw new ForbiddenException("没有查看完整银行账号的权限");
+			throw new NotFoundException("供应商银行账户不存在");
+		}
 		return row;
 	}
 

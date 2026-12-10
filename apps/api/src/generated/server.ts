@@ -114,7 +114,7 @@ import { quotationList, quotationLookup, quotationKey, revisionInput, convertCus
 import { receiptListInput, receiptDetailInput, receiptOptionsInput, receiptCreateInput, receiptAllocateInput, receiptVoidInput, sampleFeeDetailInput, sampleCreditOptionsInput, sampleFeeConfigureInput, sampleReceiptLinkInput, sampleCreditQueueInput, sampleCreditFulfillInput, sampleCreditRejectInput, sampleCreditReverseInput } from "../receipts/receipts.contracts";
 import { sampleList, sampleKey, sampleCompany, createSample, editSampleRevision, sampleVersion, sampleShipment, sampleDelivery, sampleFeedback } from "../samples/samples.contracts";
 import { setWorkspaceAiInput, setPdfOcrModeInput, saveMailTranslationInput, agentProviderInput, testAgentProviderInput, activateAgentProviderInput, deleteAgentProviderInput, setResearchProviderInput } from "../settings/settings.contracts";
-import { shipmentListInput, shipmentDetailInput, shipmentOptionsInput, shipmentSaveInput, shipmentTransitionInput, logisticsListInput, logisticsDetailInput, logisticsSaveInput, logisticsDeleteInput } from "../shipments/shipments.contracts";
+import { shipmentListInput, shipmentDetailInput, shipmentOptionsInput, shipmentSaveInput, shipmentTransitionInput, logisticsListInput, logisticsDetailInput, logisticsBankNumberInput, logisticsSaveInput, logisticsDeleteInput } from "../shipments/shipments.contracts";
 import { ssoProviderListInput, registerSsoProviderInput, deleteSsoProviderInput } from "../sso/sso.contracts";
 import { supplierListInput, supplierDetailInput, supplierSaveInput, supplierDeleteInput, supplierContactInput, supplierChildDeleteInput, supplierBankInput, supplierAccountNumberInput, supplierQuoteInput, supplierQuoteListInput, supplierComparisonInput } from "../suppliers/suppliers.contracts";
 import { memberListInput, updateWorkspaceInput, setExternalAccessInput, setMemberRoleInput } from "../workspace/workspace.contracts";
@@ -2308,6 +2308,9 @@ const appRouter = t.router({
     logisticsDetail: publicProcedure
       .input(logisticsDetailInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsDetail"]>>),
+    logisticsBankNumber: publicProcedure
+      .input(logisticsBankNumberInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsBankNumber"]>>),
     logisticsSave: publicProcedure
       .input(logisticsSaveInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsSave"]>>),
