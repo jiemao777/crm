@@ -1,8 +1,4 @@
-import {
-	type AccessGrant,
-	DEFAULT_ACCESS_ROLES,
-	parseGrants,
-} from "../src/access-policy";
+import { type AccessGrant, parseGrants } from "../src/access-policy";
 
 export const reviewNames = [
 	"供应商档案审核",
@@ -117,9 +113,12 @@ export const expected: Record<string, AccessGrant[]> = {
 		...grants("sales_order", "all", "read"),
 	],
 	销售跟单: [...grants("sales_order", "all", "track")],
-	...Object.fromEntries(
-		DEFAULT_ACCESS_ROLES.filter((role) =>
-			["只读成员", "运营管理员"].includes(role.name),
-		).map((role) => [role.name, role.grants]),
-	),
+	只读成员: [
+		...grants("company", "own", "read"),
+		...grants("contact", "own", "read"),
+		...grants("followup", "own", "read"),
+		...grants("mail", "own", "read"),
+		...grants("user", "all", "read"),
+	],
+	运营管理员: grants("website_inquiry", "all", "read assign manage"),
 };
