@@ -1,4 +1,4 @@
-import type { Db } from "@crm/db";
+import { type Db, Prisma } from "@crm/db";
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import {
 	BadRequestException,
@@ -92,37 +92,82 @@ export class ConversationsService {
 	): Promise<{ id: string }> {
 		const recordId = this.recordId(input);
 
-		const conversation = await this.db.agentConversation.upsert({
-			where: { sessionId: input.sessionId },
-			create: {
-				sessionId: input.sessionId,
-				continuationToken: input.continuationToken ?? null,
-				streamIndex: input.streamIndex ?? 0,
-				title: input.title?.slice(0, 120) ?? null,
-				messageCount: input.messageCount ?? 0,
-				userId,
-				contactId: input.contactId ?? null,
-				companyId: input.companyId ?? null,
-				dealId: input.dealId ?? null,
-			},
-			update: {
+		const id =
+			(await this.updateOwn(input, userId)) ??
+			(await this.createOwn(input, userId));
+
+		await this.cache.del(listKey(userId, recordId));
+
+		return { id };
+	}
+
+	private async updateOwn(input: ConversationSaveInput, userId: string) {
+		const where = { sessionId: input.sessionId, userId };
+		const { count } = await this.db.agentConversation.updateMany({
+			where,
+			data: {
 				continuationToken: input.continuationToken ?? null,
 				streamIndex: input.streamIndex ?? 0,
 				messageCount: input.messageCount ?? 0,
 				lastMessageAt: new Date(),
 			},
-			select: { id: true, userId: true },
 		});
+		if (!count) return null;
+		const row = await this.db.agentConversation.findFirst({
+			where,
+			select: { id: true },
+		});
+		return row?.id ?? null;
+	}
 
-		if (conversation.userId !== userId) {
+	private async createOwn(input: ConversationSaveInput, userId: string) {
+		try {
+			return await this.db.$transaction(async (tx) => {
+				await this.requireReadableRecord(tx, input);
+				const row = await tx.agentConversation.create({
+					data: {
+						sessionId: input.sessionId,
+						continuationToken: input.continuationToken ?? null,
+						streamIndex: input.streamIndex ?? 0,
+						title: input.title?.slice(0, 120) ?? null,
+						messageCount: input.messageCount ?? 0,
+						userId,
+						contactId: input.contactId ?? null,
+						companyId: input.companyId ?? null,
+						dealId: input.dealId ?? null,
+					},
+					select: { id: true },
+				});
+				return row.id;
+			});
+		} catch (error) {
+			if (
+				!(error instanceof Prisma.PrismaClientKnownRequestError) ||
+				error.code !== "P2002"
+			)
+				throw error;
+			const id = await this.updateOwn(input, userId);
+			if (id) return id;
 			throw new BadRequestException(
 				"That conversation belongs to someone else.",
 			);
 		}
+	}
 
-		await this.cache.del(listKey(userId, recordId));
-
-		return { id: conversation.id };
+	private async requireReadableRecord(
+		tx: Prisma.TransactionClient,
+		input: ConversationSaveInput,
+	) {
+		const select = { id: true } as const;
+		const { contactId, companyId, dealId } = input;
+		if (
+			(contactId &&
+				!(await tx.contact.findFirst({ where: { id: contactId }, select }))) ||
+			(companyId &&
+				!(await tx.company.findFirst({ where: { id: companyId }, select }))) ||
+			(dealId && !(await tx.deal.findFirst({ where: { id: dealId }, select })))
+		)
+			throw new NotFoundException("找不到这条记录，聊天记录未保存");
 	}
 
 	async events(input: ConversationEventsInput, userId: string) {

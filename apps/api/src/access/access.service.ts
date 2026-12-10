@@ -1301,6 +1301,7 @@ export class AccessService {
 			mutation &&
 			!resource &&
 			alias !== "access" &&
+			alias !== "conversations" &&
 			!grantScopes(effective.grants, "company", "update").length
 		)
 			throw new ForbiddenException("没有执行此操作的权限");

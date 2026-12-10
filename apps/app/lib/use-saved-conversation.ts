@@ -3,8 +3,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ClientSessionState } from "eve/client";
 import { useRef } from "react";
+import { toast } from "sonner";
 import type { Conversation } from "@/components/crm/agent-conversations";
+import { useLanguage } from "@/lib/i18n";
 import { useTRPC } from "@/lib/trpc/client";
+import { localizeUiText } from "@/lib/ui-text";
 
 export type ConversationRecord = {
 	contactId?: string;
@@ -23,8 +26,22 @@ export function useSavedConversation({
 }) {
 	const trpc = useTRPC();
 	const queryClient = useQueryClient();
-	const save = useMutation(trpc.conversations.save.mutationOptions({}));
+	const { language } = useLanguage();
+	const save = useMutation(
+		trpc.conversations.save.mutationOptions({
+			onError: () =>
+				toast.error(
+					localizeUiText(
+						language,
+						"聊天记录没有保存，请先复制重要内容。",
+						"This conversation was not saved. Copy anything important.",
+					),
+					{ id: "conversation-save-failed" },
+				),
+		}),
+	);
 	const written = useRef<string | null>(null);
+	const count = useRef(conversation?.messageCount ?? 0);
 
 	const persist = (
 		session: ClientSessionState | undefined,
@@ -35,7 +52,8 @@ export function useSavedConversation({
 		if (!sessionId) return;
 		const token = session.inbox ?? null;
 		const streamIndex = session.streamIndex ?? 0;
-		const cursor = `${sessionId}:${token ?? ""}:${streamIndex}:${messageCount}`;
+		count.current = messageCount;
+		const cursor = `${sessionId}:${token ?? ""}:${messageCount}`;
 		if (written.current === cursor) return;
 		written.current = cursor;
 
@@ -63,7 +81,7 @@ export function useSavedConversation({
 
 	return {
 		onSessionChange: (session: ClientSessionState | undefined) => {
-			persist(session, conversation?.messageCount ?? 0);
+			persist(session, count.current);
 		},
 		onFinish: (snapshot: {
 			session?: ClientSessionState;
