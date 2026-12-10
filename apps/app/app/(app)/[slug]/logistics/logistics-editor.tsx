@@ -32,13 +32,12 @@ export function LogisticsEditor({
 					active: values.active === "true",
 				});
 				await cache.partner("logistics");
-				if ("reviewPending" in saved) {
-					toast.success("已提交档案审核");
-					onSaved(null);
-				} else {
-					toast.success("物流公司已保存");
-					onSaved(saved.id);
-				}
+				const reviewPending = "reviewPending" in saved;
+				toast.success(reviewPending ? "已提交档案审核" : "物流公司已保存", {
+					richColors: false,
+					classNames: { icon: "text-primary" },
+				});
+				onSaved(reviewPending ? null : saved.id);
 			}}
 		/>
 	);

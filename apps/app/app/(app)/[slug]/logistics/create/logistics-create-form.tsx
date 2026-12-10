@@ -5,6 +5,7 @@ import {
 	partnerDocumentOptions,
 } from "@crm/db/partner-field-options";
 import { Alert, AlertDescription } from "@crm/ui/components/alert";
+import { Badge } from "@crm/ui/components/badge";
 import { Button } from "@crm/ui/components/button";
 import { CardPanel, CardTitle } from "@crm/ui/components/card";
 import {
@@ -99,11 +100,12 @@ function CreateHeader({
 			<div className="grid gap-1">
 				<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 					<h1 className="font-semibold text-xl">新建物流公司</h1>
-					<StatusBadge tone="success">档案编号自动生成</StatusBadge>
-					{reviewEnabled !== undefined && (
-						<StatusBadge tone={reviewEnabled ? "warning" : "success"}>
-							{reviewEnabled ? "提交后进入档案审核" : "提交后直接生效"}
-						</StatusBadge>
+					<Badge variant="tag">档案编号自动生成</Badge>
+					{reviewEnabled === true && (
+						<StatusBadge tone="warning">提交后进入档案审核</StatusBadge>
+					)}
+					{reviewEnabled === false && (
+						<Badge variant="tag">提交后直接生效</Badge>
 					)}
 				</div>
 				<p className="text-muted-foreground text-sm">
@@ -310,13 +312,16 @@ function LogisticsCreateForm({
 			});
 			savedSuccessfully = true;
 			await cache.partner("logistics").catch(() => undefined);
-			if ("reviewPending" in saved) {
-				toast.success("已提交档案审核");
-				router.replace(listHref);
-			} else {
-				toast.success("物流公司已保存");
-				router.replace(url(`/logistics/${encodeURIComponent(saved.id)}`));
-			}
+			const reviewPending = "reviewPending" in saved;
+			toast.success(reviewPending ? "已提交档案审核" : "物流公司已保存", {
+				richColors: false,
+				classNames: { icon: "text-primary" },
+			});
+			router.replace(
+				reviewPending
+					? listHref
+					: url(`/logistics/${encodeURIComponent(saved.id)}`),
+			);
 		} catch (cause) {
 			const message =
 				cause instanceof Error ? cause.message : "保存失败，请重试";
@@ -533,7 +538,7 @@ function LogisticsCreateForm({
 							role="status"
 							size="sm"
 							busy={busy}
-							tone={incomplete ? "neutral" : "success"}
+							color={incomplete ? undefined : "var(--color-primary)"}
 							label={busy ? "正在提交…" : incomplete || readyLabel}
 						/>
 						<div className="ml-auto flex flex-wrap justify-end gap-2">

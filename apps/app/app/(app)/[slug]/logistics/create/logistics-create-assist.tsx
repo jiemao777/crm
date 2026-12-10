@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@crm/ui/components/badge";
 import { Button } from "@crm/ui/components/button";
 import { CardPanel, CardTitle } from "@crm/ui/components/card";
 import {
@@ -13,7 +14,6 @@ import {
 	DialogTrigger,
 } from "@crm/ui/components/dialog";
 import { Field, FieldLabel } from "@crm/ui/components/field";
-import { StatusBadge } from "@crm/ui/components/status-badge";
 import { Textarea } from "@crm/ui/components/textarea";
 import { useQueries } from "@tanstack/react-query";
 import { CheckCircle2, Circle, ExternalLink, Sparkles } from "lucide-react";
@@ -56,9 +56,9 @@ export function LogisticsPaste({
 
 	return (
 		<Dialog open={open} onOpenChange={changeOpen}>
-			<div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success/25 bg-success/5 px-4 py-3">
+			<div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 px-4 py-3">
 				<div className="flex items-center gap-3">
-					<span className="grid size-8 shrink-0 place-items-center rounded-md bg-success text-success-foreground">
+					<span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
 						<Sparkles className="size-4" aria-hidden="true" />
 					</span>
 					<div>
@@ -71,7 +71,12 @@ export function LogisticsPaste({
 					</div>
 				</div>
 				<DialogTrigger asChild>
-					<Button type="button" size="sm" variant="outline" disabled={disabled}>
+					<Button
+						type="button"
+						size="sm"
+						variant="outline-primary"
+						disabled={disabled}
+					>
 						智能识别填入
 					</Button>
 				</DialogTrigger>
@@ -233,8 +238,11 @@ function DuplicateCheck({
 				</div>
 			) : (
 				!failed && (
-					<div className="flex items-center gap-2 rounded-md border border-success/25 bg-success/10 p-3 text-success text-xs">
-						<CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />{" "}
+					<div className="flex items-center gap-2 rounded-md border border-primary/25 bg-primary/10 p-3 text-foreground text-xs">
+						<CheckCircle2
+							className="size-4 shrink-0 text-primary"
+							aria-hidden="true"
+						/>{" "}
 						未检索到重名或相似档案
 					</div>
 				)
@@ -346,12 +354,12 @@ export function LogisticsCreateSidebar({
 			<SupportCard
 				title="业务就绪检查"
 				badge={
-					<StatusBadge
-						tone="success"
+					<Badge
+						variant="tag"
 						aria-label={`已就绪 ${readiness.total} 项，共 3 项`}
 					>
 						{readiness.total} / 3
-					</StatusBadge>
+					</Badge>
 				}
 			>
 				<ul className="grid gap-2.5 text-sm">
@@ -359,7 +367,7 @@ export function LogisticsCreateSidebar({
 						<li key={label} className="flex items-start gap-2">
 							{done ? (
 								<CheckCircle2
-									className="mt-0.5 size-4 shrink-0 text-success"
+									className="mt-0.5 size-4 shrink-0 text-primary"
 									aria-hidden="true"
 								/>
 							) : (

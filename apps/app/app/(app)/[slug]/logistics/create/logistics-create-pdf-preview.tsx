@@ -127,7 +127,7 @@ function LocalPdfPage({
 				hidden={status !== "ready"}
 				aria-label={`${name}，第 ${pageNumber} 页`}
 				role="img"
-				className="mx-auto h-auto max-w-full bg-white"
+				className="mx-auto h-auto max-w-full bg-card"
 			/>
 		</div>
 	);
