@@ -1,4 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
+import { imapTransientConnectionReason } from "../mail/imap-connection";
 
 export type ImapVerificationStage = "connect" | "list" | "open";
 
@@ -10,6 +11,7 @@ export function imapVerificationError(
 	const field = (key: string) =>
 		error && typeof error === "object" ? Reflect.get(error, key) : undefined;
 	const code = field("code");
+	const networkReason = imapTransientConnectionReason(code);
 	const response = field("responseText");
 	const text = typeof response === "string" ? response : "";
 	let message: string;
@@ -26,16 +28,11 @@ export function imapVerificationError(
 	) {
 		message =
 			"IMAP 登录被拒绝。请核对完整邮箱地址、应用专用密码和数据中心，并确认邮箱已开启 IMAP；这不一定是密码错误。";
-	} else if (code === "ETIMEDOUT" || code === "ETIMEOUT") {
+	} else if (networkReason === "network_timeout") {
 		message = "连接 IMAP 服务器超时。请检查服务器地址、端口及网络后重试。";
 	} else if (
-		[
-			"ENOTFOUND",
-			"EAI_AGAIN",
-			"ECONNREFUSED",
-			"ECONNRESET",
-			"ESOCKET",
-		].includes(String(code))
+		networkReason === "network_error" ||
+		["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ESOCKET"].includes(String(code))
 	) {
 		message =
 			"无法连接 IMAP 服务器。请检查服务器地址、端口、加密方式及网络后重试。";

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import {
 	type Db,
 	EmailDirection,
@@ -15,6 +16,10 @@ import { withAccess } from "../access/access-context";
 import { InjectDatabase } from "../database/database.constants";
 import { normaliseMessageId, stripQuotedHistory } from "../google/mime";
 import type { Participant } from "../google/participants";
+import {
+	IMAP_GREETING_TIMEOUT_MS,
+	imapTransientConnectionReason,
+} from "../mail/imap-connection";
 import { isAutomaticMail, mailReturnPath } from "../mail/mail-header-flags";
 import {
 	type MailboxIngestionSession,
@@ -31,6 +36,7 @@ import { ZohoCredentialsService } from "./zoho-credentials.service";
 const MAX_MESSAGES_PER_TICK = 80;
 const MAX_MISSING_COPIES_PER_TICK = 200;
 const CONNECTION_TIMEOUT_MS = 20_000;
+const CONNECT_RETRY_DELAY_MS = 1_000;
 const SOCKET_TIMEOUT_MS = 120_000;
 const MAX_LITERAL_SIZE = 50 * 1024 * 1024;
 const SOURCE_CHUNK_BYTES = 2 * 1024 * 1024;
@@ -396,14 +402,30 @@ export class ZohoMailService {
 
 		try {
 			const password = this.credentials.decrypt(row.encryptedPassword);
-			client = this.client({
+			const input = {
 				email: row.email,
 				host: row.host,
 				port: row.port,
 				secure: row.secure,
 				password,
-			});
-			await client.connect();
+			};
+			client = this.client(input);
+			try {
+				await client.connect();
+			} catch (error) {
+				if (
+					isAuthenticationFailure(error) ||
+					!imapTransientConnectionReason(errorCode(error))
+				) {
+					throw error;
+				}
+				client.close();
+				client = null;
+				await delay(CONNECT_RETRY_DELAY_MS);
+				traceStep(trace, "connect");
+				client = this.client(input);
+				await client.connect();
+			}
 			const session = await this.ingestion.forMailbox({
 				source: "zoho",
 				userId: row.userId,
@@ -969,6 +991,7 @@ export class ZohoMailService {
 			auth: { user: input.email, pass: input.password },
 			disableAutoIdle: true,
 			connectionTimeout: CONNECTION_TIMEOUT_MS,
+			greetingTimeout: IMAP_GREETING_TIMEOUT_MS,
 			socketTimeout: SOCKET_TIMEOUT_MS,
 			maxLiteralSize: MAX_LITERAL_SIZE,
 			logger: false,
@@ -1078,17 +1101,11 @@ export class ZohoMailService {
 		trace?: SyncTrace,
 	): Promise<ZohoSyncOutcome> {
 		const reason = error instanceof Error ? error.message : String(error);
-		const reconnect =
-			(error instanceof Error &&
-				error.constructor.name === "AuthenticationFailure") ||
-			(typeof error === "object" &&
-				error !== null &&
-				"authenticationFailed" in error &&
-				error.authenticationFailed === true) ||
-			/auth(?:entication)? failed|invalid credentials|login failed/i.test(
-				reason,
-			);
-		const safe = safeReason(reason);
+		const reconnect = isAuthenticationFailure(error);
+		const reasonCode = reconnect
+			? "authentication_failed"
+			: failureReasonCode(error, reason);
+		const safe = safeReason(reason, reasonCode);
 		const failed = {
 			where: { id: row.id },
 			data: {
@@ -1117,7 +1134,7 @@ export class ZohoMailService {
 				: {}),
 			errorName: error instanceof Error ? error.constructor.name : typeof error,
 			errorCode: errorCode(error),
-			reasonCode: failureReasonCode(error, reason),
+			reasonCode,
 		});
 		return {
 			userId: row.userId,
@@ -1209,6 +1226,22 @@ function errorCode(error: unknown): string | null {
 		: null;
 }
 
+function isAuthenticationFailure(error: unknown): boolean {
+	return (
+		(error instanceof Error &&
+			error.constructor.name === "AuthenticationFailure") ||
+		(typeof error === "object" &&
+			error !== null &&
+			(("authenticationFailed" in error &&
+				error.authenticationFailed === true) ||
+				("serverResponseCode" in error &&
+					error.serverResponseCode === "AUTHENTICATIONFAILED"))) ||
+		/auth(?:entication)? failed|invalid credentials|login failed|invalid password|wrong password/i.test(
+			error instanceof Error ? error.message : String(error),
+		)
+	);
+}
+
 const FAILURE_REASON_CODE = /^[a-z][a-z0-9_]{0,39}$/;
 
 function failureReasonCode(error: unknown, reason: string): string {
@@ -1225,27 +1258,26 @@ function failureReasonCode(error: unknown, reason: string): string {
 		return "incomplete_batch";
 	if (/incomplete(?: message)? source/i.test(reason))
 		return "incomplete_source";
-	if (
-		/auth(?:entication)? failed|invalid credentials|login failed/i.test(reason)
-	)
-		return "authentication_failed";
 	if (/uid search|imap search|search failed/i.test(reason))
 		return "imap_search_failed";
-	if (errorCode(error) === "ETIMEDOUT" || /timed? out|timeout/i.test(reason))
-		return "network_timeout";
+	const networkReason = imapTransientConnectionReason(errorCode(error));
+	if (networkReason) return networkReason;
+	if (/timed? out|timeout/i.test(reason)) return "network_timeout";
 	if (/socket|network|connect|econn|enotfound|eai_again|epipe/i.test(reason))
 		return "network_error";
 	return "unknown";
 }
 
-function safeReason(value: string): string {
+function safeReason(value: string, reasonCode: string): string {
 	if (/incomplete|missing source|unparsed|UIDVALIDITY|continuity/i.test(value))
 		return "A message is incomplete or mailbox identity changed. Sync is paused without advancing the cursor; inspect the original mailbox before retrying.";
-	if (
-		/auth(?:entication)? failed|invalid credentials|login failed/i.test(value)
-	) {
+	if (reasonCode === "authentication_failed") {
 		return "Zoho Mail rejected the app password. Reconnect with a new app password.";
 	}
+	if (reasonCode === "network_timeout")
+		return "连接 IMAP 服务器超时。请稍后重试。";
+	if (reasonCode === "network_error")
+		return "IMAP 连接出现网络错误。请检查服务器地址、端口及网络后重试。";
 	if (/timed? out|connect|socket|network|enotfound|econn/i.test(value)) {
 		return "Zoho Mail could not be reached. Verify the selected region and try again.";
 	}

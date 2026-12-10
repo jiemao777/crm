@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
 import { ImapFlow } from "imapflow";
+import { IMAP_GREETING_TIMEOUT_MS } from "../mail/imap-connection";
 import { MAX_ENCODED_MESSAGE_BYTES } from "../zoho/mail-mime";
 import {
 	PROVIDER_DRAFT_REVISION,
 	providerDraftMessageId,
 } from "./provider-draft-content";
+
+const DRAFT_CONNECT_DEADLINE_MS = 65_000;
+const DRAFT_SOCKET_TIMEOUT_MS = IMAP_GREETING_TIMEOUT_MS + 5_000;
+const DRAFT_OPERATION_DEADLINE_MS = 25_000;
 
 export type ProviderDraftEntry = {
 	key: string;
@@ -159,13 +164,16 @@ export async function withProviderDraftMailbox<T>(
 		logger: false,
 		disableAutoIdle: true,
 		connectionTimeout: 8_000,
-		socketTimeout: 12_000,
+		greetingTimeout: IMAP_GREETING_TIMEOUT_MS,
+		socketTimeout: DRAFT_SOCKET_TIMEOUT_MS,
 		maxLiteralSize: MAX_ENCODED_MESSAGE_BYTES,
 	});
 	client.on("error", () => undefined);
-	const timer = setTimeout(() => client.close(), 25_000);
+	let timer = setTimeout(() => client.close(), DRAFT_CONNECT_DEADLINE_MS);
 	try {
 		await client.connect();
+		clearTimeout(timer);
+		timer = setTimeout(() => client.close(), DRAFT_OPERATION_DEADLINE_MS);
 		const folder = providerDraftFolder(await client.list());
 		if (!folder) throw new Error("No draft folder on the provider");
 		const lock = await client.getMailboxLock(folder.path, { readOnly });

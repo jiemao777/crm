@@ -1,5 +1,10 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { Db, ZohoMailboxFolderModel, ZohoMailboxModel } from "@crm/db";
+import {
+	type Db,
+	GoogleSyncStatus,
+	type ZohoMailboxFolderModel,
+	type ZohoMailboxModel,
+} from "@crm/db";
 import type { ImapFlow } from "imapflow";
 import type {
 	MailboxIngestionSession,
@@ -10,6 +15,158 @@ import type { ZohoCredentialsService } from "../src/zoho/zoho-credentials.servic
 import { ZohoMailService } from "../src/zoho/zoho-mail.service";
 
 const SOURCE_CHUNK_BYTES = 2 * 1024 * 1024;
+
+it("allows up to 45 seconds for the IMAP server greeting", () => {
+	const service = new ZohoMailService(
+		{} as Db,
+		{} as ZohoCredentialsService,
+		{} as MailIngestionService,
+	);
+	const client: ImapFlow = Reflect.get(service, "client").call(service, {
+		email: "owner@example.test",
+		host: "imap.example.test",
+		password: "private-test-password",
+	});
+	try {
+		expect(Reflect.get(client, "options").greetingTimeout).toBe(45_000);
+	} finally {
+		client.close();
+	}
+});
+
+function syncHarness(...connectErrors: Error[]) {
+	const row: ZohoMailboxModel & { folders: ZohoMailboxFolderModel[] } = {
+		id: "mailbox",
+		userId: "owner",
+		email: "owner@example.test",
+		host: "imap.263.net",
+		port: 993,
+		secure: true,
+		encryptedPassword: "encrypted",
+		status: GoogleSyncStatus.IDLE,
+		lastSyncedAt: null,
+		lastError: null,
+		retryAfter: null,
+		autoCreate: false,
+		createdAt: new Date(0),
+		updatedAt: new Date(0),
+		folders: [],
+	};
+	const update = mock(async () => ({}));
+	const forMailbox = mock(async () => ({}));
+	const service = new ZohoMailService(
+		{
+			mailboxAccount: { update, updateMany: async () => ({ count: 1 }) },
+		} as unknown as Db,
+		{
+			isConfigured: () => true,
+			decrypt: () => "private-test-password",
+		} as unknown as ZohoCredentialsService,
+		{ forMailbox } as unknown as MailIngestionService,
+	);
+	const warn = mock(() => {});
+	Reflect.get(service, "logger").warn = warn;
+	const events: string[] = [];
+	let attempts = 0;
+	Reflect.set(service, "client", () => {
+		const attempt = ++attempts;
+		return {
+			connect: async () => {
+				events.push(`connect ${attempt}`);
+				const error = connectErrors[attempt - 1];
+				if (error) throw error;
+			},
+			close: () => events.push(`close ${attempt}`),
+		};
+	});
+	return {
+		run: () => service.sync(row, row.id),
+		update,
+		forMailbox,
+		warn,
+		events,
+	};
+}
+
+it("closes the first IMAP client before retrying a greeting timeout", async () => {
+	const { run, events, forMailbox, update } = syncHarness(
+		Object.assign(
+			new Error("Failed to receive greeting from server in required time"),
+			{
+				code: "GREETING_TIMEOUT",
+			},
+		),
+	);
+	expect(await run()).toMatchObject({ status: "synced", messagesWritten: 0 });
+	expect(events).toEqual(["connect 1", "close 1", "connect 2", "close 2"]);
+	expect(forMailbox).toHaveBeenCalledTimes(1);
+	expect(update).toHaveBeenCalledTimes(1);
+	expect(update).toHaveBeenCalledWith(
+		expect.objectContaining({
+			data: expect.objectContaining({
+				status: GoogleSyncStatus.IDLE,
+				lastError: null,
+			}),
+		}),
+	);
+});
+
+it("does not retry an IMAP authentication failure", async () => {
+	const { run, events, forMailbox, update } = syncHarness(
+		Object.assign(new Error("Login failed"), {
+			authenticationFailed: true,
+			code: "ETIMEOUT",
+		}),
+	);
+	expect(await run()).toMatchObject({ status: "reconnect" });
+	expect(events).toEqual(["connect 1", "close 1"]);
+	expect(forMailbox).not.toHaveBeenCalled();
+	expect(update).toHaveBeenCalledWith(
+		expect.objectContaining({
+			data: expect.objectContaining({
+				status: GoogleSyncStatus.NEEDS_RECONNECT,
+			}),
+		}),
+	);
+});
+
+it("does not reconnect when an error occurs after IMAP connect succeeds", async () => {
+	const { run, events, forMailbox, warn } = syncHarness();
+	forMailbox.mockRejectedValueOnce(
+		Object.assign(new Error("Socket timeout"), { code: "ETIMEOUT" }),
+	);
+	expect(await run()).toMatchObject({ status: "failed" });
+	expect(events).toEqual(["connect 1", "close 1"]);
+	expect(warn).toHaveBeenCalledWith(
+		expect.objectContaining({ reasonCode: "network_timeout" }),
+	);
+});
+
+it.each([
+	["GREETING_TIMEOUT", "network_timeout", "连接 IMAP 服务器超时"],
+	["ClosedAfterConnectTLS", "network_error", "IMAP 连接出现网络错误"],
+])(
+	"classifies %s as %s after the single IMAP connect retry fails",
+	async (code, reasonCode, safeMessage) => {
+		const error = Object.assign(new Error("IMAP command failed"), { code });
+		const { run, events, forMailbox, update, warn } = syncHarness(error, error);
+		expect(await run()).toMatchObject({
+			status: "failed",
+			reason: expect.stringContaining(safeMessage),
+		});
+		expect(warn).toHaveBeenCalledWith(
+			expect.objectContaining({ step: "connect", errorCode: code, reasonCode }),
+		);
+		expect(events).toEqual(["connect 1", "close 1", "connect 2", "close 2"]);
+		expect(forMailbox).not.toHaveBeenCalled();
+		expect(update).toHaveBeenCalledTimes(1);
+		expect(update).toHaveBeenCalledWith(
+			expect.objectContaining({
+				data: expect.objectContaining({ status: GoogleSyncStatus.FAILED }),
+			}),
+		);
+	},
+);
 
 it("contains post-connect IMAP transport errors without leaking credentials", () => {
 	const service = new ZohoMailService(

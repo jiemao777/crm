@@ -64,6 +64,16 @@ for (const scenario of [
 		properties: { code: "ETIMEDOUT" },
 		expected: "连接 IMAP 服务器超时",
 	},
+	{
+		stage: "connect",
+		properties: { code: "GREETING_TIMEOUT" },
+		expected: "连接 IMAP 服务器超时",
+	},
+	{
+		stage: "connect",
+		properties: { code: "ClosedAfterConnectTLS" },
+		expected: "无法连接 IMAP 服务器",
+	},
 	{ stage: "list", properties: {}, expected: "读取 IMAP 文件夹列表失败" },
 	{ stage: "mailboxOpen", properties: {}, expected: "读取 IMAP 文件夹失败" },
 ]) {
