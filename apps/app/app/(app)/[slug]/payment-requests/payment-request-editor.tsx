@@ -869,7 +869,7 @@ function SelectedOrders({
 	if (!rows.length) return null;
 	const totals = linkedContractTotals(rows);
 	return (
-		<div className="min-w-0 rounded-lg border border-primary/30 bg-primary/5">
+		<div className="min-w-0 rounded-lg border border-primary/25 bg-primary/5">
 			<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-primary/20 px-3 py-2 font-medium text-sm">
 				<span>已关联合同（{rows.length} 张）</span>
 				<div className="flex flex-wrap items-baseline gap-x-2">
@@ -943,7 +943,7 @@ function SalesResults({
 			<div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-muted-foreground text-xs">
 				<span>{rows.length} 条结果</span>
 				{hasMore ? (
-					<span className="text-amber-700 dark:text-amber-400">
+					<span className="font-medium text-foreground">
 						只显示前 {rows.length} 条，可输入更具体的关键词
 					</span>
 				) : null}

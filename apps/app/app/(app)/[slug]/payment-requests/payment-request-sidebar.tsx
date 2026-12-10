@@ -88,7 +88,7 @@ export function PaymentRequestSidebar({
 						</Badge>
 					</div>
 					<dl className="grid min-w-0 gap-2 text-sm">
-						<div className="mb-1 grid min-w-0 gap-1 rounded-md border border-success/25 bg-success/10 p-3 text-success">
+						<div className="mb-1 grid min-w-0 gap-1 rounded-md border border-primary/25 bg-primary/5 p-3 text-primary">
 							<dt className="text-xs">本次付款金额（{currency}）</dt>
 							<dd className="break-all font-mono font-semibold text-xl tabular-nums">
 								{/^\d+(\.\d+)?$/.test(amount)
