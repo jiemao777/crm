@@ -12,6 +12,7 @@ import { env } from "./env";
 import { ensureWorkspaceMembership } from "./organization";
 import { SYNC_SCOPES } from "./scopes";
 import { notifySignedIn } from "./signed-in";
+import { revokeOtherSessions } from "./single-session";
 import {
 	hasSignInAllowList,
 	isWorkspaceEmail,
@@ -59,8 +60,7 @@ export const auth = betterAuth({
 		expiresIn: 60 * 60 * 24 * 7,
 		updateAge: 60 * 60 * 24,
 		cookieCache: {
-			enabled: true,
-			maxAge: 5 * 60,
+			enabled: false,
 		},
 	},
 
@@ -198,6 +198,7 @@ export const auth = betterAuth({
 				},
 
 				after: async (session) => {
+					await revokeOtherSessions(db, session.userId, session.id);
 					const user = await db.user.findUnique({
 						where: { id: session.userId },
 						select: { id: true, email: true },
