@@ -1,6 +1,8 @@
 "use client";
 
+import { Badge } from "@crm/ui/components/badge";
 import { Button } from "@crm/ui/components/button";
+import { CardPanel } from "@crm/ui/components/card";
 import {
 	Field,
 	FieldDescription,
@@ -10,6 +12,7 @@ import {
 import { Input } from "@crm/ui/components/input";
 import { Textarea } from "@crm/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Circle, CircleCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
 	type ReactNode,
@@ -17,6 +20,7 @@ import {
 	useId,
 	useRef,
 	useState,
+	useTransition,
 } from "react";
 import { toast } from "sonner";
 import {
@@ -44,6 +48,13 @@ import { useTRPC } from "@/lib/trpc/client";
 import type { RouterOutputs } from "@/lib/trpc/types";
 import { useWorkspaceUrl } from "@/lib/use-workspace-url";
 import { PurchaseSelect } from "../purchase-orders/purchase-ui";
+import { PaymentRequestAttachment } from "./payment-request-attachment";
+import {
+	linkedContractTotals,
+	paymentAmountPattern,
+	paymentRequestReadiness,
+} from "./payment-request-create-state";
+import { PaymentRequestSidebar } from "./payment-request-sidebar";
 
 type Detail = RouterOutputs["paymentRequests"]["detail"];
 type Options = RouterOutputs["paymentRequests"]["options"];
@@ -85,22 +96,29 @@ export async function uploadPaymentRequestDocument(id: string, file: File) {
 function Section({
 	title,
 	description,
+	action,
 	children,
 }: {
 	title: string;
 	description?: ReactNode;
+	action?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
-		<section className="flex min-w-0 flex-col rounded-lg border bg-card">
-			<header className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-4 py-3">
-				<h2 className="font-semibold text-base">{title}</h2>
-				{description ? (
-					<p className="text-muted-foreground text-xs">{description}</p>
-				) : null}
-			</header>
-			<div className="flex min-w-0 flex-col gap-4 p-4">{children}</div>
-		</section>
+		<CardPanel size="auto">
+			<section className="min-w-0">
+				<header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+					<div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+						<h2 className="font-semibold text-base">{title}</h2>
+						{description ? (
+							<p className="text-muted-foreground text-xs">{description}</p>
+						) : null}
+					</div>
+					{action}
+				</header>
+				<div className="flex min-w-0 flex-col gap-4 p-4">{children}</div>
+			</section>
+		</CardPanel>
 	);
 }
 
@@ -164,21 +182,6 @@ function Label({
 	);
 }
 
-function SummaryRow({
-	label,
-	children,
-}: {
-	label: string;
-	children: ReactNode;
-}) {
-	return (
-		<div className="flex min-w-0 items-baseline justify-between gap-3">
-			<dt className="shrink-0 text-muted-foreground">{label}</dt>
-			<dd className="min-w-0 truncate text-right">{children}</dd>
-		</div>
-	);
-}
-
 export function PaymentRequestEditor({
 	defaultApplyDate,
 	request,
@@ -197,6 +200,7 @@ export function PaymentRequestEditor({
 	const formId = useId();
 	const formRef = useRef<HTMLFormElement>(null);
 	const save = useMutation(trpc.paymentRequests.save.mutationOptions());
+	const [saving, startSaving] = useTransition();
 	const printing = usePaymentPrint();
 	const [kind, setKind] = useState<PaymentRequestKind>(
 		request?.kind ?? "OTHER",
@@ -247,6 +251,7 @@ export function PaymentRequestEditor({
 	const [payeeOpen, setPayeeOpen] = useState(false);
 	const [purchaseQuery, setPurchaseQuery] = useState("");
 	const [salesQuery, setSalesQuery] = useState("");
+	const [browseContracts, setBrowseContracts] = useState(false);
 	const [file, setFile] = useState<File | null>(null);
 	const [message, setMessage] = useState("");
 	const [amount, setAmount] = useState(request?.amount ?? "");
@@ -318,6 +323,10 @@ export function PaymentRequestEditor({
 			? [{ value: request.approver.id, label: request.approver.name }]
 			: []),
 	];
+	const approverName =
+		approverChoices.find(
+			(row) => row.value === approverId && row.value !== "none",
+		)?.label ?? null;
 	const ownerChoices = [
 		...members.map((row) => ({ value: row.id, label: row.name })),
 		...(request?.owner && !members.some((row) => row.id === request.owner?.id)
@@ -349,10 +358,7 @@ export function PaymentRequestEditor({
 			amount: (field("amount") ?? "").replace(/,/g, ""),
 			reason: field("reason"),
 			notes: field("notes"),
-			approverName:
-				approverChoices.find(
-					(row) => row.value === approverId && row.value !== "none",
-				)?.label ?? null,
+			approverName,
 		};
 	}
 
@@ -416,25 +422,41 @@ export function PaymentRequestEditor({
 	}
 
 	const plainAmount = amount.replace(/,/g, "").trim();
+	const checks = paymentRequestReadiness({
+		payee,
+		currency,
+		amount,
+		applyDate,
+		contractCount: orders.length,
+		hasPurchase: purchase !== null,
+		hasAttachment: Boolean(file || request?.documents.length),
+	});
+	const RequiredStatusIcon = checks.required ? CircleCheck : Circle;
 
 	return (
 		<form
 			id={formId}
 			ref={formRef}
+			className="flex min-w-0 flex-1 flex-col"
 			onSubmit={(event) => {
 				event.preventDefault();
-				if (!save.isPending) void submit(new FormData(event.currentTarget));
+				if (saving) return;
+				const form = new FormData(event.currentTarget);
+				startSaving(() => submit(form));
 			}}
 		>
 			<FieldSet
 				variant="editor"
-				disabled={save.isPending}
-				className="grid min-w-0 max-w-[88rem] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]"
+				disabled={saving}
+				className="mx-auto grid w-full min-w-0 max-w-[1120px] flex-1 content-start items-start gap-5 pb-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
 			>
 				<div className="flex min-w-0 flex-col gap-4">
-					<Section title="付款信息">
-						<div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
-							<div className="min-w-0 md:col-span-2">
+					<Section
+						title="付款信息"
+						description="收款单位、货币与付款金额为必填"
+					>
+						<div className="grid min-w-0 gap-4 sm:grid-cols-3">
+							<div className="min-w-0 sm:col-span-2">
 								<FreeCombo
 									label={<Label required>收款单位</Label>}
 									name="payee"
@@ -460,7 +482,8 @@ export function PaymentRequestEditor({
 										);
 										setSupplierId(row?.supplierId ?? null);
 									}}
-									placeholder="模糊搜索供应商、客户、物流或历史收款单位，也可手填"
+									placeholder="搜索或手填收款单位"
+									hint="支持搜索供应商、客户、物流和历史收款单位。"
 								/>
 							</div>
 							<PurchaseSelect<PaymentRequestKind>
@@ -498,7 +521,7 @@ export function PaymentRequestEditor({
 									value={amount}
 									onChange={(event) => setAmount(event.target.value)}
 									required
-									pattern="^[\d,]{1,20}(\.\d{1,4})?$"
+									pattern={paymentAmountPattern.source}
 									aria-describedby={
 										purchase ? `${formId}-amount-help` : undefined
 									}
@@ -528,7 +551,15 @@ export function PaymentRequestEditor({
 						</Field>
 					</Section>
 
-					<Section title="关联合同">
+					<Section
+						title="关联合同"
+						description="可关联多张已审核的销售合同"
+						action={
+							orders.length ? (
+								<Badge variant="tag">已关联 {orders.length} 张</Badge>
+							) : null
+						}
+					>
 						<div className="flex min-w-0 flex-col gap-3">
 							<Field>
 								<FieldLabel htmlFor={`${formId}-sales`}>
@@ -545,11 +576,7 @@ export function PaymentRequestEditor({
 											event.preventDefault();
 									}}
 									placeholder="输入合同号（如 SC2605004）或客户名"
-									aria-describedby={`${formId}-sales-help`}
 								/>
-								<FieldDescription id={`${formId}-sales-help`}>
-									可关联多张已审核的销售合同
-								</FieldDescription>
 							</Field>
 							<SelectedOrders
 								rows={orders}
@@ -557,33 +584,46 @@ export function PaymentRequestEditor({
 									setOrders((current) => current.filter((row) => row.id !== id))
 								}
 							/>
-							<SalesResults
-								rows={salesLookup.data?.salesOrders ?? []}
-								loading={
-									deferredSales !== salesKeyword || salesLookup.isPending
-								}
-								error={deferredSales === salesKeyword && salesLookup.isError}
-								hasMore={salesLookup.data?.hasMoreSalesOrders ?? false}
-								selected={orders}
-								onToggle={(row) =>
-									setOrders((current) =>
-										current.some((item) => item.id === row.id)
-											? current.filter((item) => item.id !== row.id)
-											: current.length >= MAX_LINKED_CONTRACTS
-												? current
-												: [
-														...current,
-														{
-															id: row.id,
-															number: row.contractNumber,
-															company: row.company.name,
-															currency: row.currency,
-															amount: row.totalAmount,
-														},
-													],
-									)
-								}
-							/>
+							{!salesKeyword ? (
+								<Button
+									type="button"
+									size="sm"
+									variant="outline"
+									aria-expanded={browseContracts}
+									onClick={() => setBrowseContracts((open) => !open)}
+								>
+									{browseContracts ? "收起可关联合同" : "浏览可关联合同"}
+								</Button>
+							) : null}
+							{salesKeyword || browseContracts ? (
+								<SalesResults
+									rows={salesLookup.data?.salesOrders ?? []}
+									loading={
+										deferredSales !== salesKeyword || salesLookup.isPending
+									}
+									error={deferredSales === salesKeyword && salesLookup.isError}
+									hasMore={salesLookup.data?.hasMoreSalesOrders ?? false}
+									selected={orders}
+									onToggle={(row) =>
+										setOrders((current) =>
+											current.some((item) => item.id === row.id)
+												? current.filter((item) => item.id !== row.id)
+												: current.length >= MAX_LINKED_CONTRACTS
+													? current
+													: [
+															...current,
+															{
+																id: row.id,
+																number: row.contractNumber,
+																company: row.company.name,
+																currency: row.currency,
+																amount: row.totalAmount,
+															},
+														],
+										)
+									}
+								/>
+							) : null}
 						</div>
 						<details
 							className="min-w-0 border-t pt-3"
@@ -595,6 +635,9 @@ export function PaymentRequestEditor({
 						>
 							<summary className="cursor-pointer text-muted-foreground text-sm">
 								采购单与其他事项
+								<span className="ml-2">
+									<Badge variant="outline">选填</Badge>
+								</span>
 							</summary>
 							<div className="mt-3 grid min-w-0 gap-4 md:grid-cols-2">
 								<FinanceLookup
@@ -672,8 +715,11 @@ export function PaymentRequestEditor({
 						</details>
 					</Section>
 
-					<Section title="申请与审核">
-						<div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
+					<Section
+						title="申请与审核"
+						description="提交审批时会重新校验审核人资格"
+					>
+						<div className="grid min-w-0 gap-4 sm:grid-cols-2">
 							{data?.canChangeOwner ? (
 								<PurchaseSelect<string>
 									label="申请人"
@@ -723,76 +769,72 @@ export function PaymentRequestEditor({
 						</div>
 						<p className="text-muted-foreground text-xs">
 							{data?.canChangeOwner
-								? "申请人即这张单的负责人；"
-								: "申请人默认是建单人，仅所有者或管理员可修改；"}
-							提交审批时会重新校验审核人资格。
+								? "申请人即这张请款单的负责人。"
+								: "申请人默认是建单人，仅所有者或管理员可修改。"}
 						</p>
 					</Section>
 
-					<Section title="备注与附件">
-						<div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-							<Field>
-								<FieldLabel htmlFor={`${formId}-notes`}>备注</FieldLabel>
-								<Textarea
-									id={`${formId}-notes`}
-									name="notes"
-									rows={3}
-									maxLength={5000}
-									defaultValue={request?.notes ?? ""}
-								/>
-							</Field>
-							<Field>
-								<FieldLabel htmlFor={`${formId}-file`}>附件</FieldLabel>
-								<Input
-									id={`${formId}-file`}
-									type="file"
-									onChange={(event) =>
-										setFile(event.currentTarget.files?.[0] ?? null)
-									}
-									aria-describedby={`${formId}-file-help`}
-								/>
-								<FieldDescription id={`${formId}-file-help`}>
-									保存时上传 1 个文件，更多附件可在详情页添加
-								</FieldDescription>
-							</Field>
-						</div>
+					<Section title="备注与附件" description="更多附件可在详情页添加">
+						<Field>
+							<FieldLabel htmlFor={`${formId}-notes`}>备注</FieldLabel>
+							<Textarea
+								id={`${formId}-notes`}
+								name="notes"
+								rows={3}
+								maxLength={5000}
+								defaultValue={request?.notes ?? ""}
+							/>
+						</Field>
+						<PaymentRequestAttachment
+							file={file}
+							onChange={setFile}
+							disabled={saving}
+						/>
 					</Section>
 				</div>
 
-				<aside className="flex min-w-0 flex-col rounded-lg border bg-card lg:sticky lg:top-4">
-					<header className="border-b px-4 py-3">
-						<h2 className="font-semibold text-base">请款摘要</h2>
-					</header>
-					<dl className="flex min-w-0 flex-col gap-2.5 p-4 text-sm">
-						<SummaryRow label="编号">
-							{request?.requestNumber ?? (
-								<span className="text-muted-foreground">保存后生成</span>
-							)}
-						</SummaryRow>
-						<SummaryRow label="收款单位">{payee.trim() || "—"}</SummaryRow>
-						<SummaryRow label="要求付款">{dueDate || "—"}</SummaryRow>
-						<SummaryRow label="关联合同">
-							{orders.length ? `${orders.length} 张` : "—"}
-						</SummaryRow>
-						<div className="mt-1 flex min-w-0 flex-col gap-1 border-t pt-3">
-							<dt className="text-muted-foreground">付款金额</dt>
-							<dd className="break-all font-mono font-semibold text-xl tabular-nums">
-								{/^\d+(\.\d+)?$/.test(plainAmount)
-									? money(plainAmount, currency)
-									: `${currency} —`}
-							</dd>
-						</div>
-					</dl>
-					<div className="flex min-w-0 flex-col gap-2 border-t p-4">
-						{message ? <FinanceError message={message} /> : null}
-						<Button type="submit" className="w-full" disabled={save.isPending}>
-							{save.isPending ? "正在保存" : "保存"}
-						</Button>
-						<div className="grid grid-cols-2 gap-2">
+				<PaymentRequestSidebar
+					request={request}
+					amount={plainAmount}
+					currency={currency}
+					payee={payee.trim()}
+					dueDate={dueDate}
+					contractCount={orders.length}
+					approverName={approverName}
+					checks={checks}
+				/>
+			</FieldSet>
+			<footer className="sticky -bottom-4 z-10 -mx-4 -mb-4 border-t bg-card px-4 py-3">
+				<div className="mx-auto grid w-full max-w-[1120px] gap-2">
+					{message ? <FinanceError message={message} /> : null}
+					<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+						<p
+							role="status"
+							className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs"
+						>
+							<RequiredStatusIcon
+								aria-hidden
+								className={checks.required ? "size-4 text-primary" : "size-4"}
+							/>
+							<span>{checks.required ? "必填项已就绪" : "必填项待补齐"}</span>
+							<span>· 已关联 {orders.length} 张合同</span>
+							<span>· 未保存也可打印预览</span>
+						</p>
+						<div className="ml-auto flex flex-wrap justify-end gap-2">
 							<Button
 								type="button"
 								variant="outline"
-								disabled={save.isPending}
+								size="sm"
+								disabled={saving}
+								onClick={() => (onCancel ? onCancel() : router.back())}
+							>
+								取消
+							</Button>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={saving}
 								onClick={() => {
 									const next = snapshot();
 									if (!next.amount) {
@@ -805,21 +847,13 @@ export function PaymentRequestEditor({
 							>
 								打印 / 预览
 							</Button>
-							<Button
-								type="button"
-								variant="outline"
-								disabled={save.isPending}
-								onClick={() => (onCancel ? onCancel() : router.back())}
-							>
-								取消
+							<Button type="submit" size="sm" disabled={saving}>
+								{saving ? "正在保存" : "保存请款单"}
 							</Button>
 						</div>
-						<p className="text-muted-foreground text-xs">
-							未保存也能打印当前填写内容，编号在保存后生成。
-						</p>
 					</div>
-				</aside>
-			</FieldSet>
+				</div>
+			</footer>
 			<PaymentPrintSheet data={printing.data} />
 		</form>
 	);
@@ -833,10 +867,22 @@ function SelectedOrders({
 	onRemove: (id: string) => void;
 }) {
 	if (!rows.length) return null;
+	const totals = linkedContractTotals(rows);
 	return (
 		<div className="min-w-0 rounded-lg border border-primary/30 bg-primary/5">
-			<div className="border-b border-primary/20 px-3 py-2 font-medium text-sm">
-				已关联 {rows.length} 张
+			<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-primary/20 px-3 py-2 font-medium text-sm">
+				<span>已关联合同（{rows.length} 张）</span>
+				<div className="flex flex-wrap items-baseline gap-x-2">
+					<span>合同总额</span>
+					{totals.map(({ currency, amount }) => (
+						<span
+							key={currency}
+							className="break-all font-mono text-xs tabular-nums"
+						>
+							{money(amount, currency)}
+						</span>
+					))}
+				</div>
 			</div>
 			<ul className="divide-y divide-primary/10">
 				{rows.map((row) => (
