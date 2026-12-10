@@ -30,7 +30,9 @@ function FieldLegend({
 	className,
 	variant = "legend",
 	...props
-}: React.ComponentProps<"legend"> & { variant?: "legend" | "label" | "section" }) {
+}: React.ComponentProps<"legend"> & {
+	variant?: "legend" | "label" | "section";
+}) {
 	return (
 		<legend
 			data-slot="field-legend"
@@ -63,6 +65,8 @@ const fieldVariants = cva(
 	{
 		variants: {
 			orientation: {
+				setting:
+					"grid min-w-0 grid-cols-1 items-start gap-y-1.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-5 sm:[&>[data-slot=field-description]]:col-start-2 sm:[&>:first-child]:pt-1.5 [&>[data-slot=select-trigger]]:w-full [&>[data-slot=select-trigger]]:max-w-sm [&>[data-slot=input]]:max-w-sm",
 				vertical:
 					"flex-col *:w-full [&>.sr-only]:w-auto [&>[data-slot=button]:not(.w-full)]:w-fit",
 				horizontal:

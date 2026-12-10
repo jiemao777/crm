@@ -18,7 +18,7 @@ import { Button } from "@crm/ui/components/button";
 import {
 	Card,
 	CardContent,
-	CardDescription,
+	CardAction,
 	CardHeader,
 	CardTitle,
 } from "@crm/ui/components/card";
@@ -34,11 +34,18 @@ import {
 import { Input } from "@crm/ui/components/input";
 import { MailSettingSelect as SettingSelect } from "@crm/ui/components/mail-setting-select";
 import {
-	MailSettingsActions,
-	MailSettingsGrid,
+	MailSettingsSaveBar,
+	MailSettingRadio,
+	MailSettingsSection,
+	MailSettingsInlineFields,
 } from "@crm/ui/components/mail-settings-layout";
 import { Textarea } from "@crm/ui/components/textarea";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	replaceEqualDeep,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
@@ -226,6 +233,34 @@ function MailSettingsSession({
 		)
 			setAccessDenied(false);
 	}
+	const scopeControl = (
+		<SettingSelect
+			orientation="setting"
+			description={txt(
+				"个人默认设置适用于所有邮箱；单个邮箱只覆盖你修改的选项。",
+				"Personal defaults apply to every mailbox. A mailbox overrides only the options you change.",
+			)}
+			label={txt("设置范围", "Settings scope")}
+			value={current ? (accountId ?? "__all__") : "__all__"}
+			disabled={!current || preferences.isFetching || options.isFetching}
+			onChange={(value) =>
+				setAccountId(value === "__all__" ? undefined : value)
+			}
+			choices={[
+				{
+					value: "__all__",
+					label: txt(
+						"所有邮箱的个人默认值",
+						"Personal defaults for all mailboxes",
+					),
+				},
+				...(current?.options.accounts.map((account) => ({
+					value: account.id,
+					label: account.label || account.email,
+				})) ?? []),
+			]}
+		/>
+	);
 	return (
 		<FieldGroup>
 			<Card>
@@ -233,38 +268,18 @@ function MailSettingsSession({
 					<CardTitle>
 						{txt("个人邮件偏好", "Personal mail preferences")}
 					</CardTitle>
-					<CardDescription className="block">
-						{txt(
-							"个人默认设置适用于所有邮箱；单个邮箱只覆盖你修改的选项。",
-							"Personal defaults apply to every mailbox. A mailbox overrides only the options you change.",
-						)}
-					</CardDescription>
+					<CardAction>
+						<Button
+							variant="outline"
+							disabled={preferences.isFetching || options.isFetching}
+							onClick={() => void refresh()}
+						>
+							{txt("刷新邮件设置", "Refresh mail settings")}
+						</Button>
+					</CardAction>
 				</CardHeader>
 				<CardContent>
 					<FieldGroup>
-						<SettingSelect
-							label={txt("设置范围", "Settings scope")}
-							value={current ? (accountId ?? "__all__") : "__all__"}
-							disabled={
-								!current || preferences.isFetching || options.isFetching
-							}
-							onChange={(value) =>
-								setAccountId(value === "__all__" ? undefined : value)
-							}
-							choices={[
-								{
-									value: "__all__",
-									label: txt(
-										"所有邮箱的个人默认值",
-										"Personal defaults for all mailboxes",
-									),
-								},
-								...(current?.options.accounts.map((account) => ({
-									value: account.id,
-									label: account.label || account.email,
-								})) ?? []),
-							]}
-						/>
 						{preferences.isError || options.isError || accessDenied ? (
 							<Alert variant="destructive">
 								<AlertDescription>
@@ -279,6 +294,7 @@ function MailSettingsSession({
 						) : (
 							<PreferenceForm
 								key={`${accountId ?? "all"}:${current.preferences.version}`}
+								scopeControl={scopeControl}
 								accountId={accountId}
 								result={current.preferences}
 								options={current.options}
@@ -291,15 +307,6 @@ function MailSettingsSession({
 								}}
 							/>
 						)}
-						<MailSettingsActions>
-							<Button
-								variant="outline"
-								disabled={preferences.isFetching || options.isFetching}
-								onClick={() => void refresh()}
-							>
-								{txt("刷新邮件设置", "Refresh mail settings")}
-							</Button>
-						</MailSettingsActions>
 					</FieldGroup>
 				</CardContent>
 			</Card>
@@ -331,6 +338,7 @@ function MailSettingsSession({
 }
 
 function PreferenceForm({
+	scopeControl,
 	accountId,
 	result,
 	options,
@@ -339,6 +347,7 @@ function PreferenceForm({
 	onAccessDenied,
 	onConflict,
 }: {
+	scopeControl: React.ReactNode;
 	accountId?: string;
 	result: PreferencesResult;
 	options: Options;
@@ -353,10 +362,23 @@ function PreferenceForm({
 	const queryClient = useQueryClient();
 	const [values, setValues] = useState(result.effective);
 	const [override, setOverride] = useState(result.override);
-	const [dirty, setDirty] = useState(false);
+
 	const [inherit, setInherit] = useState<ComposePreferenceField[]>([]);
 	const [cc, setCc] = useState(result.effective.defaultCc.join("\n"));
 	const [bcc, setBcc] = useState(result.effective.defaultBcc.join("\n"));
+	const initialSettings = accountId ? result.override : result.effective;
+	const dirty =
+		replaceEqualDeep(initialSettings, accountId ? override : values) !==
+			initialSettings ||
+		cc !== result.effective.defaultCc.join("\n") ||
+		bcc !== result.effective.defaultBcc.join("\n");
+	function discardChanges() {
+		setValues(result.effective);
+		setOverride(result.override);
+		setInherit([]);
+		setCc(result.effective.defaultCc.join("\n"));
+		setBcc(result.effective.defaultBcc.join("\n"));
+	}
 	const parsedCc = parseDefaultRecipients(cc);
 	const parsedBcc = parseDefaultRecipients(bcc);
 	const valid = parsedCc.valid && parsedBcc.valid;
@@ -402,7 +424,6 @@ function PreferenceForm({
 	) {
 		setValues((current) => ({ ...current, [key]: value }));
 		setOverride((current) => ({ ...current, [key]: value }));
-		setDirty(true);
 	}
 	function composeChange<K extends ComposePreferenceField>(
 		key: K,
@@ -421,11 +442,27 @@ function PreferenceForm({
 		setInherit((current) => [...new Set([...current, key])]);
 		if (key === "defaultCc") setCc(result.defaults.defaultCc.join("\n"));
 		if (key === "defaultBcc") setBcc(result.defaults.defaultBcc.join("\n"));
-		setDirty(true);
 	}
+	const inheritChoice = accountId
+		? [
+				{
+					value: "__inherit__",
+					label: txt("继承个人默认值", "Inherit personal defaults"),
+				},
+			]
+		: [];
 	const navigationChoices = [
-		{ value: "next", label: txt("打开下一封邮件", "Open the next message") },
-		{ value: "list", label: txt("返回邮件列表", "Return to the list") },
+		{
+			value: "next",
+			label: txt(
+				"阅读下一封邮件（推荐）",
+				"Read the next message (recommended)",
+			),
+		},
+		{
+			value: "list",
+			label: txt("回到当前邮件列表", "Return to the current message list"),
+		},
 	];
 	return (
 		<form
@@ -441,79 +478,10 @@ function PreferenceForm({
 			}}
 		>
 			<FieldGroup>
-				<MailSettingsGrid>
+				<MailSettingsSection title={txt("账号", "Account")}>
+					{scopeControl}
 					<SettingSelect
-						label={txt("阅读模式", "Reading mode")}
-						value={values.readingMode}
-						disabled={pending}
-						onChange={(value) =>
-							change("readingMode", value === "list" ? "list" : "split")
-						}
-						choices={[
-							{
-								value: "split",
-								label: txt("列表与正文分栏", "Split list and reader"),
-							},
-							{ value: "list", label: txt("列表模式", "List mode") },
-						]}
-					/>
-					<SettingSelect
-						label={txt("每页邮件数", "Messages per page")}
-						value={String(values.pageSize)}
-						disabled={pending}
-						onChange={(value) => {
-							const size = MAIL_PAGE_SIZES.find(
-								(size) => String(size) === value,
-							);
-							if (size) change("pageSize", size);
-						}}
-						choices={MAIL_PAGE_SIZES.map((size) => ({
-							value: String(size),
-							label: String(size),
-						}))}
-					/>
-					<SettingSelect
-						label={txt("默认字体", "Default font")}
-						value={values.fontFamily}
-						disabled={pending}
-						onChange={(value) => {
-							const font = MAIL_FONT_FAMILIES.find((font) => font === value);
-							if (font) change("fontFamily", font);
-						}}
-						choices={MAIL_FONT_FAMILIES.map((font) => ({
-							value: font,
-							label: font,
-						}))}
-					/>
-					<SettingSelect
-						label={txt("默认字号", "Default font size")}
-						value={String(values.fontSize)}
-						disabled={pending}
-						onChange={(value) => {
-							const size = MAIL_FONT_SIZES.find(
-								(size) => String(size) === value,
-							);
-							if (size) change("fontSize", size);
-						}}
-						choices={MAIL_FONT_SIZES.map((size) => ({
-							value: String(size),
-							label: `${size}px`,
-						}))}
-					/>
-					<SettingSelect
-						label={txt("默认文字颜色", "Default text color")}
-						value={values.fontColor}
-						disabled={pending}
-						onChange={(value) => {
-							const color = MAIL_FONT_COLORS.find((color) => color === value);
-							if (color) change("fontColor", color);
-						}}
-						choices={MAIL_FONT_COLORS.map((color) => ({
-							value: color,
-							label: color,
-						}))}
-					/>
-					<SettingSelect
+						orientation="setting"
 						label={txt("默认发件邮箱", "Default sender mailbox")}
 						value={values.defaultSenderMailboxAccountId ?? "__auto__"}
 						disabled={pending}
@@ -536,27 +504,328 @@ function PreferenceForm({
 								})),
 						]}
 					/>
-					{(["afterDelete", "afterMove", "afterReport"] as const).map(
-						(key, index) => (
-							<SettingSelect
-								key={key}
-								label={
-									[
-										txt("删除后", "After deleting"),
-										txt("移动后", "After moving"),
-										txt("举报后", "After reporting"),
-									][index] ?? key
-								}
-								value={values[key]}
+					{!accountId && (
+						<SettingSelect
+							orientation="setting"
+							label={txt("邮件时区", "Mail time zone")}
+							value={values.timeZone}
+							disabled={pending}
+							onChange={(value) => change("timeZone", value)}
+							choices={[
+								...new Set([
+									...MAIL_TIME_ZONES,
+									browserTimeZone(),
+									values.timeZone,
+								]),
+							].map((value) => ({ value, label: mailTimeZoneLabel(value) }))}
+						/>
+					)}
+					{accountId ? (
+						<Button
+							type="button"
+							variant="outline"
+							disabled={pending || !result.hasOverride}
+							onClick={() => {
+								if (pending || !isCurrent()) return;
+								reset.mutate({
+									mailboxAccountId: accountId,
+									expectedVersion: result.version,
+								});
+							}}
+						>
+							{txt("恢复继承个人默认值", "Restore inherited defaults")}
+						</Button>
+					) : null}
+				</MailSettingsSection>
+				<MailSettingsSection title={txt("显示", "Display")}>
+					<MailSettingRadio
+						label={txt("邮件阅读模式", "Mail reading mode")}
+						description={txt(
+							"启用阅读模式后，查看邮件详情时，将保持左侧列表展示",
+							"When enabled, the message list stays on the left while you read.",
+						)}
+						value={values.readingMode}
+						disabled={pending}
+						onChange={(value) =>
+							change("readingMode", value === "list" ? "list" : "split")
+						}
+						choices={[
+							{
+								value: "split",
+								label: txt(
+									"启用（适合大屏用户，可快速切换邮件）",
+									"Enable (switch between messages quickly on a large screen)",
+								),
+							},
+							{
+								value: "list",
+								label: txt(
+									"停用（适合小屏用户，更多空间查看邮件详情）",
+									"Disable (more space to read on a small screen)",
+								),
+							},
+						]}
+					/>
+					<SettingSelect
+						orientation="setting"
+						label={txt("每页邮件数", "Messages per page")}
+						value={String(values.pageSize)}
+						disabled={pending}
+						onChange={(value) => {
+							const size = MAIL_PAGE_SIZES.find(
+								(size) => String(size) === value,
+							);
+							if (size) change("pageSize", size);
+						}}
+						choices={MAIL_PAGE_SIZES.map((size) => ({
+							value: String(size),
+							label: String(size),
+						}))}
+					/>
+					{(
+						[
+							["afterDelete", txt("删除后", "After deleting")],
+							["afterMove", txt("移动后", "After moving")],
+							["afterReport", txt("举报后", "After reporting")],
+						] as const
+					).map(([key, label]) => (
+						<MailSettingRadio
+							key={key}
+							label={label}
+							value={values[key]}
+							disabled={pending}
+							onChange={(value) =>
+								change(key, value === "list" ? "list" : "next")
+							}
+							choices={navigationChoices}
+						/>
+					))}
+					<MailSettingRadio
+						label={txt("群发箱视图", "Bulk mailbox view")}
+						value={values.bulkView}
+						disabled={pending}
+						choices={[
+							{ value: "tasks", label: txt("任务视图", "Tasks") },
+							{ value: "messages", label: txt("邮件视图", "Messages") },
+						]}
+						onChange={(value) =>
+							composeChange(
+								"bulkView",
+								value === "messages" ? "messages" : "tasks",
+							)
+						}
+					/>
+					<MailSettingRadio
+						label={txt("群发邮件展示位置", "Bulk mail placement")}
+						value={values.bulkMailPlacement}
+						disabled={pending}
+						choices={[
+							{
+								value: "sent",
+								label: txt("发件箱与群发箱", "Sent and bulk mailboxes"),
+							},
+							{
+								value: "separate",
+								label: txt("仅在群发箱", "Bulk mailbox only"),
+							},
+						]}
+						onChange={(value) =>
+							composeChange(
+								"bulkMailPlacement",
+								value === "separate" ? "separate" : "sent",
+							)
+						}
+					/>
+				</MailSettingsSection>
+				<MailSettingsSection title={txt("提醒", "Notifications")}>
+					<BooleanSetting
+						label={txt("新邮件通知", "New mail notifications")}
+						description={txt(
+							"在邮件页面前台显示新邮件提示；首次打开、重新开启或读取失败恢复后不补发旧提示。历史导入及打开页面前已发出的邮件不提醒。关闭提醒不影响邮件分类。",
+							"Shows new mail reminders while the mail page is visible. Opening, re-enabling, or recovering access starts fresh without replaying old reminders. Imports and mail sent before opening the page are excluded. Turning reminders off does not stop mail classification.",
+						)}
+						checked={values.newMailNotifications}
+						disabled={pending}
+						onChange={(value) => change("newMailNotifications", value)}
+					/>
+					{!accountId && (
+						<>
+							<BooleanSetting
+								label={txt(
+									"客户即将移入公海：邮件提醒",
+									"Customer pool release: email reminder",
+								)}
+								checked={values.customerPoolEmailNotifications}
 								disabled={pending}
 								onChange={(value) =>
-									change(key, value === "list" ? "list" : "next")
+									change("customerPoolEmailNotifications", value)
 								}
-								choices={navigationChoices}
 							/>
-						),
+							<DesktopNotificationPermission />
+							{(
+								[
+									[
+										"desktopNewMailNotifications",
+										txt("桌面提醒：新邮件", "Desktop: new mail"),
+									],
+									[
+										"desktopPendingMailNotifications",
+										txt(
+											"桌面提醒：待处理邮件",
+											"Desktop: mail requiring attention",
+										),
+									],
+									[
+										"desktopSendFailureNotifications",
+										txt("桌面提醒：发送失败", "Desktop: send failures"),
+									],
+								] as const
+							).map(([key, label]) => (
+								<BooleanSetting
+									key={key}
+									label={label}
+									checked={values[key]}
+									disabled={pending}
+									onChange={(value) => change(key, value)}
+								/>
+							))}
+						</>
 					)}
+				</MailSettingsSection>
+				<MailSettingsSection title={txt("写信", "Compose")}>
+					<MailSettingsInlineFields
+						label={txt("文字默认样式", "Default text style")}
+						description={txt(
+							"写信时使用此样式，收件人看到的字体取决于其设备支持的字体。",
+							"Used when composing mail. The recipient’s device determines which fonts are available.",
+						)}
+					>
+						<SettingSelect
+							label={txt("默认字体", "Default font")}
+							value={values.fontFamily}
+							disabled={pending}
+							onChange={(value) => {
+								const font = MAIL_FONT_FAMILIES.find((font) => font === value);
+								if (font) change("fontFamily", font);
+							}}
+							choices={MAIL_FONT_FAMILIES.map((font) => ({
+								value: font,
+								label: font,
+							}))}
+						/>
+						<SettingSelect
+							label={txt("默认字号", "Default font size")}
+							value={String(values.fontSize)}
+							disabled={pending}
+							onChange={(value) => {
+								const size = MAIL_FONT_SIZES.find(
+									(size) => String(size) === value,
+								);
+								if (size) change("fontSize", size);
+							}}
+							choices={MAIL_FONT_SIZES.map((size) => ({
+								value: String(size),
+								label: `${size}px`,
+							}))}
+						/>
+						<SettingSelect
+							label={txt("默认文字颜色", "Default text color")}
+							value={values.fontColor}
+							disabled={pending}
+							onChange={(value) => {
+								const color = MAIL_FONT_COLORS.find((color) => color === value);
+								if (color) change("fontColor", color);
+							}}
+							choices={MAIL_FONT_COLORS.map((color) => ({
+								value: color,
+								label: color,
+							}))}
+						/>
+					</MailSettingsInlineFields>
+					<MailSettingRadio
+						label={txt("回复/转发前缀合并", "Reply and forward prefixes")}
+						value={String(values.mergeSubjectPrefixes)}
+						disabled={pending}
+						choices={[
+							{
+								value: "true",
+								label: txt(
+									"多个回复/转发时，合并前缀",
+									"Merge repeated prefixes",
+								),
+							},
+							{
+								value: "false",
+								label: txt(
+									"多个回复/转发时，不合并前缀",
+									"Keep repeated prefixes",
+								),
+							},
+						]}
+						onChange={(value) =>
+							change("mergeSubjectPrefixes", value === "true")
+						}
+					/>
+					<MailSettingRadio
+						label={txt("粘贴格式", "Paste formatting")}
+						value={
+							accountId && !Object.hasOwn(override, "pasteFormat")
+								? "__inherit__"
+								: values.pasteFormat
+						}
+						disabled={pending}
+						choices={[
+							...inheritChoice,
+							...MAIL_PASTE_FORMATS.map((format) => ({
+								value: format,
+								label: {
+									preserve: txt("始终保持格式", "Always preserve formatting"),
+									plain: txt("始终移除格式", "Always remove formatting"),
+									ask: txt("每次粘贴提醒", "Ask each time I paste"),
+								}[format],
+							})),
+						]}
+						onChange={(value) => {
+							if (value === "__inherit__") inheritField("pasteFormat");
+							else {
+								const format = MAIL_PASTE_FORMATS.find(
+									(format) => format === value,
+								);
+								if (format) composeChange("pasteFormat", format);
+							}
+						}}
+					/>
+					<MailSettingRadio
+						label={txt("AI 入口设置", "AI writing assistance")}
+						value={String(values.showAiEntry)}
+						disabled={pending}
+						choices={[
+							{ value: "true", label: txt("显示", "Show") },
+							{ value: "false", label: txt("隐藏", "Hide") },
+						]}
+						onChange={(value) => composeChange("showAiEntry", value === "true")}
+					/>
+					{(
+						[
+							[
+								"attachmentReminder",
+								"附件遗漏提醒",
+								"Missing attachment reminder",
+							],
+							["spellCheck", "正文拼写检查", "Body spell check"],
+							["composeInNewWindow", "在新窗口写信", "Compose in a new window"],
+						] as const
+					).map(([key, zh, en]) => (
+						<BooleanSetting
+							key={key}
+							label={txt(zh, en)}
+							checked={values[key]}
+							disabled={pending}
+							onChange={(value) => composeChange(key, value)}
+						/>
+					))}
 					<SettingSelect
+						orientation="setting"
 						label={txt("延迟发送", "Send delay")}
 						value={String(values.sendDelaySeconds)}
 						disabled={pending}
@@ -583,14 +852,12 @@ function PreferenceForm({
 						disabled={pending}
 						onChange={(value) => change("bulkIntervalSeconds", value)}
 					/>
-				</MailSettingsGrid>
-				<FieldDescription>
-					{txt(
-						"默认抄送、密送和追踪仅在创建新邮件、回复或转发草稿时应用，不改写已保存的草稿。草稿中切换发件邮箱不会重新填写收件人。",
-						"Default Cc, Bcc, and tracking apply when creating a new, reply, or forwarded draft. Saved drafts are unchanged, and switching the sender in a draft does not replace its recipients.",
-					)}
-				</FieldDescription>
-				<MailSettingsGrid>
+					<FieldDescription>
+						{txt(
+							"默认抄送、密送和追踪仅在创建新邮件、回复或转发草稿时应用，不改写已保存的草稿。草稿中切换发件邮箱不会重新填写收件人。",
+							"Default Cc, Bcc, and tracking apply when creating a new, reply, or forwarded draft. Saved drafts are unchanged, and switching the sender in a draft does not replace its recipients.",
+						)}
+					</FieldDescription>
 					{(["defaultCc", "defaultBcc"] as const).map((key) => (
 						<DefaultAddressSetting
 							key={key}
@@ -614,304 +881,126 @@ function PreferenceForm({
 							}}
 						/>
 					))}
-					<SettingSelect
-						label={txt("默认邮件追踪", "Default mail tracking")}
-						value={
-							accountId && !Object.hasOwn(override, "defaultTracking")
-								? "__inherit__"
-								: String(values.defaultTracking)
-						}
-						disabled={pending}
-						choices={[
-							...(accountId
-								? [
-										{
-											value: "__inherit__",
-											label: txt("继承个人默认值", "Inherit personal defaults"),
-										},
-									]
-								: []),
-							{ value: "true", label: txt("开启", "On") },
-							{ value: "false", label: txt("关闭", "Off") },
-						]}
-						onChange={(value) => {
-							if (value === "__inherit__") inheritField("defaultTracking");
-							else composeChange("defaultTracking", value === "true");
-						}}
-					/>
-					<SettingSelect
-						label={txt("默认请求阅读回执", "Request read receipts by default")}
-						value={
-							accountId && !Object.hasOwn(override, "defaultReadReceipt")
-								? "__inherit__"
-								: String(values.defaultReadReceipt)
-						}
-						disabled={pending}
-						choices={[
-							...(accountId
-								? [
-										{
-											value: "__inherit__",
-											label: txt("继承个人默认值", "Inherit personal defaults"),
-										},
-									]
-								: []),
-							{ value: "true", label: txt("开启", "On") },
-							{ value: "false", label: txt("关闭", "Off") },
-						]}
-						onChange={(value) =>
-							value === "__inherit__"
-								? inheritField("defaultReadReceipt")
-								: composeChange("defaultReadReceipt", value === "true")
-						}
-					/>
-					<SettingSelect
-						label={txt("粘贴格式", "Paste formatting")}
-						value={
-							accountId && !Object.hasOwn(override, "pasteFormat")
-								? "__inherit__"
-								: values.pasteFormat
-						}
-						disabled={pending}
-						choices={[
-							...(accountId
-								? [
-										{
-											value: "__inherit__",
-											label: txt("继承个人默认值", "Inherit personal defaults"),
-										},
-									]
-								: []),
-							...MAIL_PASTE_FORMATS.map((format) => ({
-								value: format,
-								label: {
-									preserve: txt("始终保持格式", "Always preserve formatting"),
-									plain: txt("始终移除格式", "Always remove formatting"),
-									ask: txt("每次提醒", "Ask every time"),
-								}[format],
-							})),
-						]}
-						onChange={(value) => {
-							if (value === "__inherit__") inheritField("pasteFormat");
-							else {
-								const format = MAIL_PASTE_FORMATS.find(
-									(format) => format === value,
-								);
-								if (format) composeChange("pasteFormat", format);
-							}
-						}}
-					/>
-				</MailSettingsGrid>
-				<BooleanSetting
-					label={txt(
-						"合并回复与转发的重复主题前缀",
-						"Merge repeated reply and forward subject prefixes",
-					)}
-					checked={values.mergeSubjectPrefixes}
-					disabled={pending}
-					onChange={(value) => change("mergeSubjectPrefixes", value)}
-				/>
-				{(
-					[
+					{(
 						[
-							"attachmentReminder",
-							"附件遗漏提醒",
-							"Missing attachment reminder",
-						],
-						["spellCheck", "正文拼写检查", "Body spell check"],
-						["composeInNewWindow", "在新窗口写信", "Compose in a new window"],
-						["showAiEntry", "显示 AI 写信入口", "Show AI writing assistance"],
-					] as const
-				).map(([key, zh, en]) => (
-					<BooleanSetting
-						key={key}
-						label={txt(zh, en)}
-						checked={values[key]}
-						disabled={pending}
-						onChange={(value) => composeChange(key, value)}
-					/>
-				))}
-				<SettingSelect
-					label={txt("群发箱视图", "Bulk mailbox view")}
-					value={values.bulkView}
-					disabled={pending}
-					choices={[
-						{ value: "tasks", label: txt("任务视图", "Tasks") },
-						{ value: "messages", label: txt("邮件视图", "Messages") },
-					]}
-					onChange={(value) =>
-						composeChange(
-							"bulkView",
-							value === "messages" ? "messages" : "tasks",
-						)
-					}
-				/>
-				<SettingSelect
-					label={txt("群发邮件展示位置", "Bulk mail placement")}
-					value={values.bulkMailPlacement}
-					disabled={pending}
-					choices={[
-						{ value: "sent", label: txt("已发送", "Sent") },
-						{ value: "separate", label: txt("仅群发箱", "Bulk mailbox only") },
-					]}
-					onChange={(value) =>
-						composeChange(
-							"bulkMailPlacement",
-							value === "separate" ? "separate" : "sent",
-						)
-					}
-				/>
-				<BooleanSetting
-					label={txt("新邮件通知", "New mail notifications")}
-					description={txt(
-						"在邮件页面前台显示新邮件提示；首次打开、重新开启或读取失败恢复后不补发旧提示。历史导入及打开页面前已发出的邮件不提醒。关闭提醒不影响邮件分类。",
-						"Shows new mail reminders while the mail page is visible. Opening, re-enabling, or recovering access starts fresh without replaying old reminders. Imports and mail sent before opening the page are excluded. Turning reminders off does not stop mail classification.",
-					)}
-					checked={values.newMailNotifications}
-					disabled={pending}
-					onChange={(value) => change("newMailNotifications", value)}
-				/>
-				{!accountId && (
-					<>
-						<SettingSelect
-							label={txt("邮件时区", "Mail time zone")}
-							value={values.timeZone}
+							["defaultTracking", txt("默认邮件追踪", "Default mail tracking")],
+							[
+								"defaultReadReceipt",
+								txt("默认请求阅读回执", "Request read receipts by default"),
+							],
+						] as const
+					).map(([key, label]) => (
+						<MailSettingRadio
+							key={key}
+							label={label}
+							value={
+								accountId && !Object.hasOwn(override, key)
+									? "__inherit__"
+									: String(values[key])
+							}
 							disabled={pending}
-							onChange={(value) => change("timeZone", value)}
 							choices={[
-								...new Set([
-									...MAIL_TIME_ZONES,
-									browserTimeZone(),
-									values.timeZone,
-								]),
-							].map((value) => ({ value, label: mailTimeZoneLabel(value) }))}
-						/>
-						<BooleanSetting
-							label={txt(
-								"客户即将移入公海：邮件提醒",
-								"Customer pool release: email reminder",
-							)}
-							checked={values.customerPoolEmailNotifications}
-							disabled={pending}
+								...inheritChoice,
+								{ value: "true", label: txt("开启", "On") },
+								{ value: "false", label: txt("关闭", "Off") },
+							]}
 							onChange={(value) =>
-								change("customerPoolEmailNotifications", value)
+								value === "__inherit__"
+									? inheritField(key)
+									: composeChange(key, value === "true")
 							}
 						/>
-						<DesktopNotificationPermission />
-						{(
-							[
-								[
-									"desktopNewMailNotifications",
-									txt("桌面提醒：新邮件", "Desktop: new mail"),
-								],
-								[
-									"desktopPendingMailNotifications",
-									txt(
-										"桌面提醒：待处理邮件",
-										"Desktop: mail requiring attention",
-									),
-								],
-								[
-									"desktopSendFailureNotifications",
-									txt("桌面提醒：发送失败", "Desktop: send failures"),
-								],
-							] as const
-						).map(([key, label]) => (
-							<BooleanSetting
-								key={key}
-								label={label}
-								checked={values[key]}
-								disabled={pending}
-								onChange={(value) => change(key, value)}
-							/>
-						))}
-					</>
-				)}
-				{MAIL_COMPOSE_SCENARIOS.map((scenario) => (
-					<SettingSelect
-						key={scenario}
-						label={
-							{
-								new: txt("新邮件默认模板", "Default new message template"),
-								reply: txt("回复默认模板", "Default reply template"),
-								forward: txt("转发默认模板", "Default forward template"),
-							}[scenario]
-						}
-						value={
-							accountId &&
-							!Object.hasOwn(override.defaultTemplates ?? {}, scenario)
-								? "__inherit__"
-								: (values.defaultTemplates[scenario] ?? "__none__")
-						}
-						disabled={pending}
-						choices={[
-							...(accountId
-								? [
-										{
-											value: "__inherit__",
-											label: txt(
-												"继承个人默认模板",
-												"Inherit the personal default",
-											),
-										},
-									]
-								: []),
-							{
-								value: "__none__",
-								label: txt("不使用默认模板", "No default template"),
-							},
-							...options.templates.map((template) => ({
-								value: template.id,
-								label: `${template.name}${template.scope === "TEAM" ? txt("（团队）", " (team)") : ""}`,
-							})),
-						]}
-						onChange={(value) => {
-							const inherited = value === "__inherit__";
-							const id = inherited
-								? result.defaults.defaultTemplates[scenario]
-								: value === "__none__"
-									? null
-									: value;
-							setValues((current) => ({
-								...current,
-								defaultTemplates: {
-									...current.defaultTemplates,
-									[scenario]: id,
+					))}
+					{MAIL_COMPOSE_SCENARIOS.map((scenario) => (
+						<SettingSelect
+							orientation="setting"
+							key={scenario}
+							label={
+								{
+									new: txt("新邮件默认模板", "Default new message template"),
+									reply: txt("回复默认模板", "Default reply template"),
+									forward: txt("转发默认模板", "Default forward template"),
+								}[scenario]
+							}
+							value={
+								accountId &&
+								!Object.hasOwn(override.defaultTemplates ?? {}, scenario)
+									? "__inherit__"
+									: (values.defaultTemplates[scenario] ?? "__none__")
+							}
+							disabled={pending}
+							choices={[
+								...(accountId
+									? [
+											{
+												value: "__inherit__",
+												label: txt(
+													"继承个人默认模板",
+													"Inherit the personal default",
+												),
+											},
+										]
+									: []),
+								{
+									value: "__none__",
+									label: txt("不使用默认模板", "No default template"),
 								},
-							}));
-							setOverride((current) => {
-								const templates = { ...current.defaultTemplates };
-								if (inherited) delete templates[scenario];
-								else templates[scenario] = id;
-								return { ...current, defaultTemplates: templates };
-							});
-							setDirty(true);
-						}}
-					/>
-				))}
-				<MailSettingsActions>
-					{accountId ? (
-						<Button
-							type="button"
-							variant="outline"
-							disabled={pending || !result.hasOverride}
-							onClick={() => {
-								if (pending || !isCurrent()) return;
-								reset.mutate({
-									mailboxAccountId: accountId,
-									expectedVersion: result.version,
+								...options.templates.map((template) => ({
+									value: template.id,
+									label: `${template.name}${template.scope === "TEAM" ? txt("（团队）", " (team)") : ""}`,
+								})),
+							]}
+							onChange={(value) => {
+								const inherited = value === "__inherit__";
+								const id = inherited
+									? result.defaults.defaultTemplates[scenario]
+									: value === "__none__"
+										? null
+										: value;
+								setValues((current) => ({
+									...current,
+									defaultTemplates: {
+										...current.defaultTemplates,
+										[scenario]: id,
+									},
+								}));
+								setOverride((current) => {
+									const templates = { ...current.defaultTemplates };
+									if (inherited) delete templates[scenario];
+									else templates[scenario] = id;
+									const next: MailPreferenceOverride = {
+										...current,
+										defaultTemplates: templates,
+									};
+									if (!Object.keys(templates).length)
+										delete next.defaultTemplates;
+									return next;
 								});
 							}}
-						>
-							{txt("恢复继承个人默认值", "Restore inherited defaults")}
-						</Button>
-					) : null}
+						/>
+					))}
+				</MailSettingsSection>
+				<MailSettingsSaveBar
+					status={
+						dirty
+							? txt("邮件偏好有未保存的更改", "Unsaved mail preferences")
+							: txt("邮件偏好无待保存更改", "No unsaved mail preferences")
+					}
+				>
+					<Button
+						type="button"
+						variant="outline"
+						disabled={!dirty || save.isPending || reset.isPending}
+						onClick={discardChanges}
+					>
+						{txt("取消", "Cancel")}
+					</Button>
 					<Button type="submit" disabled={pending || !dirty || !valid}>
-						{pending
+						{save.isPending
 							? txt("正在保存…", "Saving…")
 							: txt("保存邮件偏好", "Save mail preferences")}
 					</Button>
-				</MailSettingsActions>
+				</MailSettingsSaveBar>
 			</FieldGroup>
 		</form>
 	);
@@ -939,20 +1028,22 @@ function DefaultAddressSetting({
 	const txt = (zh: UiText, en: string) => localizeUiText(language, zh, en);
 	const parsed = parseDefaultRecipients(value);
 	return (
-		<FieldGroup>
-			{canInherit ? (
-				<BooleanSetting
-					label={txt(
-						{ parts: ["继承个人", ""], values: [label] },
-						`Inherit personal ${label}`,
-					)}
-					checked={inherited}
-					disabled={disabled}
-					onChange={onInherit}
-				/>
-			) : null}
-			<Field data-invalid={!parsed.valid} data-disabled={disabled || inherited}>
-				<FieldLabel htmlFor={id}>{label}</FieldLabel>
+		<Field orientation="setting" data-invalid={!parsed.valid}>
+			<FieldLabel htmlFor={id}>{label}</FieldLabel>
+			<FieldContent>
+				{canInherit ? (
+					<FieldLabel>
+						<Checkbox
+							checked={inherited}
+							disabled={disabled}
+							onCheckedChange={(value) => onInherit(value === true)}
+						/>
+						{txt(
+							{ parts: ["继承个人", ""], values: [label] },
+							`Inherit personal ${label}`,
+						)}{" "}
+					</FieldLabel>
+				) : null}
 				<Textarea
 					id={id}
 					rows={3}
@@ -981,8 +1072,8 @@ function DefaultAddressSetting({
 								)}
 					</FieldError>
 				) : null}
-			</Field>
-		</FieldGroup>
+			</FieldContent>
+		</Field>
 	);
 }
 
@@ -999,7 +1090,7 @@ function NumberSetting({
 }) {
 	const id = useId();
 	return (
-		<Field>
+		<Field orientation="setting">
 			<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			<Input
 				id={id}
@@ -1030,18 +1121,16 @@ function BooleanSetting({
 }) {
 	const id = useId();
 	return (
-		<Field orientation="horizontal">
-			<Checkbox
-				id={id}
-				checked={checked}
-				disabled={disabled}
-				onCheckedChange={(value) => onChange(value === true)}
-			/>
+		<Field orientation="setting">
+			<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			<FieldContent>
-				<FieldLabel htmlFor={id}>{label}</FieldLabel>
-				{description ? (
-					<FieldDescription>{description}</FieldDescription>
-				) : null}
+				<Checkbox
+					id={id}
+					checked={checked}
+					disabled={disabled}
+					onCheckedChange={(value) => onChange(value === true)}
+				/>
+				{description && <FieldDescription>{description}</FieldDescription>}
 			</FieldContent>
 		</Field>
 	);

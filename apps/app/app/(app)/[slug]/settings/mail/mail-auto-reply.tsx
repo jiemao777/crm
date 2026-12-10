@@ -165,7 +165,7 @@ function AutoReplyForm({
 						: "This mailbox cannot currently send. You can disable automatic replies."}
 				</p>
 			) : null}
-			<Field>
+			<Field orientation="setting">
 				<FieldLabel htmlFor={`${id}-subject`}>
 					{zh ? localizeUiText(language, "主题") : "Subject"}
 				</FieldLabel>
@@ -180,7 +180,7 @@ function AutoReplyForm({
 					}}
 				/>
 			</Field>
-			<Field>
+			<Field orientation="setting">
 				<FieldLabel htmlFor={`${id}-body`}>
 					{zh ? localizeUiText(language, "回复内容") : "Reply text"}
 				</FieldLabel>

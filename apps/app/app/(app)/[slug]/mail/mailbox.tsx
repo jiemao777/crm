@@ -1837,6 +1837,20 @@ export function Mailbox() {
 		</>
 	);
 
+	const readingBackButton = (
+		<Button
+			size="icon-sm"
+			variant="ghost"
+			data-mail-reading-back
+			onClick={async () => {
+				if (await leaveComposer()) void setSelected(null);
+			}}
+			aria-label={t("mail.backToConversations")}
+			title={t("common.back")}
+		>
+			<ArrowLeft />
+		</Button>
+	);
 	return (
 		<MailWorkspace
 			data-folders-collapsed={Boolean(
@@ -2771,6 +2785,9 @@ export function Mailbox() {
 						selected ? "flex" : "hidden lg:flex",
 					)}
 				>
+					{selected && (thread.isPending || thread.isError) && (
+						<div data-slot="mail-reading-toolbar">{readingBackButton}</div>
+					)}
 					{!selected ? (
 						<div className="flex h-full items-center justify-center p-6">
 							<Empty className="border-0">
@@ -2796,18 +2813,7 @@ export function Mailbox() {
 						<div className="flex min-h-0 flex-1 flex-col">
 							<div className="sticky top-0 z-10 shrink-0 bg-background">
 								<div data-slot="mail-reading-toolbar">
-									<Button
-										size="icon-sm"
-										variant="ghost"
-										data-mail-reading-back
-										onClick={async () => {
-											if (await leaveComposer()) void setSelected(null);
-										}}
-										aria-label={t("mail.backToConversations")}
-										title={t("common.back")}
-									>
-										<ArrowLeft />
-									</Button>
+									{readingBackButton}
 									<div data-slot="mail-reading-actions">
 										<MailPendingMenu
 											key={thread.data.id}

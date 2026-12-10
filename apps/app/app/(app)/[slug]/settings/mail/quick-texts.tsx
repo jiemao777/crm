@@ -149,7 +149,7 @@ export function QuickTexts({
 							{txt("新增快速文本", "New quick text")}
 						</Button>
 					</MailSettingsActions>
-					<Field>
+					<Field orientation="setting">
 						<FieldLabel htmlFor={searchId}>
 							{txt("搜索快速文本", "Search quick texts")}
 						</FieldLabel>

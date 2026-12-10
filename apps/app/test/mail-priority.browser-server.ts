@@ -301,6 +301,37 @@ const router = t.router({
 			],
 			nextCursor: null,
 		})),
+		markThreadRead: procedure
+			.input(z.unknown())
+			.mutation(() => ({ updated: true })),
+		thread: procedure
+			.input(z.object({ threadId: z.literal("synthetic-thread") }))
+			.query(() => ({
+				id: "synthetic-thread",
+				subject: "Synthetic quotation",
+				lastMessageAt: "2026-10-10T00:00:00Z",
+				contact: null,
+				company: null,
+				conversationMessages: 1,
+				canManage: false,
+				canReply: false,
+				canDownload: false,
+				messages: [
+					{
+						id: "synthetic-message",
+						subject: "Synthetic quotation",
+						sentAt: "2026-10-10T00:00:00Z",
+						fromEmail: "buyer@example.test",
+						fromName: "Synthetic buyer",
+						direction: "INBOUND",
+						body: "The full quotation ends here.",
+						bodyHtml: null,
+						attachments: [],
+						recipients: [],
+						systemTagIds: [],
+					},
+				],
+			})),
 		drafts: procedure.query(() => []),
 		status: procedure.query(() => ({
 			connected: true,
@@ -417,6 +448,7 @@ const router = t.router({
 				return draft;
 			}),
 	}),
+	mailPush: t.router({ publicKey: procedure.query(() => null) }),
 	mailSettings: t.router({
 		options: procedure.query(() => ({ accounts: [], templates: [] })),
 		savePreferences: procedure.input(z.unknown()).mutation(({ ctx, input }) => {
@@ -536,9 +568,14 @@ if (!build.success) throw new Error(build.logs.map(String).join("\n"));
 const script = build.outputs.find((output) => output.path.endsWith(".js"));
 if (!script) throw new Error("Browser bundle missing");
 
+const componentStyles = await Promise.all(
+	build.outputs
+		.filter((output) => output.path.endsWith(".css"))
+		.map((output) => output.text()),
+);
 const server = Bun.serve({
 	hostname: "127.0.0.1",
-	port: 9437,
+	port: Bun.argv.includes("--ephemeral") ? 0 : 9437,
 	async fetch(request) {
 		const url = new URL(request.url);
 		if (
@@ -551,6 +588,8 @@ const server = Bun.serve({
 				MAIL_PASTE_FORMATS.find((item) => item === requestedPaste) ??
 				"preserve";
 			const session = newSession(pasteFormat);
+			session.preferences.readingMode =
+				url.searchParams.get("readingMode") === "list" ? "list" : "split";
 			session.preferences.composeInNewWindow =
 				url.searchParams.get("popup") === "1";
 			session.preferences.spellCheck = url.searchParams.get("spell") !== "0";
@@ -581,9 +620,12 @@ const server = Bun.serve({
 			);
 		}
 		if (url.pathname === "/styles.css" && stylesheetPath)
-			return new Response(Bun.file(stylesheetPath), {
-				headers: { "content-type": "text/css;charset=utf-8" },
-			});
+			return new Response(
+				[await Bun.file(stylesheetPath).text(), ...componentStyles].join("\n"),
+				{
+					headers: { "content-type": "text/css;charset=utf-8" },
+				},
+			);
 		if (url.pathname === "/bundle.js")
 			return new Response(script, {
 				headers: { "content-type": "application/javascript" },

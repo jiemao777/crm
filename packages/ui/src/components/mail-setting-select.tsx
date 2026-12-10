@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { Field, FieldLabel } from "./field";
+import { Field, FieldDescription, FieldLabel } from "./field";
 import {
 	Select,
 	SelectContent,
@@ -13,20 +13,24 @@ import {
 
 export function MailSettingSelect({
 	label,
+	description,
 	value,
 	choices,
 	onChange,
 	disabled,
+	orientation = "vertical",
 }: {
 	label: string;
+	description?: string;
 	value: string;
 	choices: { value: string; label: string }[];
 	onChange: (value: string) => void;
 	disabled?: boolean;
+	orientation?: "vertical" | "setting";
 }) {
 	const id = useId();
 	return (
-		<Field>
+		<Field orientation={orientation}>
 			<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			<Select value={value} onValueChange={onChange} disabled={disabled}>
 				<SelectTrigger id={id}>
@@ -42,6 +46,7 @@ export function MailSettingSelect({
 					</SelectGroup>
 				</SelectContent>
 			</Select>
+			{description && <FieldDescription>{description}</FieldDescription>}
 		</Field>
 	);
 }
