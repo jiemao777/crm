@@ -90,10 +90,16 @@ async function handler(request: Request): Promise<Response> {
 
 	const raw = Buffer.from(await upstream.arrayBuffer());
 	const body = decode(raw, upstream.headers.get("content-encoding"));
+	const draftAttachment =
+		/^\/api\/mail\/attachments\/draft\/[^/]+\/attachment\/[^/]+$/.test(
+			url.pathname,
+		);
+	const mime = responseHeaders.get("content-type")?.toLowerCase();
 	if (
 		request.method === "GET" &&
 		upstream.status === 200 &&
-		(/^\/api\/mail\/attachments\/[^/]+$/.test(url.pathname) ||
+		(draftAttachment ||
+			/^\/api\/mail\/attachments\/[^/]+$/.test(url.pathname) ||
 			/^\/api\/pdf-tools\/files\/[^/]+$/.test(url.pathname) ||
 			/^\/api\/(payment-request|supplier)-documents\/[^/]+\/[^/]+$/.test(
 				url.pathname,
@@ -103,7 +109,10 @@ async function handler(request: Request): Promise<Response> {
 			)) &&
 		url.searchParams.get("preview") === "1" &&
 		url.searchParams.get("format") === "base64" &&
-		responseHeaders.get("content-type")?.toLowerCase() === "application/pdf"
+		(mime === "application/pdf" ||
+			(draftAttachment &&
+				mime === "application/octet-stream" &&
+				body.subarray(0, 1024).includes("%PDF-")))
 	) {
 		responseHeaders.delete("content-disposition");
 		responseHeaders.set("content-type", "application/json");
