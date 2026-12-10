@@ -313,6 +313,8 @@ export function SupplierDetail({ id }: { id: string }) {
 								<SupplierCreator key="creator" creator={supplier.creator} />,
 							],
 							["简称", supplier.shortName],
+							["优势", supplier.advantages],
+							["负责业务员", supplier.salesperson?.name ?? "未指派"],
 							["法定名称", supplier.legalName],
 							[
 								"国家或地区",

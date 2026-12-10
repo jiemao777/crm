@@ -68,6 +68,7 @@ type CrmErrorShape = Omit<TRPCDefaultErrorShape, "data"> & {
 		duplicate?: CustomerDuplicateRejection;
 		importRowId?: string;
 		relatedPages?: number[];
+		invalidField?: string;
 	};
 };
 
@@ -127,6 +128,18 @@ export const formatTrpcError: TRPCErrorFormatter<object, CrmErrorShape> = ({
 				data: { ...data, relatedPages: error.cause.relatedPages },
 			};
 		return { ...shape, message, data };
+	}
+	if (path === "suppliers.save" || path === "shipments.logisticsSave") {
+		const first = issuesIn(error.cause)?.[0];
+		const key = Array.isArray(first?.path) ? first.path[0] : null;
+		if (typeof key === "string") {
+			const { stack, ...data } = shape.data;
+			return {
+				...shape,
+				message: "此字段的内容或格式无效，请检查后重试",
+				data: { ...data, invalidField: key },
+			};
+		}
 	}
 	const readable = readableInputError(shape.message, error.cause);
 	const result = readable ? { ...shape, message: readable } : shape;

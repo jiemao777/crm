@@ -1,4 +1,16 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import {
+	mkdtemp,
+	readFile,
+	writeFile,
+	unlink,
+	rmdir,
+	readdir,
+} from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { cleanupExpiredPartnerAttachments } from "../src/partner-reviews/partner-attachment";
+import { PartnerAttachmentController } from "../src/partner-reviews/partner-attachment.controller";
 import { randomUUID } from "node:crypto";
 import { auth } from "@crm/auth";
 import { db } from "@crm/db";
@@ -25,6 +37,7 @@ import {
 	supplierBankInput,
 	supplierSaveInput,
 } from "../src/suppliers/suppliers.contracts";
+import { SupplierDocumentController } from "../src/suppliers/supplier-document.controller";
 import { SuppliersRouter } from "../src/suppliers/suppliers.router";
 import { SuppliersService } from "../src/suppliers/suppliers.service";
 import { AuthMiddleware } from "../src/trpc/middlewares/auth.middleware";
@@ -108,16 +121,20 @@ beforeAll(async () => {
 	});
 });
 afterAll(async () => {
+	await db.partnerAttachment.deleteMany({ where: { ownerId: author } });
+	await db.supplierDocument.deleteMany({
+		where: { supplier: { createdById: author } },
+	});
 	await db.partnerReview.deleteMany({
 		where: { applicantId: { in: [author, other] } },
 	});
 	await db.partnerReviewPolicy.deleteMany({ where: { id: WORKSPACE_ID } });
 	await db.supplierBankAccount.deleteMany({
-		where: { supplier: { code: { startsWith: prefix } } },
+		where: { supplier: { createdById: author } },
 	});
-	await db.supplier.deleteMany({ where: { code: { startsWith: prefix } } });
+	await db.supplier.deleteMany({ where: { createdById: author } });
 	await db.logisticsCompany.deleteMany({
-		where: { code: { startsWith: prefix } },
+		where: { name: { startsWith: prefix } },
 	});
 	await db.accessAudit.deleteMany({
 		where: { actorId: { in: [author, other, reviewer] } },
@@ -134,18 +151,33 @@ afterAll(async () => {
 	});
 	await db.$disconnect();
 });
+test("不同公司的申请可并行提交和批准，批准时才分配编号", async () => {
+	const names = [prefix + "并行甲", prefix + "并行乙"];
+	const requests = await Promise.all(
+		names.map((name) =>
+			suppliers.save(author, supplierSaveInput.parse({ name })),
+		),
+	);
+	expect(await db.supplier.count({ where: { name: { in: names } } })).toBe(0);
+	await Promise.all(
+		requests.map((row) => decide(reviewer, row.id, "approved")),
+	);
+	const rows = await db.supplier.findMany({ where: { name: { in: names } } });
+	expect(new Set(rows.map((row) => row.code)).size).toBe(2);
+	for (const row of rows) expect(row.code).toMatch(/^SUP-\d{6}$/);
+});
+
 for (const kind of ["supplier", "logistics"] as const) {
 	test(
 		kind +
 			" requires a designated reviewer and preserves the last approved revision",
 		async () => {
-			const code = prefix + kind;
 			const save = (
 				actor: string,
 				name: string,
 				revision?: { id: string; version: number },
 			) => {
-				const common = { code, name, ...revision };
+				const common = { name: prefix + name, ...revision };
 				return kind === "supplier"
 					? suppliers.save(
 							actor,
@@ -153,11 +185,16 @@ for (const kind of ["supplier", "logistics"] as const) {
 						)
 					: logistics.save(actor, logisticsSaveInput.parse(common));
 			};
-			const current = () =>
-				kind === "supplier"
-					? db.supplier.findFirst({ where: { code } })
-					: db.logisticsCompany.findFirst({ where: { code } });
 			const submitted = await save(author, "First edition");
+			const current = async () => {
+				const { resultId } = await db.partnerReview.findUniqueOrThrow({
+					where: { id: submitted.id },
+				});
+				if (!resultId) return null;
+				return kind === "supplier"
+					? db.supplier.findUnique({ where: { id: resultId } })
+					: db.logisticsCompany.findUnique({ where: { id: resultId } });
+			};
 			expect(submitted).toHaveProperty("reviewPending", true);
 			expect(await current()).toBeNull();
 			expect((await save(author, "First edition")).id).toBe(submitted.id);
@@ -172,7 +209,7 @@ for (const kind of ["supplier", "logistics"] as const) {
 			await decide(reviewer, submitted.id, "approved");
 			await decide(reviewer, submitted.id, "approved");
 			const record = await current();
-			expect(record?.name).toBe("First edition");
+			expect(record?.name).toBe(prefix + "First edition");
 			if (!record) throw new Error("No official record");
 			expect(
 				await db.accessAudit.count({
@@ -191,15 +228,15 @@ for (const kind of ["supplier", "logistics"] as const) {
 				status: 403,
 			});
 			const revision = await save(author, "Second edition", rev);
-			expect((await current())?.name).toBe("First edition");
+			expect((await current())?.name).toBe(prefix + "First edition");
 			await expect(
 				save(author, "Conflicting edition", rev),
 			).rejects.toMatchObject({ status: 409 });
 			await decide(reviewer, revision.id, "rejected");
-			expect((await current())?.name).toBe("First edition");
+			expect((await current())?.name).toBe(prefix + "First edition");
 			const retry = await save(author, "Third edition", rev);
 			await decide(reviewer, retry.id, "approved");
-			expect((await current())?.name).toBe("Third edition");
+			expect((await current())?.name).toBe(prefix + "Third edition");
 			expect((await current())?.version).toBe(rev.version + 1);
 			await expect(save(author, "Stale edition", rev)).rejects.toMatchObject({
 				status: 409,
@@ -257,6 +294,7 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 				globalMiddlewares: [DomainErrorMiddleware],
 			}),
 		],
+		controllers: [PartnerAttachmentController, SupplierDocumentController],
 		providers: [
 			AccessRouter,
 			AccessAccountsService,
@@ -281,14 +319,22 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 		await app.listen(0, "127.0.0.1");
 		const base = await app.getUrl();
 		const login = async (user: string) => {
-			const res = await fetch(`${base}/api/auth/sign-in/email`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					origin: auth.options.baseURL ?? "http://localhost:3001",
-				},
-				body: JSON.stringify({ email: `${user}@example.test`, password }),
-			});
+			const signIn = () =>
+				fetch(`${base}/api/auth/sign-in/email`, {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						origin: auth.options.baseURL ?? "http://localhost:3001",
+					},
+					body: JSON.stringify({ email: `${user}@example.test`, password }),
+				});
+			let res = await signIn();
+			if (res.status === 429) {
+				await Bun.sleep(
+					1000 * (Number(res.headers.get("retry-after") ?? 10) + 1),
+				);
+				res = await signIn();
+			}
 			expect(res.status).toBe(200);
 			return res.headers
 				.getSetCookie()
@@ -309,14 +355,274 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 				{ headers: { cookie } },
 			);
 		const writer = await login(author);
-
+		const reviewerCookie = await login(reviewer);
 		const admin = await login(other);
+		const previousStorage = process.env.CUSTOMER_DOCUMENT_STORAGE_DIR;
+		const directory = await mkdtemp(join(tmpdir(), "partner-create-test-"));
+		process.env.CUSTOMER_DOCUMENT_STORAGE_DIR = directory;
+		try {
+			const sendFile = async (kind: "supplier" | "logistics" = "supplier") => {
+				const form = new FormData();
+				form.append(
+					"file",
+					new Blob(["供应商,名称\\n示例,甲"], { type: "text/csv" }),
+					"样本.csv",
+				);
+				const res = await fetch(
+					base +
+						"/api/partner-attachments/" +
+						kind +
+						"?type=" +
+						encodeURIComponent("营业执照"),
+					{
+						method: "POST",
+						headers: { cookie: writer, "x-partner-upload": "1" },
+						body: form,
+					},
+				);
+				expect(res.status).toBe(201);
+				return z.object({ id: z.uuid() }).parse(await res.json()).id;
+			};
+			const download = (id: string, cookie: string) =>
+				fetch(base + "/api/partner-attachments/" + id, { headers: { cookie } });
+			const number = " 1234 5678 0099 ";
+			const role = await db.accessRole.findUniqueOrThrow({
+				where: { id: author },
+			});
+			const grants = z
+				.array(
+					z.object({
+						resource: z.string(),
+						action: z.string(),
+						scope: z.string(),
+					}),
+				)
+				.parse(role.grants);
+			await db.accessRole.update({
+				where: { id: author },
+				data: {
+					grants: grants.filter(
+						(g) =>
+							g.resource !== "supplier_bank_account" &&
+							!(g.resource === "logistics" && g.action === "update"),
+					),
+				},
+			});
+			try {
+				const abandoned = await sendFile();
+				await db.partnerAttachment.update({
+					where: { id: abandoned },
+					data: { expiresAt: new Date(0) },
+				});
+				await cleanupExpiredPartnerAttachments(db);
+				expect(await Bun.file(join(directory, abandoned)).exists()).toBe(false);
+				expect(
+					await db.partnerAttachment.count({ where: { id: abandoned } }),
+				).toBe(0);
+				for (const outcome of ["rejected", "approved"] as const) {
+					const attachmentId = await sendFile(),
+						name = prefix + outcome;
+					const input = supplierSaveInput.parse({
+						requestId: randomUUID().replaceAll("-", ""),
+						name,
+						number,
+						bankName: "测试银行",
+						attachmentId,
+						status: "deal",
+						code: "伪造",
+					});
+					const [pending, duplicate] = await Promise.all([
+						suppliers.save(author, input),
+						suppliers.save(author, input),
+					]);
+					expect(duplicate.id).toBe(pending.id);
+					const own = (await list(author, "supplier")).rows.find(
+						(r) => r.id === pending.id,
+					);
+					expect(own?.details.find((f) => f.key === "number")?.after).toBe(
+						"••••0099",
+					);
+					expect(JSON.stringify(own)).not.toContain(number);
+					expect(own?.details.some((f) => f.key === "code")).toBe(false);
+					expect(
+						(await list(reviewer, "supplier")).rows
+							.find((r) => r.id === pending.id)
+							?.details.find((f) => f.key === "number")?.after,
+					).toBe(number);
+					expect((await download(attachmentId, writer)).status).toBe(200);
+					expect((await download(attachmentId, reviewerCookie)).status).toBe(
+						200,
+					);
+					expect((await download(attachmentId, admin)).status).toBe(403);
+					const file = join(directory, attachmentId);
+					if (outcome === "approved") {
+						const original = await readFile(file);
+						await writeFile(file, "已损坏");
+						await expect(
+							decide(reviewer, pending.id, "approved"),
+						).rejects.toThrow();
+						expect(await db.supplier.count({ where: { name } })).toBe(0);
+						expect(
+							await db.partnerReview.findUnique({ where: { id: pending.id } }),
+						).toMatchObject({ status: "pending" });
+						await writeFile(file, original);
+					}
+					await decide(reviewer, pending.id, outcome);
+					expect((await download(attachmentId, writer)).status).toBe(404);
+					if (outcome === "approved") {
+						const record = await db.supplier.findFirstOrThrow({
+							where: { name },
+							include: { accounts: true, documents: true },
+						});
+						expect(record.status).toBe("lead");
+						expect(record.code).toMatch(/^SUP-\d{6}$/);
+						expect(record.accounts).toMatchObject([
+							{ number, isDefault: true },
+						]);
+						expect(record.documents).toHaveLength(1);
+						const archive = await fetch(
+							base +
+								"/api/supplier-documents/" +
+								record.id +
+								"/" +
+								record.documents[0]!.id,
+							{ headers: { cookie: admin } },
+						);
+						expect(archive.status).toBe(200);
+						expect(await archive.text()).toContain("示例");
+						await expect(
+							suppliers.document(author, record.id, record.documents[0]!.id),
+						).rejects.toMatchObject({ status: 403 });
+						expect(
+							(await suppliers.detail(author, record.id)).accounts,
+						).toHaveLength(0);
+						await db.supplierDocument.deleteMany({
+							where: { supplierId: record.id },
+						});
+						await unlink(file);
+					} else expect(await Bun.file(file).exists()).toBe(false);
+				}
+				const logisticsFile = await sendFile("logistics");
+				const logisticsName = prefix + "随附物流";
+				const freight = await logistics.save(
+					author,
+					logisticsSaveInput.parse({
+						name: logisticsName,
+						kind: "自定义旧类型",
+						number,
+						bankName: "某银行",
+						attachmentId: logisticsFile,
+					}),
+				);
+				const limited = grants.filter(
+					(g) =>
+						g.resource !== "supplier_bank_account" &&
+						!(g.resource === "logistics" && g.action === "update"),
+				);
+				await db.accessRole.update({
+					where: { id: author },
+					data: {
+						grants: limited.filter(
+							(g) => !(g.resource === "logistics" && g.action === "create"),
+						),
+					},
+				});
+				await expect(
+					decide(reviewer, freight.id, "approved"),
+				).rejects.toMatchObject({ status: 403 });
+				expect(
+					await db.logisticsCompany.count({ where: { name: logisticsName } }),
+				).toBe(0);
+				await db.accessRole.update({
+					where: { id: author },
+					data: { grants: limited },
+				});
+				await decide(reviewer, freight.id, "approved");
+				const logisticsRow = await db.logisticsCompany.findFirstOrThrow({
+					where: { name: logisticsName },
+					include: { bankAccounts: true },
+				});
+				expect(logisticsRow.bankAccounts).toMatchObject([
+					{ accountNo: number, isDefault: true },
+				]);
+				const detail = await logistics.detail(author, logisticsRow.id);
+				expect(detail.bankAccounts).toHaveLength(0);
+				expect(detail.documents).toMatchObject([{ id: logisticsFile }]);
+				expect((await download(logisticsFile, writer)).status).toBe(200);
+				expect(
+					JSON.stringify(
+						await db.accessAudit.findMany({
+							where: { actorId: { in: [author, reviewer] } },
+						}),
+					),
+				).not.toContain(number);
+				await db.partnerReviewPolicy.delete({ where: { id: WORKSPACE_ID } });
+				try {
+					await db.logisticsCompany.create({
+						data: {
+							name: prefix + "已有物流",
+							code: "WL87654",
+							normalizedCode: "WL87654",
+						},
+					});
+					await db.supplier.create({
+						data: {
+							createdById: author,
+							name: prefix + "已有供应商",
+							code: "杂项" + prefix,
+							normalizedCode: "SUP-067891",
+						},
+					});
+					for (const kind of ["logistics", "supplier"] as const) {
+						const save = (input: {
+							name: string;
+							number?: string;
+							bankName?: string;
+						}) =>
+							kind === "logistics"
+								? logistics.save(author, logisticsSaveInput.parse(input))
+								: suppliers.save(author, supplierSaveInput.parse(input));
+						await expect(
+							save({ name: prefix + "拒绝", number, bankName: "银行" }),
+						).rejects.toMatchObject({ status: 403 });
+						const rows = await Promise.all(
+							[0, 1, 2, 3].map((i) => save({ name: prefix + kind + i })),
+						);
+						const where = { id: { in: rows.map((r) => r.id) } };
+						const official =
+							kind === "logistics"
+								? await db.logisticsCompany.findMany({ where })
+								: await db.supplier.findMany({ where });
+						expect(new Set(official.map((r) => r.code)).size).toBe(4);
+						expect(
+							official.every((r) =>
+								kind === "supplier"
+									? Number(r.code.slice(4)) > 67891
+									: Number(r.code.slice(2)) > 87654,
+							),
+						).toBe(true);
+					}
+				} finally {
+					await db.partnerReviewPolicy.create({ data: { id: WORKSPACE_ID } });
+				}
+			} finally {
+				await db.accessRole.update({ where: { id: author }, data: { grants } });
+			}
+		} finally {
+			if (previousStorage === undefined)
+				delete process.env.CUSTOMER_DOCUMENT_STORAGE_DIR;
+			else process.env.CUSTOMER_DOCUMENT_STORAGE_DIR = previousStorage;
+			for (const file of await readdir(directory))
+				await unlink(join(directory, file));
+			await rmdir(directory);
+		}
+
 		const delegated = await login(delegate);
 		expect((await query("")).status).toBe(401);
 		const code = `${prefix}-http`;
 		const send = await submit(writer, "suppliers.save", {
 			code,
-			name: "HTTP example",
+			name: code,
 			status: "lead",
 		});
 		expect(send.status).toBe(200);
@@ -340,7 +646,7 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 			})
 			.parse(await pending.json()).result.data;
 		expect(rows[0]).toMatchObject({ id, canDecide: false });
-		expect(await db.supplier.count({ where: { code } })).toBe(0);
+		expect(await db.supplier.count({ where: { name: code } })).toBe(0);
 		expect(
 			(
 				await submit(admin, "partnerReviews.decide", {
@@ -380,7 +686,7 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 			author,
 			logisticsSaveInput.parse({
 				code: `${prefix}-freight-test`,
-				name: "Delegated review",
+				name: prefix + "Delegated review",
 			}),
 		);
 		expect(
@@ -434,8 +740,8 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 			status: 409,
 		});
 		await decide(reviewer, freight.id, "approved");
-		expect(await db.supplier.count({ where: { code } })).toBe(1);
+		expect(await db.supplier.count({ where: { name: code } })).toBe(1);
 	} finally {
 		await app.close();
 	}
-});
+}, 30000);

@@ -11,6 +11,7 @@ import type { z } from "zod";
 import type { AuthedTrpcContext } from "../trpc/context.types";
 import { AuthMiddleware } from "../trpc/middlewares/auth.middleware";
 import {
+	partnerFormOptionsInput,
 	partnerReviewDecisionInput,
 	partnerReviewListInput,
 } from "./partner-reviews.contracts";
@@ -23,6 +24,14 @@ export class PartnerReviewsRouter {
 		@Inject(PartnerReviewsService)
 		private readonly reviews: PartnerReviewsService,
 	) {}
+
+	@Query({ input: partnerFormOptionsInput })
+	formOptions(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof partnerFormOptionsInput>,
+	) {
+		return this.reviews.formOptions(ctx.user.id, input.kind);
+	}
 
 	@Query({ input: partnerReviewListInput })
 	list(

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+	initialPartnerFields,
+	validateInitialFields,
+} from "../partner-reviews/partner-create.contracts";
 import { listInput } from "../trpc/list-input";
 
 export const shipmentStatuses = [
@@ -132,11 +136,12 @@ export const logisticsSaveInput = z
 	.object({
 		id: id.optional(),
 		version: version.optional(),
-		code: z.string().trim().min(1).max(120),
+		...initialPartnerFields,
+		code: z.string().trim().min(1).max(120).optional(),
 		name: z.string().trim().min(1).max(250),
 		shortName: optionalText(120),
 		englishName: optionalText(250),
-		kind: optionalText(80),
+		kind: z.string().max(80).nullish(),
 		contactPerson: optionalText(150),
 		phone: optionalText(100),
 		fax: optionalText(100),
@@ -149,16 +154,7 @@ export const logisticsSaveInput = z
 		postcode: optionalText(50),
 		taxNumber: optionalText(100),
 		advantages: optionalText(2000),
-		settlementCurrency: z
-			.union([
-				z
-					.string()
-					.trim()
-					.toUpperCase()
-					.regex(/^[A-Z]{3}$/),
-				z.literal(""),
-			])
-			.nullish(),
+		settlementCurrency: optionalText(40),
 		notes: optionalText(4000),
 		active: z.boolean().default(true),
 	})
@@ -170,7 +166,13 @@ export const logisticsSaveInput = z
 				path: ["version"],
 				message: "修改物流公司须提供当前版本",
 			});
-	});
+	})
+	.superRefine(validateInitialFields)
+	.transform((input) => ({
+		...input,
+		code: input.id ? input.code : undefined,
+		kind: input.id ? input.kind : input.kind || "其他",
+	}));
 export const logisticsDeleteInput = z.object({ id, version }).strict();
 
 export type ShipmentTransition = (typeof shipmentTransitions)[number];

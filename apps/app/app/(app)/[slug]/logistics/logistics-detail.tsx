@@ -147,6 +147,24 @@ function HistoricalLogisticsInfo({ company }: { company: Logistics }) {
 	const copy = useShippingCopy();
 	return (
 		<>
+			{!!company.documents.length && (
+				<Card variant="workspace">
+					<CardTitle>
+						<h2>附件</h2>
+					</CardTitle>
+					{company.documents.map((doc) => (
+						<p key={doc.id}>
+							{doc.documentType} ·{" "}
+							<a
+								href={"/api/partner-attachments/" + encodeURIComponent(doc.id)}
+								download
+							>
+								{doc.name}
+							</a>
+						</p>
+					))}
+				</Card>
+			)}
 			{company.contacts.length ? (
 				<Card variant="workspace">
 					<CardHeader>

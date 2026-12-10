@@ -464,6 +464,8 @@ export const DICT = {
 	"nav.opportunities": { zh: "商机", en: "Opportunities" },
 	"nav.administration": { zh: "企业管理", en: "Admin" },
 	"nav.roles": { zh: "角色权限", en: "Roles and permissions" },
+	"nav.procurementDelivery": { zh: "采购与交付", en: "Procurement and delivery" },
+	"nav.partnerFinance": { zh: "资金", en: "Finance" },
 	"nav.basicManagement": { zh: "基础管理", en: "Basic management" },
 	"nav.salesManagement": { zh: "销售管理", en: "Sales management" },
 	"nav.tradeManagement": { zh: "交易管理", en: "Trade management" },

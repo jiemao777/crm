@@ -66,3 +66,26 @@ test("供应商更新要求版本，银行账户新建要求账号", () => {
 		supplierBankInput.safeParse({ ...bank, id: "bank", version: 1 }).success,
 	).toBe(true);
 });
+
+test("新建只要求名称，忽略指定的编号和初始状态", () => {
+	expect(
+		supplierSaveInput.parse({
+			name: "示例",
+			code: "SUP-999999",
+			status: "deal",
+		}),
+	).toMatchObject({ status: "lead", code: undefined });
+	expect(supplierSaveInput.safeParse({ name: " " }).success).toBe(false);
+	expect(
+		supplierSaveInput.safeParse({ name: "甲", swiftCode: "abc" }).success,
+	).toBe(false);
+	expect(
+		supplierSaveInput.safeParse({
+			id: "s",
+			version: 1,
+			name: "甲",
+			number: "123",
+			bankName: "某行",
+		}).success,
+	).toBe(false);
+});

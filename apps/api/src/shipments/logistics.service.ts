@@ -14,6 +14,12 @@ import {
 	canEditPartner,
 	proposePartnerChange,
 } from "../partner-reviews/partner-review";
+import {
+	allocatePartnerCode,
+	applyInitialPartnerFields,
+} from "../partner-reviews/partner-create";
+import { customerDocumentStorageRoot } from "../companies/customer-document-storage";
+import { maskBankNumber } from "../deals/order-fund-account";
 import { paginate } from "../trpc/list-input";
 import type {
 	logisticsDeleteInput,
@@ -138,6 +144,7 @@ export class LogisticsService {
 			where: { id, deletedAt: null },
 			select: {
 				...companyFields,
+				documents: { select: { id: true, name: true, documentType: true } },
 				contacts: {
 					orderBy: [{ isPrimary: "desc" }, { name: "asc" }, { id: "asc" }],
 					select: {
@@ -173,16 +180,17 @@ export class LogisticsService {
 			},
 		});
 		if (!row) throw new NotFoundException("找不到物流公司");
-		const { contacts, bankAccounts, ...company } = row;
+		const { contacts, bankAccounts, documents, ...company } = row;
 		const editable =
 			!row.legacySource &&
 			(await canEditPartner(this.db, "logistics", id, userId));
 		return {
 			...presentCompany(company),
+			documents: customerDocumentStorageRoot() ? documents : [],
 			contacts,
 			bankAccounts: bankAccounts.map(({ accountNo, ...account }) => ({
 				...account,
-				maskedAccountNo: `••••${accountNo.slice(-4)}`,
+				maskedAccountNo: maskBankNumber(accountNo),
 			})),
 			canUpdate: editable && logisticsPermission(access, "update"),
 			canDelete: editable && logisticsPermission(access, "delete"),
@@ -197,14 +205,16 @@ export class LogisticsService {
 				const current = input.id
 					? await this.current(tx, input.id, input.version)
 					: null;
+				const code =
+					current?.code ?? (await allocatePartnerCode(tx, "logistics"));
 				const data = {
-					code: input.code,
-					normalizedCode: input.code.normalize("NFKC").trim().toUpperCase(),
+					code,
+					normalizedCode: current?.normalizedCode ?? code,
 					name: input.name,
 					active: input.active,
 					shortName: shipText(input.shortName),
 					englishName: shipText(input.englishName),
-					kind: shipText(input.kind),
+					kind: current ? shipText(input.kind) : input.kind || "其他",
 					contactPerson: shipText(input.contactPerson),
 					phone: shipText(input.phone),
 					fax: shipText(input.fax),
@@ -232,6 +242,16 @@ export class LogisticsService {
 							select: companyFields,
 						})
 					: await tx.logisticsCompany.create({ data, select: companyFields });
+				if (!current)
+					await applyInitialPartnerFields(
+						tx,
+						userId,
+						"logistics",
+						row,
+						input,
+						access.grants,
+						!!reviewTx,
+					);
 				await tx.accessAudit.create({
 					data: {
 						actorId: userId,
@@ -294,6 +314,7 @@ export class LogisticsService {
 			select: {
 				id: true,
 				code: true,
+				normalizedCode: true,
 				active: true,
 				version: true,
 				legacySource: true,

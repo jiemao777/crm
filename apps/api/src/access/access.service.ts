@@ -615,7 +615,13 @@ export class AccessService {
 			return { userId, grants: effective.grants, scopes: {} };
 		}
 		if (requestAlias === "partnerReviews") {
-			if (path !== (mutation ? "partnerReviews.decide" : "partnerReviews.list"))
+			if (
+				mutation
+					? path !== "partnerReviews.decide"
+					: !["partnerReviews.list", "partnerReviews.formOptions"].includes(
+							path,
+						)
+			)
 				throw new ForbiddenException("没有执行此档案审核操作的权限");
 			return { userId, grants: effective.grants, scopes: {} };
 		}

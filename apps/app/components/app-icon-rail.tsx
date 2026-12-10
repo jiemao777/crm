@@ -155,7 +155,11 @@ export function AppIconRail() {
 			href: entry.href,
 			label: t(entry.title),
 		})),
-		"nav.suppliers": supplierNavigation().map((entry) => ({
+		"nav.suppliers": supplierNavigation().map((entry, index, entries) => ({
+			group:
+				entry.group && entry.group !== entries[index - 1]?.group
+					? t(entry.group)
+					: undefined,
 			href: entry.href,
 			label: t(entry.title),
 		})),

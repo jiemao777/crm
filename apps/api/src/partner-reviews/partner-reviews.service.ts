@@ -25,6 +25,10 @@ import {
 	supplierSaveInput,
 } from "../suppliers/suppliers.contracts";
 import { SuppliersService } from "../suppliers/suppliers.service";
+import { WORKSPACE_ID } from "@crm/db/workspace";
+import { customerDocumentStorageRoot } from "../companies/customer-document-storage";
+import { canAttachBank } from "./partner-create";
+import { cleanupExpiredPartnerAttachments } from "./partner-attachment";
 import { partnerPolicy } from "./partner-policy";
 import {
 	canReviewPartner,
@@ -61,6 +65,31 @@ export class PartnerReviewsService {
 		@Inject(LogisticsService) private readonly logistics: LogisticsService,
 	) {}
 
+	async formOptions(actor: string, kind: "supplier" | "logistics") {
+		const { grants } = await AccessService.effective(this.db, actor);
+		if (
+			!grantScopes(grants, kind, "read").includes("all") ||
+			!(["create", "update"] as const).some((action) =>
+				grantScopes(grants, kind, action).includes("all"),
+			)
+		)
+			throw new ForbiddenException("没有档案维护权限");
+		const policy = await partnerPolicy(this.db);
+		const members =
+			kind === "supplier"
+				? await this.db.member.findMany({
+						where: { organizationId: WORKSPACE_ID },
+						select: { user: { select: { id: true, name: true } } },
+						orderBy: { user: { name: "asc" } },
+					})
+				: [];
+		return {
+			canAttachBank: canAttachBank(grants, kind, !!policy),
+			attachmentsEnabled: !!customerDocumentStorageRoot(),
+			members: members.map((m) => m.user),
+		};
+	}
+
 	async list(actor: string, input: z.infer<typeof partnerReviewListInput>) {
 		const policy = await partnerPolicy(this.db);
 		const { grants } = await AccessService.effective(this.db, actor);
@@ -79,6 +108,7 @@ export class PartnerReviewsService {
 		const [rows, total] = await Promise.all([
 			this.db.partnerReview.findMany({
 				where,
+				include: { attachment: { select: { id: true, name: true } } },
 				orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 				skip: (input.page - 1) * 10,
 				take: 10,
@@ -95,17 +125,36 @@ export class PartnerReviewsService {
 			reviewer,
 			total,
 			rows: rows.map((row) => {
+				const canDecide =
+					reviewer && actor !== row.applicantId && row.status === "pending";
+				const creating = !row.recordKey.startsWith("id:");
+				const details = changeDetails
+					.parse(row.changes)
+					.filter((field) => !(creating && field.key === "code"));
+				const number =
+					canDecide &&
+					["supplier.save", "logistics.save"].includes(row.operation) &&
+					creating
+						? fields(row.payload).number
+						: undefined;
 				return {
+					attachment:
+						row.status === "pending" && customerDocumentStorageRoot()
+							? row.attachment
+							: null,
 					id: row.id,
 					label: row.label,
 					operation: row.operation,
-					editing: row.recordKey.startsWith("id:"),
+					editing: !creating,
 					applicant: names.get(row.applicantId) ?? "—",
 					submitted: row.createdAt.toISOString(),
 					status: row.status,
-					details: changeDetails.parse(row.changes),
-					canDecide:
-						reviewer && actor !== row.applicantId && row.status === "pending",
+					details: details.map((field) =>
+						field.key === "number" && typeof number === "string"
+							? { ...field, after: number }
+							: field,
+					),
+					canDecide,
 				};
 			}),
 		};
@@ -115,89 +164,107 @@ export class PartnerReviewsService {
 		actor: string,
 		input: z.infer<typeof partnerReviewDecisionInput>,
 	) {
-		try {
-			return await this.db.$transaction(
-				async (tx) => {
-					const policy = await partnerPolicy(tx);
-					const access = await AccessService.effective(tx, actor);
-					const authorizedKinds = (["supplier", "logistics"] as const).filter(
-						(kind) =>
-							canReviewPartner(
-								access.grants,
-								kind,
-								policy?.reviewerId === actor,
-							),
-					);
-					if (!policy || !authorizedKinds.length)
-						throw new ForbiddenException("没有档案审核权限");
-					const row = await tx.partnerReview.findUnique({
-						where: { id: input.id },
-					});
-					if (!row) throw new NotFoundException("找不到档案申请");
-					if (
-						(row.kind !== "supplier" && row.kind !== "logistics") ||
-						!authorizedKinds.includes(row.kind)
-					)
-						throw new ForbiddenException("无此类档案审核权限");
-					if (row.applicantId === actor)
-						throw new ForbiddenException("不能审核本人提交的档案");
-					if (row.status !== "pending") {
-						if (row.status === input.decision && row.reviewerId === actor)
-							return { id: row.id };
-						throw new ConflictException("此申请已经处理");
-					}
-					const updated = await tx.partnerReview.updateMany({
-						where: { id: row.id, status: "pending" },
-						data: {
-							reviewerId: actor,
-							status: input.decision,
-							decidedAt: new Date(),
-						},
-					});
-					if (updated.count !== 1)
-						throw new ConflictException("此申请已经处理");
-					if (input.decision === "approved") {
-						const data = fields(row.payload);
-						if (!isPartnerOperation(row.operation))
-							throw new ConflictException("未知的档案操作");
-						await validatePartnerChange(
-							tx,
-							row.applicantId,
-							row.operation,
-							data,
+		for (let attempt = 0; ; attempt++)
+			try {
+				const result = await this.db.$transaction(
+					async (tx) => {
+						const policy = await partnerPolicy(tx);
+						const access = await AccessService.effective(tx, actor);
+						const authorizedKinds = (["supplier", "logistics"] as const).filter(
+							(kind) =>
+								canReviewPartner(
+									access.grants,
+									kind,
+									policy?.reviewerId === actor,
+								),
 						);
-						const result = await this.apply(
-							tx,
-							row.applicantId,
-							row.operation,
-							data,
-						);
-						await tx.partnerReview.update({
-							where: { id: row.id },
-							data: { resultId: result.id },
+						if (!policy || !authorizedKinds.length)
+							throw new ForbiddenException("没有档案审核权限");
+						const row = await tx.partnerReview.findUnique({
+							where: { id: input.id },
 						});
-					}
-					await tx.accessAudit.create({
-						data: {
-							actorId: actor,
-							action: `partnerReview.${input.decision}`,
-							targetId: row.id,
-							after: { operation: row.operation, applicantId: row.applicantId },
-						},
-					});
-					return { id: row.id };
-				},
-				{ isolationLevel: "Serializable" },
-			);
-		} catch (e) {
-			if (
-				isTransactionWriteConflict(e) ||
-				(e instanceof Prisma.PrismaClientKnownRequestError &&
-					["P2002", "P2003", "P2025"].includes(e.code))
-			)
-				throw new ConflictException("档案已变更或编号冲突，请刷新核对");
-			throw e;
-		}
+						if (!row) throw new NotFoundException("找不到档案申请");
+						if (
+							(row.kind !== "supplier" && row.kind !== "logistics") ||
+							!authorizedKinds.includes(row.kind)
+						)
+							throw new ForbiddenException("无此类档案审核权限");
+						if (row.applicantId === actor)
+							throw new ForbiddenException("不能审核本人提交的档案");
+						if (row.status !== "pending") {
+							if (row.status === input.decision && row.reviewerId === actor)
+								return { id: row.id };
+							throw new ConflictException("此申请已经处理");
+						}
+						const payload = fields(row.payload);
+						const { number: privateNumber, ...publicPayload } = payload;
+						const updated = await tx.partnerReview.updateMany({
+							where: { id: row.id, status: "pending" },
+							data: {
+								reviewerId: actor,
+								status: input.decision,
+								decidedAt: new Date(),
+								...(typeof privateNumber === "string" && {
+									payload: publicPayload,
+								}),
+							},
+						});
+						if (updated.count !== 1)
+							throw new ConflictException("此申请已经处理");
+						if (input.decision === "approved") {
+							const data = payload;
+							if (!isPartnerOperation(row.operation))
+								throw new ConflictException("未知的档案操作");
+							await validatePartnerChange(
+								tx,
+								row.applicantId,
+								row.operation,
+								data,
+							);
+							const result = await this.apply(
+								tx,
+								row.applicantId,
+								row.operation,
+								data,
+							);
+							await tx.partnerReview.update({
+								where: { id: row.id },
+								data: { resultId: result.id },
+							});
+						}
+						if (input.decision === "rejected")
+							await tx.partnerAttachment.updateMany({
+								where: { reviewId: row.id },
+								data: { expiresAt: new Date(), reviewId: null },
+							});
+						await tx.accessAudit.create({
+							data: {
+								actorId: actor,
+								action: `partnerReview.${input.decision}`,
+								targetId: row.id,
+								after: {
+									operation: row.operation,
+									applicantId: row.applicantId,
+								},
+							},
+						});
+						return { id: row.id };
+					},
+					{ isolationLevel: "Serializable" },
+				);
+				if (input.decision === "rejected")
+					await cleanupExpiredPartnerAttachments(this.db);
+				return result;
+			} catch (e) {
+				if (isTransactionWriteConflict(e) && attempt < 7) continue;
+				if (
+					isTransactionWriteConflict(e) ||
+					(e instanceof Prisma.PrismaClientKnownRequestError &&
+						["P2002", "P2003", "P2025"].includes(e.code))
+				)
+					throw new ConflictException("档案已变更或编号冲突，请刷新核对");
+				throw e;
+			}
 	}
 
 	private apply(

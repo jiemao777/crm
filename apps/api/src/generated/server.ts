@@ -100,7 +100,7 @@ import { pushSubscriptionInput, pushUnsubscribeInput } from "../mail-push/mail-p
 import { mailAutoReplyScopeInput, saveMailAutoReplyInput } from "../mail-settings/mail-auto-reply.contracts";
 import { mailboxAccountScopeInput, mailNotificationInput, desktopNotificationInput, savePreferencesInput, resetAccountPreferencesInput, quickTextListInput, quickTextInput, saveQuickTextInput, removeQuickTextInput } from "../mail-settings/mail-settings.contracts";
 import { pendingListInput, pendingChangeInput, workListInput, workIdInput, workChangeInput } from "../mail-work/mail-work.service";
-import { partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
+import { partnerFormOptionsInput, partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
 import { paymentRequestListInput, paymentRequestDetailInput, paymentRequestOptionsInput, paymentRequestSaveInput, paymentRequestSubmitInput, paymentRequestTransitionInput, supplierPaymentInput, supplierPaymentVoidInput, paymentRequestDocumentInput } from "../payment-requests/payment-requests.contracts";
 import { pdfExportImagesInput, pdfCompressInput, pdfEncryptInput, pdfDecryptInput, pdfToDocxInput, pdfConvertJobIdInput } from "@crm/db/pdf-tools-phase3-contracts";
 import { pdfOcrInput, pdfOcrStatusInput, pdfOcrTaskInput, pdfObjectPageInput, pdfScanLineInput, pdfRemovalPreviewInput, pdfToolFileInput, pdfToolListInput, pdfToolRenameInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput, pdfToolSealCreateInput, pdfToolSealRenameInput, pdfToolSealInput, pdfToolSignatureCreateInput, pdfToolSignatureInput } from "@crm/db/pdf-tools-contracts";
@@ -1896,6 +1896,9 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["change"]>>)
     }),
   partnerReviews: t.router({
+    formOptions: publicProcedure
+      .input(partnerFormOptionsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PartnerReviewsRouter["formOptions"]>>),
     list: publicProcedure
       .input(partnerReviewListInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PartnerReviewsRouter["list"]>>),

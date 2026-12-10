@@ -62,12 +62,12 @@ export async function writeCustomerDocumentStream(
 	source: Readable,
 	maxBytes: number,
 	signal?: AbortSignal,
+	key = randomUUID(),
 ) {
 	if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
 		throw new Error("Invalid document storage limit");
 	signal?.throwIfAborted();
 	await mkdir(root, { recursive: true, mode: 0o700 });
-	const key = randomUUID();
 	const target = customerDocumentStoragePath(await realpath(root), key);
 	const pending = `${target}.partial`;
 	const file = await open(pending, "wx", 0o600);

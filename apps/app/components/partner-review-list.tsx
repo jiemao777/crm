@@ -90,6 +90,8 @@ const fields: Record<string, string> = {
 	position: "职务",
 	mobile: "手机",
 	isPrimary: "主要联系人",
+	bankNotes: "银行备注",
+	salespersonId: "负责业务员",
 	bankName: "开户银行",
 	bankNameEn: "银行英文名称",
 	holder: "账户名",
@@ -116,7 +118,7 @@ function valueLabel(key: string, value: string) {
 		return (
 			(
 				{
-					lead: "待接洽",
+					lead: "线索",
 					intent: "洽谈中",
 					deal: "已合作",
 					archived: "已归档",
@@ -225,7 +227,7 @@ export function PartnerReviewList({
 											.replace(/^./, (c) => c.toUpperCase()),
 									)}
 								</dt>
-								<dd className="break-all">
+								<dd className="whitespace-pre-wrap break-all">
 									{field.before && (
 										<>
 											{["active", "isPrimary", "isDefault", "status"].includes(
@@ -245,6 +247,17 @@ export function PartnerReviewList({
 							</div>
 						))}
 					</dl>
+					{row.attachment && (
+						<a
+							href={
+								"/api/partner-attachments/" +
+								encodeURIComponent(row.attachment.id)
+							}
+							download
+						>
+							下载附件 · {row.attachment.name}
+						</a>
+					)}
 					{row.canDecide && (
 						<div className="flex gap-2">
 							<Button

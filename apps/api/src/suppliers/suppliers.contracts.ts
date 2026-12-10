@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+	initialPartnerFields,
+	validateInitialFields,
+} from "../partner-reviews/partner-create.contracts";
 import { listInput } from "../trpc/list-input";
 
 const id = z.string().trim().min(1).max(100);
@@ -44,17 +48,14 @@ export const supplierChildDeleteInput = supplierDeleteInput.extend({
 export const supplierSaveInput = z
 	.object({
 		...revision,
-		code: requiredText(80),
+		...initialPartnerFields,
+		code: requiredText(80).optional(),
+		advantages: optionalText(2000),
+		salespersonId: optionalText(100),
 		name: requiredText(300),
 		shortName: optionalText(160),
 		legalName: optionalText(300),
-		countryCode: z
-			.string()
-			.trim()
-			.toUpperCase()
-			.regex(/^(?:[A-Z]{2})?$/)
-			.optional()
-			.transform((value) => value || null),
+		countryCode: optionalText(160),
 		province: optionalText(160),
 		city: optionalText(160),
 		address: optionalText(1000),
@@ -62,18 +63,21 @@ export const supplierSaveInput = z
 		email: optionalText(320),
 		phone: optionalText(100),
 		whatsapp: optionalText(100),
-		status,
-		defaultCurrency: z
-			.union([currency, z.literal("")])
-			.optional()
-			.transform((value) => value || null),
+		status: status.optional(),
+		defaultCurrency: optionalText(40),
 		paymentTerms: optionalText(400),
 		paymentNetDays: z.number().int().min(0).max(3650).nullable().optional(),
 		incoterm: optionalText(40),
 		productScope: optionalText(1600),
 		notes: optionalText(10000),
 	})
-	.refine(validRevision, revisionError);
+	.refine(validRevision, revisionError)
+	.superRefine(validateInitialFields)
+	.transform((input) => ({
+		...input,
+		code: input.id ? input.code : undefined,
+		status: input.id ? input.status : "lead",
+	}));
 
 export const supplierContactInput = z
 	.object({

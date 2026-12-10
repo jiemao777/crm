@@ -174,12 +174,36 @@ export function dealsNavigation(
 
 export function supplierNavigation(): RailMenuEntry[] {
 	return [
-		{ href: "/suppliers", title: "nav.supplierList" },
-		{ href: "/purchase-orders", title: "nav.purchaseOrders" },
-		{ href: "/shipments", title: "nav.shipments" },
-		{ href: "/payment-requests", title: "nav.paymentRequests" },
-		{ href: "/finance/payables", title: "nav.payables" },
-		{ href: "/logistics", title: "nav.logistics" },
+		{
+			href: "/suppliers",
+			title: "nav.supplierList",
+			group: "nav.procurementDelivery",
+		},
+		{
+			href: "/logistics",
+			title: "nav.logistics",
+			group: "nav.procurementDelivery",
+		},
+		{
+			href: "/purchase-orders",
+			title: "nav.purchaseOrders",
+			group: "nav.procurementDelivery",
+		},
+		{
+			href: "/shipments",
+			title: "nav.shipments",
+			group: "nav.procurementDelivery",
+		},
+		{
+			href: "/payment-requests",
+			title: "nav.paymentRequests",
+			group: "nav.partnerFinance",
+		},
+		{
+			href: "/finance/payables",
+			title: "nav.payables",
+			group: "nav.partnerFinance",
+		},
 	];
 }
 

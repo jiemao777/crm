@@ -10,6 +10,8 @@ import {
 	NotFoundException,
 } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
+import { maskBankNumber } from "../deals/order-fund-account";
+import { bindReviewAttachment } from "./partner-attachment";
 import { partnerPolicy } from "./partner-policy";
 
 type Tx = Prisma.TransactionClient;
@@ -86,7 +88,9 @@ export async function validatePartnerChange(
 	operation: PartnerOperation,
 	input: Fields,
 ) {
-	const kind = operation.startsWith("logistics.") ? "logistics" : "supplier";
+	const kind: PartnerKind = operation.startsWith("logistics.")
+		? "logistics"
+		: "supplier";
 	const profile = operation.startsWith(`${kind}.`);
 	const id = typeof input.id === "string" ? input.id : undefined;
 	const parentId = profile ? id : String(input.supplierId);
@@ -134,24 +138,11 @@ export async function validatePartnerChange(
 			label += ` · ${"bankName" in child ? child.bankName : child.name}`;
 		}
 	}
-	const normalizedCode =
-		typeof input.code === "string"
-			? input.code.normalize("NFKC").trim().toUpperCase()
-			: "";
-	if (normalizedCode) {
-		const where = { normalizedCode };
-		const duplicate =
-			kind === "supplier"
-				? await db.supplier.findUnique({ where, select: { id: true } })
-				: await db.logisticsCompany.findUnique({ where, select: { id: true } });
-		if (duplicate && duplicate.id !== parentId)
-			throw new ConflictException("此编号已被使用");
-	}
 	const show = (key: string, value: unknown) =>
 		value == null
 			? ""
 			: key === "number"
-				? `••••${String(value).slice(-4)}`
+				? maskBankNumber(String(value))
 				: String(value);
 	const diffInput: Fields = { ...input };
 	if (operation === "logistics.save" && parentId) {
@@ -178,7 +169,14 @@ export async function validatePartnerChange(
 	}
 	const changes = Object.entries(diffInput).flatMap(([key, value]) => {
 		if (
-			["id", "supplierId", "version"].includes(key) ||
+			[
+				"id",
+				"supplierId",
+				"version",
+				"attachmentId",
+				"requestId",
+				"code",
+			].includes(key) ||
 			value === undefined ||
 			(id && key === "number" && !value)
 		)
@@ -190,7 +188,11 @@ export async function validatePartnerChange(
 	return {
 		kind,
 		label,
-		recordKey: parentId ? `id:${parentId}` : `code:${normalizedCode}`,
+		recordKey: parentId
+			? `id:${parentId}`
+			: typeof input.requestId === "string"
+				? `request:${actor}:${input.requestId}`
+				: `name:${label.normalize("NFKC").trim().toUpperCase()}`,
 		changes,
 	};
 }
@@ -212,27 +214,43 @@ export async function proposePartnerChange(
 				entry[1] !== undefined,
 		),
 	);
-	const previous = await db.partnerReview.findFirst({
-		where: {
-			kind: header.kind,
-			recordKey: header.recordKey,
-			status: "pending",
+	const where = {
+		kind: header.kind,
+		recordKey: header.recordKey,
+		status: "pending",
+	};
+	const [row] = await db.partnerReview.createManyAndReturn({
+		data: {
+			...header,
+			operation,
+			payload,
+			applicantId: actor,
+			...(typeof input.requestId === "string" && { id: input.requestId }),
 		},
-	});
-	if (previous) {
-		if (
-			previous.applicantId === actor &&
-			previous.operation === operation &&
-			(await db.partnerReview.count({
-				where: { id: previous.id, payload: { equals: payload } },
-			}))
-		)
-			return { id: previous.id, version: 1, reviewPending: true as const };
-		throw new ConflictException("该档案已有待审核申请");
-	}
-	const row = await db.partnerReview.create({
-		data: { ...header, operation, payload, applicantId: actor },
+		skipDuplicates: true,
 		select: { id: true },
 	});
+	if (!row) {
+		const previous = await db.partnerReview.findFirst({
+			where: {
+				...where,
+				applicantId: actor,
+				operation,
+				payload: { equals: payload },
+			},
+			select: { id: true },
+		});
+		if (previous)
+			return { ...previous, version: 1, reviewPending: true as const };
+		throw new ConflictException("该申请已处理或档案已有待审核变更");
+	}
+	if (typeof input.attachmentId === "string")
+		await bindReviewAttachment(
+			db,
+			actor,
+			header.kind,
+			input.attachmentId,
+			row.id,
+		);
 	return { id: row.id, version: 1, reviewPending: true as const };
 }

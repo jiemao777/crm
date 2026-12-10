@@ -90,11 +90,15 @@ describe("primary rail", () => {
 	test("shows every supplier-side entry; pages enforce their own read grants", () => {
 		expect(supplierNavigation().map(({ href }) => href)).toEqual([
 			"/suppliers",
+			"/logistics",
 			"/purchase-orders",
 			"/shipments",
 			"/payment-requests",
 			"/finance/payables",
-			"/logistics",
+		]);
+		expect(supplierNavigation().map((entry) => entry.group)).toEqual([
+			...Array(4).fill("nav.procurementDelivery"),
+			...Array(2).fill("nav.partnerFinance"),
 		]);
 		for (const path of [
 			"/suppliers",

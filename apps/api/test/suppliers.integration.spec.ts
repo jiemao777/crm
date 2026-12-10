@@ -76,14 +76,16 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-	const where = { supplier: { code: { startsWith: prefix } } };
+	const where = { supplier: { createdById: owner } };
 	await db.supplierProductPrice.deleteMany({
 		where: { supplierProduct: where },
 	});
 	await db.supplierProduct.deleteMany({ where });
 	await db.supplierContact.deleteMany({ where });
 	await db.supplierBankAccount.deleteMany({ where });
-	await db.supplier.deleteMany({ where: { code: { startsWith: prefix } } });
+	await db.supplier.deleteMany({
+		where: { OR: [{ createdById: owner }, { legacySourceId: prefix }] },
+	});
 	await db.productCatalogEntry.deleteMany({ where: { id: products.id } });
 	await db.accessAudit.deleteMany({
 		where: { actorId: { in: [owner, viewer] } },
@@ -97,12 +99,9 @@ afterAll(async () => {
 
 test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、分页和审计", async () => {
 	const item = await service.save(owner, supplierSaveInput.parse(profile));
-	await expect(
-		service.save(
-			owner,
-			supplierSaveInput.parse({ ...profile, code: `${prefix}-ＡＢＣ` }),
-		),
-	).rejects.toMatchObject({ status: 409 });
+	const created = await service.detail(owner, item.id);
+	expect(created.code).toMatch(/^SUP-\d{6}$/);
+	expect(created.status).toBe("lead");
 	const updated = await service.save(
 		owner,
 		supplierSaveInput.parse({
@@ -110,6 +109,11 @@ test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、
 			id: item.id,
 			version: item.version,
 			status: "deal",
+			advantages: "现货库存",
+			salespersonId: viewer,
+			countryCode: "历史地区",
+			defaultCurrency: "旧币种",
+			incoterm: "历史术语",
 		}),
 	);
 	await expect(service.remove(owner, item)).rejects.toMatchObject({
@@ -157,6 +161,14 @@ test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、
 		}),
 	);
 	const detail = await service.detail(owner, item.id);
+	expect(detail).toMatchObject({
+		advantages: "现货库存",
+		salespersonId: viewer,
+		salesperson: { name: viewer },
+		countryCode: "历史地区",
+		defaultCurrency: "旧币种",
+		incoterm: "历史术语",
+	});
 	expect(detail.contacts[0]?.name).toBe("更新联系人");
 	expect(detail.accounts[0]?.number).not.toBe("1234567890");
 	expect(await service.bankNumber(owner, item.id, bank.id)).toEqual({

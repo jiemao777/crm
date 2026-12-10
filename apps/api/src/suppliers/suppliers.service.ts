@@ -21,6 +21,10 @@ import {
 	canEditPartner,
 	proposePartnerChange,
 } from "../partner-reviews/partner-review";
+import {
+	allocatePartnerCode,
+	applyInitialPartnerFields,
+} from "../partner-reviews/partner-create";
 import { authorizeProduct } from "../products/product-access";
 import { countsByKey, paginate, resolveOrderBy } from "../trpc/list-input";
 import {
@@ -62,6 +66,9 @@ const supplierListFields = {
 
 const supplierDetailFields = {
 	...supplierListFields,
+	advantages: true,
+	salespersonId: true,
+	salesperson: { select: { name: true } },
 	legalName: true,
 	province: true,
 	city: true,
@@ -142,7 +149,7 @@ type Price = Prisma.SupplierProductPriceGetPayload<{
 }>;
 
 const statuses: Record<string, string> = {
-	lead: "待接洽",
+	lead: "线索",
 	intent: "洽谈中",
 	deal: "已合作",
 	archived: "已归档",
@@ -405,15 +412,52 @@ export class SuppliersService {
 	) {
 		return this.write(
 			async (tx) => {
-				const { id, version, ...fields } = input;
-				await authorize(tx, userId, "supplier", id ? "update" : "create");
+				const {
+					id,
+					version,
+					code: _code,
+					requestId: _requestId,
+					number,
+					bankName,
+					swiftCode,
+					bankNotes,
+					attachmentId,
+					...fields
+				} = input;
+				const grants = await authorize(
+					tx,
+					userId,
+					"supplier",
+					id ? "update" : "create",
+				);
+				const current = id
+					? await tx.supplier.findUniqueOrThrow({
+							where: { id },
+							select: { code: true, normalizedCode: true, legacySource: true },
+						})
+					: null;
+				if (current) requireCurrent(current, "供应商");
+				if (
+					fields.salespersonId &&
+					!(await tx.member.findFirst({
+						where: {
+							userId: fields.salespersonId,
+							organizationId: WORKSPACE_ID,
+						},
+						select: { id: true },
+					}))
+				)
+					throw new ConflictException("负责业务员已不在本工作区");
+				const code =
+					current?.code ?? (await allocatePartnerCode(tx, "supplier"));
 				const data = {
 					...fields,
-					normalizedCode: fields.code.normalize("NFKC").toUpperCase(),
+					code,
+					normalizedCode: current?.normalizedCode ?? code,
+					status: id ? fields.status : "lead",
 					paymentNetDays: fields.paymentNetDays ?? null,
 				};
-				const select = { id: true, version: true };
-				if (id) requireCurrent(await supplierIdentity(tx, id), "供应商");
+				const select = { id: true, version: true, name: true };
 				const row = id
 					? await tx.supplier.update({
 							where: { id, version, legacySource: null },
@@ -424,6 +468,16 @@ export class SuppliersService {
 							data: supplierCreateData(userId, data),
 							select,
 						});
+				if (!id)
+					await applyInitialPartnerFields(
+						tx,
+						userId,
+						"supplier",
+						row,
+						{ number, bankName, swiftCode, bankNotes, attachmentId },
+						grants,
+						!!reviewTx,
+					);
 				await audit(tx, userId, row.id, id ? "update" : "create", row.version);
 				return row;
 			},
@@ -752,28 +806,30 @@ export class SuppliersService {
 		propose: (tx: Tx) => ReturnType<typeof proposePartnerChange>,
 	) {
 		if (reviewTx) return action(reviewTx);
-		try {
-			return await this.db.$transaction(
-				async (tx) => (await propose(tx)) ?? action(tx),
-				{
-					isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-				},
-			);
-		} catch (error) {
-			if (error instanceof Prisma.PrismaClientKnownRequestError) {
-				if (error.code === "P2003")
-					throw new ConflictException("此记录仍有关联资料，请先处理关联记录");
-				if (error.code === "P2002")
-					throw new ConflictException(
-						"编号、主要联系人或默认账户与现有记录冲突",
-					);
-				if (error.code === "P2025")
-					throw new ConflictException("记录已变更或不可编辑，请刷新后重试");
+		for (let attempt = 0; ; attempt++)
+			try {
+				return await this.db.$transaction(
+					async (tx) => (await propose(tx)) ?? action(tx),
+					{
+						isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+					},
+				);
+			} catch (error) {
+				if (isTransactionWriteConflict(error) && attempt < 7) continue;
+				if (error instanceof Prisma.PrismaClientKnownRequestError) {
+					if (error.code === "P2003")
+						throw new ConflictException("此记录仍有关联资料，请先处理关联记录");
+					if (error.code === "P2002")
+						throw new ConflictException(
+							"编号、主要联系人或默认账户与现有记录冲突",
+						);
+					if (error.code === "P2025")
+						throw new ConflictException("记录已变更或不可编辑，请刷新后重试");
+				}
+				if (isTransactionWriteConflict(error))
+					throw new ConflictException("记录已变更，请刷新后重试");
+				throw error;
 			}
-			if (isTransactionWriteConflict(error))
-				throw new ConflictException("记录已变更，请刷新后重试");
-			throw error;
-		}
 	}
 }
 

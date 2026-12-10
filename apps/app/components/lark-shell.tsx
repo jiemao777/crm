@@ -190,6 +190,7 @@ function useNavigationModel() {
 			access.can("company", "read") || access.can("customer_pool", "read"),
 		).map((entry) => ({ href: entry.href, label: t(entry.title) })),
 		"nav.suppliers": supplierNavigation().map((entry) => ({
+			group: entry.group ? t(entry.group) : undefined,
 			href: entry.href,
 			label: t(entry.title),
 		})),

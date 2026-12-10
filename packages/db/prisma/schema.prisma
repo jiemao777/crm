@@ -30,6 +30,7 @@ model User {
   paymentRequestAsApprovedBy PaymentRequest[] @relation("PaymentRequestApprovedBy")
   supplierPaymentAsPaidBy SupplierPayment[] @relation("SupplierPaymentPaidBy")
   supplierPaymentAsVoidedBy SupplierPayment[] @relation("SupplierPaymentVoidedBy")
+  assignedSuppliers Supplier[] @relation("SupplierSalesperson")
   createdSuppliers Supplier[] @relation("SupplierCreatedBy")
   shipmentAsOwner Shipment[] @relation("ShipmentOwner")
   receiptAsCreatedBy Receipt[] @relation("ReceiptCreatedBy")
@@ -2437,6 +2438,7 @@ model LogisticsCompany {
   legacySourceId     String?
   legacyNumber       String?
   legacyPayload      Json?
+  documents          PartnerAttachment[]
   contacts           LogisticsContact[]
   bankAccounts       LogisticsBankAccount[]
   shipments          Shipment[]
@@ -4400,6 +4402,33 @@ enum LegacySource {
   FUMENG
 }
 
+model PartnerNumber {
+  kind String @id
+  value Decimal @db.Decimal(65,0)
+  @@map("partnerNumber")
+}
+
+// A draft belongs to its uploader. Approval transfers it to the archive.
+model PartnerAttachment {
+  id String @id
+  ownerId String
+  kind String
+  name String
+  documentType String
+  mimeType String
+  storageKey String @unique
+  byteSize BigInt
+  sha256 String
+  expiresAt DateTime?
+  reviewId String? @unique
+  review PartnerReview? @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+  logisticsCompanyId String?
+  logisticsCompany LogisticsCompany? @relation(fields: [logisticsCompanyId], references: [id], onDelete: Restrict)
+  @@index([expiresAt])
+  @@index([logisticsCompanyId])
+  @@map("partnerAttachment")
+}
+
 model PartnerReviewPolicy {
   id         String @id
   reviewerId String?
@@ -4425,6 +4454,7 @@ model PartnerReview {
   createdAt   DateTime @default(now())
   decidedAt   DateTime?
 
+  attachment PartnerAttachment?
   applicant User @relation("PartnerReviewApplicant", fields: [applicantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reviewer User? @relation("PartnerReviewReviewer", fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
@@ -4456,6 +4486,9 @@ model Supplier {
   productScope    String?
   notes           String?
   createdById     String?
+  advantages      String?
+  salespersonId   String?
+  salesperson     User? @relation("SupplierSalesperson", fields: [salespersonId], references: [id], onDelete: SetNull)
   createdBy       User?                 @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdByName   String?
   legacyCreatorName String?
