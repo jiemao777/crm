@@ -2066,6 +2066,10 @@ export const DICT = {
 	},
 	"signin.email": { zh: "邮箱", en: "Email" },
 	"signin.password": { zh: "密码", en: "Password" },
+	"signin.rememberCredentials": {
+		zh: "记住账号和密码",
+		en: "Remember email and password",
+	},
 	"signin.submit": { zh: "登录", en: "Sign in" },
 	"signin.local": {
 		zh: "以本地开发者身份继续",

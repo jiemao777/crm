@@ -1,23 +1,80 @@
 "use client";
 
 import { Button } from "@crm/ui/components/button";
+import { Checkbox } from "@crm/ui/components/checkbox";
 import { Field, FieldGroup, FieldLabel } from "@crm/ui/components/field";
 import { Input } from "@crm/ui/components/input";
 import { Spinner } from "@crm/ui/components/spinner";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
+
+const rememberedEmailKey = "crm.rememberedSignInEmail";
+
+async function rememberCredentials(email: string, password: string) {
+	try {
+		localStorage.setItem(rememberedEmailKey, email);
+	} catch {
+		// The browser may block site storage independently of its password manager.
+	}
+
+	const { PasswordCredential } = window as Window & {
+		PasswordCredential?: new (data: {
+			id: string;
+			password: string;
+		}) => Credential;
+	};
+	if (PasswordCredential && navigator.credentials) {
+		try {
+			await navigator.credentials.store(
+				new PasswordCredential({ id: email, password }),
+			);
+		} catch {
+			// Declining to save a password must still complete the sign-in.
+		}
+	}
+}
 
 export function EmailSignIn() {
 	const { t } = useLanguage();
 	const emailId = useId();
 	const passwordId = useId();
-	const [email, setEmail] = useState("");
-	const [password, setPassword] = useState("");
+	const rememberId = useId();
+	const emailInput = useRef<HTMLInputElement>(null);
+	const [remember, setRemember] = useState(false);
 	const [pending, setPending] = useState(false);
 
-	async function handleSubmit(event: React.FormEvent) {
+	useEffect(() => {
+		try {
+			const savedEmail = localStorage.getItem(rememberedEmailKey);
+			if (savedEmail) {
+				setRemember(true);
+				if (emailInput.current && !emailInput.current.value) {
+					emailInput.current.value = savedEmail;
+				}
+			}
+		} catch {
+			// Site storage is optional.
+		}
+	}, []);
+
+	function changeRemember(checked: boolean) {
+		setRemember(checked);
+		if (!checked) {
+			try {
+				localStorage.removeItem(rememberedEmailKey);
+			} catch {
+				// Site storage is optional.
+			}
+		}
+	}
+
+	async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (pending) return;
+		const data = new FormData(event.currentTarget);
+		const email = String(data.get("email"));
+		const password = String(data.get("password"));
 		setPending(true);
 
 		try {
@@ -43,6 +100,7 @@ export function EmailSignIn() {
 				throw new Error(message ?? t("signin.failed"));
 			}
 
+			if (remember) await rememberCredentials(email, password);
 			window.location.replace("/");
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : t("signin.failed"));
@@ -51,17 +109,17 @@ export function EmailSignIn() {
 	}
 
 	return (
-		<form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+		<form className="flex flex-col gap-4" method="post" onSubmit={handleSubmit}>
 			<FieldGroup>
 				<Field>
 					<FieldLabel htmlFor={emailId}>{t("signin.email")}</FieldLabel>
 					<Input
 						id={emailId}
+						name="email"
+						ref={emailInput}
 						type="email"
-						value={email}
-						onChange={(event) => setEmail(event.target.value)}
 						placeholder="you@company.com"
-						autoComplete="username"
+						autoComplete={remember ? "username" : "off"}
 						autoCapitalize="none"
 						spellCheck={false}
 						enterKeyHint="next"
@@ -73,23 +131,29 @@ export function EmailSignIn() {
 					<FieldLabel htmlFor={passwordId}>{t("signin.password")}</FieldLabel>
 					<Input
 						id={passwordId}
+						name="password"
 						type="password"
-						value={password}
-						onChange={(event) => setPassword(event.target.value)}
 						placeholder="••••••••"
-						autoComplete="current-password"
+						autoComplete={remember ? "current-password" : "off"}
 						enterKeyHint="go"
 						className="max-md:min-h-11 max-md:text-base"
 						required
 					/>
 				</Field>
+				<Field orientation="horizontal">
+					<Checkbox
+						id={rememberId}
+						checked={remember}
+						disabled={pending}
+						onCheckedChange={(checked) => changeRemember(checked === true)}
+					/>
+					<FieldLabel htmlFor={rememberId}>
+						{t("signin.rememberCredentials")}
+					</FieldLabel>
+				</Field>
 			</FieldGroup>
 
-			<Button
-				type="submit"
-				className="max-md:min-h-11"
-				disabled={pending || !email || !password}
-			>
+			<Button type="submit" className="max-md:min-h-11" disabled={pending}>
 				{pending ? <Spinner data-icon="inline-start" /> : null}
 				{t("signin.submit")}
 			</Button>
