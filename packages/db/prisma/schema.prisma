@@ -4474,6 +4474,7 @@ model Supplier {
   normalizedCode  String                @unique
   name            String
   shortName       String?
+  businessCategory String?
   legalName       String?
   countryCode     String?
   province        String?
@@ -4528,6 +4529,7 @@ model SupplierContact {
   email          String?
   phone          String?
   mobile         String?
+  wechat         String?
   whatsapp       String?
   fax            String?
   isPrimary      Boolean       @default(false)

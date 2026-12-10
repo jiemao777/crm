@@ -111,7 +111,15 @@ test("物流类型保存代码，兼容中文和历史自由文本，创建人�
 		expect(logisticsSaveInput.parse({ ...edit, kind: label }).kind).toBe(code);
 		expect(logisticsSaveInput.parse({ ...edit, kind: code }).kind).toBe(code);
 	}
-	expect(logisticsSaveInput.parse({ name: "物流" }).kind).toBe("other");
+	expect(
+		logisticsSaveInput.parse({
+			name: "物流",
+			address: "深圳市福田区",
+			phone: "0755-82914400",
+			advantages: "美西海派快船",
+		}).kind,
+	).toBe("other");
+	expect(logisticsSaveInput.safeParse({ name: "物流" }).success).toBe(false);
 	for (const kind of [" 港口合作 ", "", null, undefined])
 		expect(logisticsSaveInput.parse({ ...edit, kind }).kind).toBe(kind);
 	expect(

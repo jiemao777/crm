@@ -33,6 +33,11 @@ const validRevision = (input: { id?: string; version?: number }) =>
 	Boolean(input.id) === Boolean(input.version);
 const revisionError = { message: "编辑时必须提交当前记录版本" };
 const status = z.enum(["lead", "intent", "deal", "archived"]);
+const businessCategory = z
+	.union([z.enum(["domestic", "overseas"]), z.literal("")])
+	.optional()
+	.nullable()
+	.transform((value) => value || null);
 
 export const supplierListInput = listInput.extend({
 	q: z.string().trim().max(200).default(""),
@@ -54,6 +59,7 @@ export const supplierSaveInput = z
 		salespersonId: optionalText(100),
 		name: requiredText(300),
 		shortName: optionalText(160),
+		businessCategory,
 		legalName: optionalText(300),
 		countryCode: optionalText(160),
 		province: optionalText(160),
@@ -70,9 +76,49 @@ export const supplierSaveInput = z
 		incoterm: optionalText(40),
 		productScope: optionalText(1600),
 		notes: optionalText(10000),
+		contactName: optionalText(200),
+		contactPhone: optionalText(100),
+		contactMobile: optionalText(100),
+		contactWechat: optionalText(100),
+		contactIsPrimary: z.boolean().optional(),
 	})
 	.refine(validRevision, revisionError)
 	.superRefine(validateInitialFields)
+	.superRefine((input, ctx) => {
+		const hasInitialContact = Boolean(
+			input.contactName ||
+				input.contactPhone ||
+				input.contactMobile ||
+				input.contactWechat ||
+				input.contactIsPrimary !== undefined,
+		);
+		if (input.id) {
+			if (hasInitialContact)
+				ctx.addIssue({
+					code: "custom",
+					path: ["contactName"],
+					message: "随附主联系人仅可用于新建档案",
+				});
+			return;
+		}
+		const required: [keyof typeof input, string][] = [
+			["businessCategory", "请选择业务类别"],
+			["shortName", "请填写供应商简称"],
+			["address", "请填写地址"],
+			["productScope", "请填写产品范围"],
+			["phone", "请填写电话"],
+			["advantages", "请填写优势"],
+			["salespersonId", "请选择负责业务员"],
+			["contactName", "请填写主联系人名字"],
+			["contactPhone", "请填写主联系人电话"],
+			["contactMobile", "请填写主联系人手机"],
+			["contactWechat", "请填写主联系人微信"],
+		];
+		for (const [key, message] of required) {
+			if (!input[key])
+				ctx.addIssue({ code: "custom", path: [key], message });
+		}
+	})
 	.transform((input) => ({
 		...input,
 		code: input.id ? input.code : undefined,
@@ -89,6 +135,7 @@ export const supplierContactInput = z
 		email: optionalText(320),
 		phone: optionalText(100),
 		mobile: optionalText(100),
+		wechat: optionalText(100),
 		whatsapp: optionalText(100),
 		fax: optionalText(100),
 		isPrimary: z.boolean().default(false),

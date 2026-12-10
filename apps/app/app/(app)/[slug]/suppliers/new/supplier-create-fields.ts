@@ -10,6 +10,12 @@ type FieldDefinition = {
 
 export const basicFields = [
 	{
+		key: "businessCategory",
+		label: "业务类别",
+		max: 40,
+		type: "select",
+	},
+	{
 		key: "shortName",
 		label: "供应商简称",
 		max: 160,
@@ -20,7 +26,21 @@ export const basicFields = [
 	{ key: "website", label: "网站", max: 1000 },
 	{ key: "salespersonId", label: "负责业务员", max: 100, type: "select" },
 	{ key: "address", label: "地址", max: 1000, wide: true },
+	{
+		key: "productScope",
+		label: "产品范围",
+		max: 1600,
+		type: "textarea",
+		wide: true,
+	},
 	{ key: "advantages", label: "优势", max: 2000, type: "textarea", wide: true },
+] as const satisfies readonly FieldDefinition[];
+
+export const contactFields = [
+	{ key: "contactName", label: "名字", max: 200 },
+	{ key: "contactPhone", label: "电话", max: 100, type: "tel" },
+	{ key: "contactMobile", label: "手机", max: 100, type: "tel" },
+	{ key: "contactWechat", label: "微信", max: 100 },
 ] as const satisfies readonly FieldDefinition[];
 
 export const bankFields = [
@@ -52,17 +72,43 @@ export const moreFields = [
 	{ key: "incoterm", label: "贸易术语", max: 40, type: "select" },
 	{ key: "paymentNetDays", label: "账期天数", max: 4, type: "number" },
 	{ key: "paymentTerms", label: "付款条款", max: 400 },
-	{ key: "productScope", label: "产品范围", max: 1600, type: "textarea" },
 	{ key: "notes", label: "备注", max: 10000, type: "textarea", wide: true },
 ] as const satisfies readonly FieldDefinition[];
 
-const fields = [...basicFields, ...bankFields, ...moreFields];
+const fields = [...basicFields, ...contactFields, ...bankFields, ...moreFields];
 export type SupplierFieldKey = (typeof fields)[number]["key"];
 export type SupplierFieldDefinition = FieldDefinition & {
 	key: SupplierFieldKey;
 };
 export type SupplierValues = Partial<Record<SupplierFieldKey, string>>;
 export type SupplierErrors = Partial<Record<SupplierFieldKey | "file", string>>;
+
+export const requiredSupplierFields = [
+	["businessCategory", "请选择业务类别"],
+	["shortName", "请填写供应商简称"],
+	["name", "请填写公司名称"],
+	["phone", "请填写电话"],
+	["salespersonId", "请选择负责业务员"],
+	["address", "请填写地址"],
+	["productScope", "请填写产品范围"],
+	["advantages", "请填写优势"],
+	["contactName", "请填写主联系人名字"],
+	["contactPhone", "请填写主联系人电话"],
+	["contactMobile", "请填写主联系人手机"],
+	["contactWechat", "请填写主联系人微信"],
+] as const;
+
+export const requiredSupplierKeys = new Set<string>(
+	requiredSupplierFields.map(([key]) => key),
+);
+
+export function requiredSupplierIssues(values: SupplierValues): SupplierErrors {
+	const issues: SupplierErrors = {};
+	for (const [key, message] of requiredSupplierFields) {
+		if (!values[key]?.trim()) issues[key] = message;
+	}
+	return issues;
+}
 
 const swiftPattern = /^[A-Z0-9]{1,11}$/;
 
@@ -81,10 +127,9 @@ export function supplierReadiness(
 	capabilities: { canAttachBank: boolean; attachmentsEnabled: boolean },
 	hasValidFile: boolean,
 ) {
-	const required = Boolean(values.name?.trim());
-	const basic = Boolean(
-		required && values.shortName?.trim() && values.salespersonId?.trim(),
-	);
+	const missing = requiredSupplierIssues(values);
+	const required = Object.keys(missing).length === 0;
+	const basic = required;
 	const bank = Boolean(
 		capabilities.canAttachBank &&
 			values.number?.trim() &&
@@ -94,6 +139,7 @@ export function supplierReadiness(
 	const attachment = capabilities.attachmentsEnabled && hasValidFile;
 	return {
 		required,
+		missingCount: Object.keys(missing).length,
 		basic,
 		bank,
 		attachment,

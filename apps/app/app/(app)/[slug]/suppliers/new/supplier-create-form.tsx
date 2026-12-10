@@ -1,10 +1,14 @@
 "use client";
 
-import { partnerDocumentOptions } from "@crm/db/partner-field-options";
+import {
+	partnerDocumentOptions,
+	supplierBusinessCategoryOptions,
+} from "@crm/db/partner-field-options";
 import { Alert, AlertDescription } from "@crm/ui/components/alert";
 import { Badge } from "@crm/ui/components/badge";
 import { Button } from "@crm/ui/components/button";
 import { Card, CardHeader, CardTitle } from "@crm/ui/components/card";
+import { Checkbox } from "@crm/ui/components/checkbox";
 import {
 	Field,
 	FieldDescription,
@@ -34,8 +38,11 @@ import {
 	bankFields,
 	bankIssues,
 	basicFields,
+	contactFields,
 	countMoreFields,
 	moreFields,
+	requiredSupplierIssues,
+	requiredSupplierKeys,
 	type SupplierErrors,
 	type SupplierFieldDefinition,
 	type SupplierFieldKey,
@@ -156,7 +163,16 @@ export function SupplierCreateForm({
 	save: (input: SaveInput) => Promise<void>;
 }) {
 	const prefix = useId();
-	const [values, setValues] = useState<SupplierValues>({});
+	const defaultSalesperson = options.members.some(
+		({ id }) => id === options.currentUserId,
+	)
+		? options.currentUserId
+		: "";
+	const [values, setValues] = useState<SupplierValues>({
+		businessCategory: "domestic",
+		salespersonId: defaultSalesperson,
+	});
+	const [contactIsPrimary, setContactIsPrimary] = useState(true);
 	const [file, setFile] = useState<File | null>(null);
 	const [documentType, setDocumentType] = useState(defaultDocumentType);
 	const [errors, setErrors] = useState<SupplierErrors>({});
@@ -179,6 +195,7 @@ export function SupplierCreateForm({
 	);
 	const moreCount = countMoreFields(values);
 	const choices: Partial<Record<SupplierFieldKey, readonly Choice[]>> = {
+		businessCategory: supplierBusinessCategoryOptions,
 		salespersonId: members.map(({ id, name }) => ({ value: id, label: name })),
 		countryCode: countries,
 		defaultCurrency: currencies,
@@ -211,6 +228,7 @@ export function SupplierCreateForm({
 		const form = event.currentTarget;
 		const {
 			name = "",
+			businessCategory,
 			paymentNetDays,
 			number,
 			bankName,
@@ -219,8 +237,7 @@ export function SupplierCreateForm({
 			...profile
 		} = values;
 		const bank = { number, bankName, swiftCode, bankNotes };
-		const issues: SupplierErrors = {};
-		if (!readiness.required) issues.name = "请填写公司名称";
+		const issues: SupplierErrors = { ...requiredSupplierIssues(values) };
 		for (const key of ["email", "paymentNetDays"] as const) {
 			const input = form.elements.namedItem(key);
 			if (input instanceof HTMLInputElement && !input.validity.valid)
@@ -250,6 +267,11 @@ export function SupplierCreateForm({
 			const input: SaveInput = {
 				...profile,
 				name,
+				businessCategory:
+					businessCategory === "domestic" || businessCategory === "overseas"
+						? businessCategory
+						: undefined,
+				contactIsPrimary,
 				paymentNetDays: paymentNetDays ? Number(paymentNetDays) : null,
 				requestId: requestId.current,
 				...(canAttachBank && Object.values(bank).some(Boolean) ? bank : {}),
@@ -335,11 +357,12 @@ export function SupplierCreateForm({
 			},
 		};
 		const options = choices[key];
+		const isRequired = requiredSupplierKeys.has(key);
 		return (
 			<Field key={key} className={wide ? "sm:col-span-2" : undefined}>
 				<FieldLabel htmlFor={id}>
 					{label}
-					{key === "name" ? (
+					{isRequired ? (
 						<span className="text-destructive" aria-hidden="true">
 							*
 						</span>
@@ -351,14 +374,20 @@ export function SupplierCreateForm({
 						name={key}
 						value={value}
 						options={options}
-						emptyLabel={key === "salespersonId" ? "未指派" : "未选择"}
+						emptyLabel={
+							key === "businessCategory"
+								? undefined
+								: key === "salespersonId"
+									? "请选择业务员"
+									: "未选择"
+						}
 						disabled={busy}
 						error={error}
 						describedBy={describedBy}
 						onChange={(next) => update({ [key]: next })}
 					/>
 				) : type === "textarea" ? (
-					<Textarea {...common} maxLength={max} />
+					<Textarea {...common} required={isRequired} maxLength={max} />
 				) : (
 					<Input
 						{...common}
@@ -366,7 +395,7 @@ export function SupplierCreateForm({
 						maxLength={max}
 						min={type === "number" ? 0 : undefined}
 						max={type === "number" ? 3650 : undefined}
-						required={key === "name"}
+						required={isRequired}
 						pattern={pattern}
 					/>
 				)}
@@ -392,8 +421,33 @@ export function SupplierCreateForm({
 						apply={update}
 						disabled={busy}
 					/>
-					<SupplierSection title="基础信息" hint="仅公司名称为必填项">
+					<SupplierSection
+						title="基础信息"
+						hint="带 * 为必填项，业务类别默认「国内」"
+					>
 						{basicFields.map(renderField)}
+					</SupplierSection>
+					<SupplierSection
+						title="主联系人"
+						hint="建档时同步创建供应商主联系人，以下均为必填项"
+					>
+						{contactFields.map(renderField)}
+						<div className="flex items-center gap-2 sm:col-span-2">
+							<Checkbox
+								id={`${prefix}-contactIsPrimary`}
+								checked={contactIsPrimary}
+								disabled={busy}
+								onCheckedChange={(checked) =>
+									setContactIsPrimary(checked === true)
+								}
+							/>
+							<FieldLabel htmlFor={`${prefix}-contactIsPrimary`}>
+								是否主联系人
+								<span className="text-destructive" aria-hidden="true">
+									*
+								</span>
+							</FieldLabel>
+						</div>
 					</SupplierSection>
 					{canAttachBank ? (
 						<SupplierSection
@@ -502,7 +556,7 @@ export function SupplierCreateForm({
 						{busy
 							? "正在提交"
 							: !readiness.required
-								? "待填写公司名称"
+								? `还有 ${readiness.missingCount} 项必填未填`
 								: needsCorrection
 									? "有资料待修正"
 									: readiness.score === 3

@@ -68,6 +68,7 @@ const supplierListFields = {
 const supplierDetailFields = {
 	...supplierListFields,
 	advantages: true,
+	businessCategory: true,
 	salespersonId: true,
 	salesperson: { select: { name: true } },
 	legalName: true,
@@ -93,6 +94,7 @@ const supplierContactFields = {
 	email: true,
 	phone: true,
 	mobile: true,
+	wechat: true,
 	whatsapp: true,
 	fax: true,
 	isPrimary: true,
@@ -439,6 +441,11 @@ export class SuppliersService {
 					swiftCode,
 					bankNotes,
 					attachmentId,
+					contactName,
+					contactPhone,
+					contactMobile,
+					contactWechat,
+					contactIsPrimary,
 					...fields
 				} = input;
 				const grants = await authorize(
@@ -489,7 +496,7 @@ export class SuppliersService {
 							data: supplierCreateData(userId, data),
 							select,
 						});
-				if (!id)
+				if (!id) {
 					await applyInitialPartnerFields(
 						tx,
 						userId,
@@ -499,6 +506,19 @@ export class SuppliersService {
 						grants,
 						!!reviewTx,
 					);
+					if (contactName) {
+						await tx.supplierContact.create({
+							data: {
+								supplierId: row.id,
+								name: contactName,
+								phone: contactPhone ?? null,
+								mobile: contactMobile ?? null,
+								wechat: contactWechat ?? null,
+								isPrimary: contactIsPrimary ?? true,
+							},
+						});
+					}
+				}
 				await audit(tx, userId, row.id, id ? "update" : "create", row.version);
 				return row;
 			},

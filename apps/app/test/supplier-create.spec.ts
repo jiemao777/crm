@@ -87,11 +87,11 @@ describe("供应商资料识别", () => {
 describe("供应商建档进度", () => {
 	const capabilities = { canAttachBank: true, attachmentsEnabled: true };
 
-	test("仅公司名称满足提交必填项，业务就绪按三项独立计数", () => {
+	test("主档与主联系人必填项齐备才满足提交与基础建档就绪", () => {
 		expect(
 			supplierReadiness({ name: " 示例公司 " }, capabilities, false),
-		).toEqual({
-			required: true,
+		).toMatchObject({
+			required: false,
 			basic: false,
 			bank: false,
 			attachment: false,
@@ -100,9 +100,18 @@ describe("供应商建档进度", () => {
 		expect(
 			supplierReadiness(
 				{
+					businessCategory: "domestic",
 					name: "示例公司",
 					shortName: "示例",
+					phone: "0574-88201920",
 					salespersonId: "member",
+					address: "浙江省宁波市某路 1 号",
+					productScope: "五金冲压件",
+					advantages: "交期快",
+					contactName: "周厂长",
+					contactPhone: "0574-88201921",
+					contactMobile: "13957412260",
+					contactWechat: "zhou_factory",
 					number: "123 456",
 					bankName: "测试银行",
 					swiftCode: "TESTBIC",
@@ -112,6 +121,7 @@ describe("供应商建档进度", () => {
 			),
 		).toEqual({
 			required: true,
+			missingCount: 0,
 			basic: true,
 			bank: true,
 			attachment: true,
@@ -137,7 +147,7 @@ describe("供应商建档进度", () => {
 				capabilities,
 				true,
 			),
-		).toEqual({
+		).toMatchObject({
 			required: false,
 			basic: false,
 			bank: false,
@@ -153,8 +163,8 @@ describe("供应商建档进度", () => {
 		).toBe(0);
 	});
 
-	test("更多信息仅统计十二个可选字段，保留账期 0 并忽略空格", () => {
-		expect(moreFields).toHaveLength(12);
+	test("更多信息仅统计十一个可选字段，保留账期 0 并忽略空格", () => {
+		expect(moreFields).toHaveLength(11);
 		expect(
 			countMoreFields({
 				name: "示例公司",
@@ -168,7 +178,7 @@ describe("供应商建档进度", () => {
 			countMoreFields(
 				Object.fromEntries(moreFields.map(({ key }) => [key, "已填"])),
 			),
-		).toBe(12);
+		).toBe(11);
 	});
 
 	test("附件允许 20 MB 以内的支持格式，并拒绝空文件和伪装后缀", () => {

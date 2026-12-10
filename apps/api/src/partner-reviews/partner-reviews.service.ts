@@ -87,6 +87,7 @@ export class PartnerReviewsService {
 					})
 				: [];
 		return {
+			currentUserId: actor,
 			canAttachBank: canAttachBank(grants, kind, !!policy),
 			attachmentsEnabled: !!customerDocumentStorageRoot(),
 			members: members.map((m) => m.user),

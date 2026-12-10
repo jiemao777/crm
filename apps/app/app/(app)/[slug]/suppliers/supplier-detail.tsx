@@ -1,6 +1,9 @@
 "use client";
 
-import { partnerDocumentLabel } from "@crm/db/partner-field-options";
+import {
+	partnerDocumentLabel,
+	supplierBusinessCategoryLabel,
+} from "@crm/db/partner-field-options";
 import { PartnerBankNumber } from "@/components/partner-bank-number";
 import { Alert, AlertDescription } from "@crm/ui/components/alert";
 import {
@@ -117,6 +120,7 @@ const contactFields = [
 	["email", "邮箱"],
 	["phone", "电话"],
 	["mobile", "手机"],
+	["wechat", "微信"],
 	["whatsapp", "WhatsApp"],
 	["fax", "传真"],
 	["isPrimary", "主要联系人", "checkbox"],
@@ -271,6 +275,12 @@ export function SupplierDetail({ id }: { id: string }) {
 								<SupplierCreator key="creator" creator={supplier.creator} />,
 							],
 							["简称", supplier.shortName],
+							[
+								"业务类别",
+								supplier.businessCategory
+									? supplierBusinessCategoryLabel(supplier.businessCategory)
+									: null,
+							],
 							["优势", supplier.advantages],
 							["负责业务员", supplier.salesperson?.name ?? "未指派"],
 							["法定名称", supplier.legalName],
@@ -390,6 +400,7 @@ export function SupplierDetail({ id }: { id: string }) {
 															["邮箱", row.email],
 															["电话", row.phone],
 															["手机", row.mobile],
+															["微信", row.wechat],
 															["WhatsApp", row.whatsapp],
 															["传真", row.fax],
 															["备注", row.notes],

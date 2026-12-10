@@ -56,6 +56,25 @@ export type LogisticsField = {
 	hint?: string;
 };
 
+export const requiredLogisticsFields = [
+	["name", "请填写公司名称"],
+	["phone", "请填写电话"],
+	["address", "请填写地址"],
+	["advantages", "请填写优势"],
+] as const;
+
+export const requiredLogisticsKeys = new Set<string>(
+	requiredLogisticsFields.map(([key]) => key),
+);
+
+export function requiredLogisticsErrors(draft: LogisticsDraft) {
+	const errors: LogisticsDraft = {};
+	for (const [key, message] of requiredLogisticsFields) {
+		if (!draft[key]?.trim()) errors[key] = message;
+	}
+	return errors;
+}
+
 const swiftPattern = /^[A-Z0-9]{1,11}$/;
 
 export function bankFieldErrors(draft: LogisticsDraft) {
@@ -81,8 +100,10 @@ export function logisticsReadiness(
 		hasFile: boolean;
 	},
 ) {
+	const missing = requiredLogisticsErrors(draft);
+	const hasRequired = Object.keys(missing).length === 0;
 	const hasName = !!draft.name?.trim();
-	const profile = hasName && !!draft.shortName?.trim() && !!draft.kind?.trim();
+	const profile = hasRequired;
 	const bank =
 		canAttachBank &&
 		!!draft.number?.trim() &&
@@ -90,6 +111,7 @@ export function logisticsReadiness(
 	const attachment = attachmentsEnabled && hasFile;
 	return {
 		hasName,
+		hasRequired,
 		profile,
 		bank,
 		attachment,

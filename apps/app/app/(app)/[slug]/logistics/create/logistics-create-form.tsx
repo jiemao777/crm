@@ -53,6 +53,8 @@ import {
 	type LogisticsField,
 	logisticsReadiness,
 	moreFields,
+	requiredLogisticsErrors,
+	requiredLogisticsKeys,
 } from "./logistics-create-fields";
 
 const choices = {
@@ -109,7 +111,7 @@ function CreateHeader({
 					)}
 				</div>
 				<p className="text-muted-foreground text-sm">
-					填写公司名称即可提交。补充收款资料后，请款时可带出默认账号。
+					填写公司名称、电话、地址与优势即可提交。补充收款资料后，请款时可带出默认账号。
 				</p>
 			</div>
 			{busy ? (
@@ -244,8 +246,9 @@ function LogisticsCreateForm({
 		if (submitting.current) return;
 		const { number, bankName, swiftCode, bankNotes, ...profile } = draft;
 		const bank = { number, bankName, swiftCode, bankNotes };
-		const issues: Record<string, string | undefined> = {};
-		if (!readiness.hasName) issues.name = "请填写公司名称";
+		const issues: Record<string, string | undefined> = {
+			...requiredLogisticsErrors(draft),
+		};
 		Object.assign(issues, bankErrors);
 		const email = event.currentTarget.elements.namedItem("email");
 		if (email instanceof HTMLInputElement && !email.validity.valid)
@@ -371,12 +374,13 @@ function LogisticsCreateForm({
 					[key]: key === "swiftCode" ? next.toUpperCase().slice(0, max) : next,
 				});
 		}
+		const isRequired = requiredLogisticsKeys.has(key);
 		return (
 			<div key={key} className={wide ? "min-w-0 sm:col-span-2" : "min-w-0"}>
 				<Field>
 					<FieldLabel htmlFor={id}>
 						{label}
-						{key === "name" && (
+						{isRequired && (
 							<span className="text-destructive" aria-hidden="true">
 								*
 							</span>
@@ -406,6 +410,7 @@ function LogisticsCreateForm({
 					) : type === "textarea" ? (
 						<Textarea
 							{...input}
+							required={isRequired}
 							value={value}
 							maxLength={max}
 							onChange={(event) => change(event.target.value)}
@@ -414,7 +419,7 @@ function LogisticsCreateForm({
 						<Input
 							{...input}
 							type={type ?? "text"}
-							required={key === "name"}
+							required={isRequired}
 							value={value}
 							maxLength={max}
 							spellCheck={key === "swiftCode" ? false : undefined}
@@ -431,7 +436,7 @@ function LogisticsCreateForm({
 	}
 
 	let incomplete = "";
-	if (!readiness.hasName) incomplete = "请填写公司名称";
+	if (!readiness.hasRequired) incomplete = "请补齐必填项（公司名称、电话、地址、优势）";
 	else if (Object.keys(bankErrors).length) incomplete = "请检查收款银行信息";
 	else if (attachmentsEnabled && rejectedFile) incomplete = "请检查资质附件";
 	else if (Object.values(errors).some(Boolean))
@@ -456,7 +461,7 @@ function LogisticsCreateForm({
 								disabled={busy}
 								onApply={updateDraft}
 							/>
-							<FormSection title="基础信息" hint="公司名称为必填项。">
+							<FormSection title="基础信息" hint="公司名称、电话、地址、优势为必填项。">
 								{basicFields.map(renderField)}
 							</FormSection>
 							{canAttachBank && (

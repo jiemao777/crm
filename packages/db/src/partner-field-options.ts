@@ -1,3 +1,23 @@
+export const supplierBusinessCategoryOptions = [
+	{ value: "domestic", label: "国内" },
+	{ value: "overseas", label: "国外" },
+] as const;
+
+export function normalizeSupplierBusinessCategory(value: string) {
+	return (
+		supplierBusinessCategoryOptions.find((option) => option.label === value)
+			?.value ?? value
+	);
+}
+
+export function supplierBusinessCategoryLabel(value: string) {
+	return (
+		supplierBusinessCategoryOptions.find(
+			(option) => option.value === value || option.label === value,
+		)?.label ?? value
+	);
+}
+
 export const logisticsKindOptions = [
 	{ value: "freight_forwarder", label: "货运/货代" },
 	{ value: "express", label: "快递" },

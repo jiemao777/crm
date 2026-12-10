@@ -1,6 +1,9 @@
 "use client";
 
-import { logisticsKindLabel } from "@crm/db/partner-field-options";
+import {
+	logisticsKindLabel,
+	supplierBusinessCategoryLabel,
+} from "@crm/db/partner-field-options";
 import { Button } from "@crm/ui/components/button";
 import {
 	keepPreviousData,
@@ -64,6 +67,7 @@ const fields: Record<string, string> = {
 	code: "编号",
 	name: "名称",
 	shortName: "简称",
+	businessCategory: "业务类别",
 	legalName: "法定名称",
 	countryCode: "国家/地区",
 	province: "省份",
@@ -92,7 +96,13 @@ const fields: Record<string, string> = {
 	department: "部门",
 	position: "职务",
 	mobile: "手机",
+	wechat: "微信",
 	isPrimary: "主要联系人",
+	contactName: "主联系人名字",
+	contactPhone: "主联系人电话",
+	contactMobile: "主联系人手机",
+	contactWechat: "主联系人微信",
+	contactIsPrimary: "是否主联系人",
 	bankNotes: "银行备注",
 	salespersonId: "负责业务员",
 	accountName: "账户名",
@@ -118,6 +128,7 @@ const fields: Record<string, string> = {
 function valueLabel(key: string, value: string, t: (label: string) => string) {
 	if (!value) return "—";
 	if (key === "kind") return logisticsKindLabel(value);
+	if (key === "businessCategory") return supplierBusinessCategoryLabel(value);
 	if (["active", "isPrimary", "isDefault"].includes(key))
 		return t(value === "true" ? "是" : "否");
 	if (key === "status")

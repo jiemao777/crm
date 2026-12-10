@@ -197,6 +197,26 @@ export const logisticsSaveInput = z
 				path: ["version"],
 				message: "修改物流公司须提供当前版本",
 			});
+		if (!value.id) {
+			if (!value.address)
+				context.addIssue({
+					code: "custom",
+					path: ["address"],
+					message: "请填写地址",
+				});
+			if (!value.phone)
+				context.addIssue({
+					code: "custom",
+					path: ["phone"],
+					message: "请填写电话",
+				});
+			if (!value.advantages)
+				context.addIssue({
+					code: "custom",
+					path: ["advantages"],
+					message: "请填写优势",
+				});
+		}
 	})
 	.superRefine(validateInitialFields)
 	.transform((input) => ({

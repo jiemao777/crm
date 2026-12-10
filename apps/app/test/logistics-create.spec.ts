@@ -80,20 +80,26 @@ describe("物流商建档进度", () => {
 		hasFile: true,
 	};
 
-	test("公司名称即可提交，基础建档就绪还检查简称与类型", () => {
+	test("公司名称、电话、地址、优势全部填写才满足必填与基础建档就绪", () => {
 		expect(logisticsReadiness({ name: "  " }, enabled)).toMatchObject({
 			hasName: false,
+			hasRequired: false,
 			profile: false,
 		});
 		expect(
 			logisticsReadiness({ name: "测试公司", kind: "other" }, enabled),
-		).toMatchObject({ hasName: true, profile: false });
+		).toMatchObject({ hasName: true, hasRequired: false, profile: false });
 		expect(
 			logisticsReadiness(
-				{ name: "测试公司", shortName: "测试", kind: "other" },
+				{
+					name: "测试公司",
+					phone: "0755-82914400",
+					address: "深圳市福田区",
+					advantages: "美西海派快船",
+				},
 				enabled,
 			),
-		).toMatchObject({ hasName: true, profile: true });
+		).toMatchObject({ hasName: true, hasRequired: true, profile: true });
 	});
 
 	test("银行资料完整且具有权限才计入就绪", () => {
@@ -101,11 +107,15 @@ describe("物流商建档进度", () => {
 			name: "测试公司",
 			shortName: "测试",
 			kind: "other",
+			phone: "0755-82914400",
+			address: "深圳市福田区",
+			advantages: "美西海派快船",
 			number: "0010 1234",
 			bankName: "测试开户行",
 		};
 		expect(logisticsReadiness(draft, enabled)).toEqual({
 			hasName: true,
+			hasRequired: true,
 			profile: true,
 			bank: true,
 			attachment: true,
@@ -119,6 +129,7 @@ describe("物流商建档进度", () => {
 			}),
 		).toEqual({
 			hasName: true,
+			hasRequired: true,
 			profile: true,
 			bank: false,
 			attachment: false,
