@@ -20,9 +20,12 @@ import {
 	applyInitialPartnerFields,
 } from "../partner-reviews/partner-create";
 import { customerDocumentStorageRoot } from "../companies/customer-document-storage";
+import { partnerPolicy } from "../partner-reviews/partner-policy";
 import { maskBankNumber } from "../deals/order-fund-account";
 import { paginate } from "../trpc/list-input";
 import type {
+	logisticsSaveBankInput,
+	logisticsRemoveBankInput,
 	logisticsDeleteInput,
 	logisticsListInput,
 	logisticsSaveInput,
@@ -140,7 +143,6 @@ export class LogisticsService {
 	async detail(userId: string, id: string) {
 		const access = await AccessService.effective(this.db, userId);
 		requireLogistics(access, "read");
-		const canReadMaskedAccounts = logisticsPermission(access, "update");
 		const row = await this.db.logisticsCompany.findFirst({
 			where: { id, deletedAt: null },
 			select: {
@@ -167,15 +169,14 @@ export class LogisticsService {
 					},
 				},
 				bankAccounts: {
-					where: canReadMaskedAccounts
-						? {}
-						: { logisticsCompany: { createdById: userId } },
 					orderBy: [{ isDefault: "desc" }, { bankName: "asc" }, { id: "asc" }],
 					select: {
 						id: true,
 						bankName: true,
 						accountName: true,
 						accountNo: true,
+						version: true,
+						notes: true,
 						swiftCode: true,
 						branch: true,
 						currency: true,
@@ -188,11 +189,17 @@ export class LogisticsService {
 		const { contacts, bankAccounts, documents, ...company } = row;
 		const editable =
 			!row.legacySource &&
-			(await canEditPartner(this.db, "logistics", id, userId));
+			(await canEditPartner(
+				this.db,
+				"logistics",
+				row,
+				userId,
+				await partnerPolicy(this.db),
+			));
 		return {
 			...presentCompany(company),
 			createdBy: row.createdBy,
-			canRevealBankNumber: row.createdById === userId,
+			canRevealBankNumber: true,
 			documents: customerDocumentStorageRoot() ? documents : [],
 			contacts,
 			bankAccounts: bankAccounts.map(({ accountNo, ...account }) => ({
@@ -211,12 +218,90 @@ export class LogisticsService {
 			where: {
 				id,
 				logisticsCompanyId,
-				logisticsCompany: { createdById: userId, deletedAt: null },
+				logisticsCompany: { deletedAt: null },
 			},
 			select: { accountNo: true },
 		});
-		if (!account) throw new ForbiddenException("没有查看完整银行账号的权限");
+		if (!account) throw new NotFoundException("物流银行账户不存在");
 		return { number: account.accountNo };
+	}
+
+	saveBank(
+		userId: string,
+		input: z.infer<typeof logisticsSaveBankInput>,
+		reviewTx?: Tx,
+	) {
+		return this.write(
+			async (tx) => {
+				const { id, logisticsCompanyId, version, number, ...fields } = input;
+				const where = {
+					logisticsCompanyId,
+					version,
+					AND: { legacySourceId: null },
+				};
+				if (fields.isDefault)
+					await tx.logisticsBankAccount.updateMany({
+						where: {
+							logisticsCompanyId,
+							isDefault: true,
+							...(id && { id: { not: id } }),
+						},
+						data: { isDefault: false, version: { increment: 1 } },
+					});
+				const select = { id: true, version: true };
+				const row = id
+					? await tx.logisticsBankAccount.update({
+							where: { ...where, id },
+							data: {
+								...fields,
+								accountNo: number || undefined,
+								version: { increment: 1 },
+							},
+							select,
+						})
+					: await tx.logisticsBankAccount.create({
+							data: { ...fields, logisticsCompanyId, accountNo: number! },
+							select,
+						});
+				await tx.accessAudit.create({
+					data: {
+						targetId: row.id,
+						actorId: userId,
+						action: id ? "logistics.bank.update" : "logistics.bank.create",
+						after: { version: row.version },
+					},
+				});
+				return row;
+			},
+			reviewTx,
+			(tx) => proposePartnerChange(tx, userId, "logistics.bank.save", input),
+		);
+	}
+
+	removeBank(
+		userId: string,
+		input: z.infer<typeof logisticsRemoveBankInput>,
+		reviewTx?: Tx,
+	) {
+		return this.write(
+			async (tx) => {
+				const row = await tx.logisticsBankAccount.delete({
+					where: { ...input, AND: { legacySourceId: null } },
+					select: { id: true, version: true },
+				});
+				await tx.accessAudit.create({
+					data: {
+						targetId: row.id,
+						actorId: userId,
+						action: "logistics.bank.delete",
+						before: { version: row.version },
+					},
+				});
+				return row;
+			},
+			reviewTx,
+			(tx) => proposePartnerChange(tx, userId, "logistics.bank.remove", input),
+		);
 	}
 
 	save(userId: string, input: SaveInput, reviewTx?: Tx) {

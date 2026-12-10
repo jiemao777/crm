@@ -136,6 +136,33 @@ export const logisticsDetailInput = z.object({ id }).strict();
 export const logisticsBankNumberInput = z
 	.object({ logisticsCompanyId: id, id })
 	.strict();
+export const logisticsRemoveBankInput = z
+	.object({ logisticsCompanyId: id, id, version })
+	.strict();
+export const logisticsSaveBankInput = z
+	.object({
+		logisticsCompanyId: id,
+		id: id.optional(),
+		version: version.optional(),
+		bankName: z.string().trim().min(1).max(300),
+		number: z
+			.string()
+			.max(200)
+			.optional()
+			.transform((value) => (value?.trim() ? value : undefined)),
+		accountName: z.string().max(300),
+		branch: optionalText(300),
+		swiftCode: optionalText(40),
+		currency: optionalText(40),
+		notes: optionalText(3000),
+		isDefault: z.boolean().default(false),
+	})
+	.strict()
+	.refine(
+		(v) => Boolean(v.id) === Boolean(v.version),
+		"编辑时必须提交当前记录版本",
+	)
+	.refine((v) => v.id || v.number?.trim(), "新增银行账户时请填写账号");
 export const logisticsSaveInput = z
 	.object({
 		id: id.optional(),

@@ -174,10 +174,12 @@ test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、
 	expect(await service.bankNumber(owner, item.id, bank.id)).toEqual({
 		number: "1234567890",
 	});
-	await expect(
-		service.bankNumber(viewer, item.id, bank.id),
-	).rejects.toMatchObject({ status: 403 });
-	expect((await service.detail(viewer, item.id)).accounts).toEqual([]);
+	expect(await service.bankNumber(viewer, item.id, bank.id)).toEqual({
+		number: "1234567890",
+	});
+	expect((await service.detail(viewer, item.id)).accounts).toMatchObject([
+		{ number: "••••7890" },
+	]);
 	await service.removeContact(owner, {
 		...contactUpdated,
 		supplierId: item.id,
@@ -281,7 +283,7 @@ test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、
 	expect(JSON.stringify(audit)).not.toContain("1234567890");
 });
 
-test("历史供应商只按回填的创建人 ID 放行完整账号，保留单独授权", async () => {
+test("读取历史供应商可以查看完整账号，停用和撤销读取权限后拒绝", async () => {
 	const record = await db.supplier.create({
 		data: {
 			code: prefix + "-history-bank",
@@ -299,13 +301,14 @@ test("历史供应商只按回填的创建人 ID 放行完整账号，保留单�
 	const id = record.accounts[0]!.id;
 	try {
 		expect(await service.detail(viewer, record.id)).toMatchObject({
-			canReadBankAccounts: false,
-			canRevealBankNumber: false,
-			accounts: [],
+			canReadBankAccounts: true,
+			canRevealBankNumber: true,
+			canSubmitChanges: false,
+			accounts: [{ number: "••••0099" }],
 		});
-		await expect(
-			service.bankNumber(viewer, record.id, id),
-		).rejects.toMatchObject({ status: 403 });
+		expect(await service.bankNumber(viewer, record.id, id)).toEqual({
+			number: "1234 0099",
+		});
 		expect(await service.bankNumber(owner, record.id, id)).toEqual({
 			number: "1234 0099",
 		});

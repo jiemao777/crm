@@ -13,6 +13,8 @@ import { AccessService } from "../access/access.service";
 import { InjectDatabase } from "../database/database.constants";
 import { LogisticsService } from "../shipments/logistics.service";
 import {
+	logisticsRemoveBankInput,
+	logisticsSaveBankInput,
 	logisticsDeleteInput,
 	logisticsSaveInput,
 } from "../shipments/shipments.contracts";
@@ -31,6 +33,7 @@ import { canAttachBank } from "./partner-create";
 import { cleanupExpiredPartnerAttachments } from "./partner-attachment";
 import { partnerPolicy } from "./partner-policy";
 import {
+	isBankOperation,
 	canReviewPartner,
 	isPartnerOperation,
 	validatePartnerChange,
@@ -124,40 +127,70 @@ export class PartnerReviewsService {
 			enabled: true,
 			reviewer,
 			total,
-			rows: rows.map((row) => {
-				const canDecide =
-					reviewer && actor !== row.applicantId && row.status === "pending";
-				const creating = !row.recordKey.startsWith("id:");
-				const details = changeDetails
-					.parse(row.changes)
-					.filter((field) => !(creating && field.key === "code"));
-				const number =
-					row.status === "pending" &&
-					(reviewer || row.applicantId === actor) &&
-					["supplier.save", "logistics.save"].includes(row.operation) &&
-					creating
-						? fields(row.payload).number
-						: undefined;
-				return {
-					attachment:
-						row.status === "pending" && customerDocumentStorageRoot()
-							? row.attachment
-							: null,
-					id: row.id,
-					label: row.label,
-					operation: row.operation,
-					editing: !creating,
-					applicant: names.get(row.applicantId) ?? "—",
-					submitted: row.createdAt.toISOString(),
-					status: row.status,
-					details: details.map((field) =>
-						field.key === "number" && typeof number === "string"
-							? { ...field, after: number }
-							: field,
-					),
-					canDecide,
-				};
-			}),
+			rows: await Promise.all(
+				rows.map(async (row) => {
+					const canDecide =
+						reviewer && actor !== row.applicantId && row.status === "pending";
+					const creating = !row.recordKey.startsWith("id:");
+					const details = changeDetails
+						.parse(row.changes)
+						.filter((field) => !(creating && field.key === "code"));
+					const pending =
+						row.status === "pending" && (reviewer || row.applicantId === actor);
+					if (pending && (isBankOperation(row.operation) || creating)) {
+						const payload = fields(row.payload);
+						let before = payload.beforeNumber;
+						if (
+							before === undefined &&
+							["bank.save", "bank.remove"].includes(row.operation) &&
+							typeof payload.id === "string" &&
+							typeof payload.supplierId === "string" &&
+							typeof payload.version === "number"
+						) {
+							const existing = await this.db.supplierBankAccount.findFirst({
+								where: {
+									id: payload.id,
+									supplierId: payload.supplierId,
+									version: payload.version,
+									crmDeletedAt: null,
+								},
+								select: { number: true },
+							});
+							if (existing) before = existing.number;
+						}
+						if (
+							typeof before === "string" ||
+							typeof payload.number === "string"
+						) {
+							const field = details.find((field) => field.key === "number");
+							const number = {
+								key: "number",
+								before: String(before ?? field?.before ?? ""),
+								after: row.operation.endsWith(".remove")
+									? ""
+									: String(payload.number || before || ""),
+							};
+							if (field) Object.assign(field, number);
+							else details.push(number);
+						}
+					}
+					return {
+						attachment:
+							row.status === "pending" && customerDocumentStorageRoot()
+								? row.attachment
+								: null,
+						id: row.id,
+						label: row.label,
+						operation: row.operation,
+						editing: !creating,
+						applicant: names.get(row.applicantId) ?? "—",
+						submitted: row.createdAt.toISOString(),
+						status: row.status,
+						details,
+						canDecide,
+					};
+				}),
+			),
 		};
 	}
 
@@ -198,14 +231,16 @@ export class PartnerReviewsService {
 							throw new ConflictException("此申请已经处理");
 						}
 						const payload = fields(row.payload);
-						const { number: privateNumber, ...publicPayload } = payload;
+						const { beforeNumber, ...data } = payload;
+						const { number: privateNumber, ...publicPayload } = data;
 						const updated = await tx.partnerReview.updateMany({
 							where: { id: row.id, status: "pending" },
 							data: {
 								reviewerId: actor,
 								status: input.decision,
 								decidedAt: new Date(),
-								...(typeof privateNumber === "string" && {
+								...((privateNumber !== undefined ||
+									beforeNumber !== undefined) && {
 									payload: publicPayload,
 								}),
 							},
@@ -213,15 +248,19 @@ export class PartnerReviewsService {
 						if (updated.count !== 1)
 							throw new ConflictException("此申请已经处理");
 						if (input.decision === "approved") {
-							const data = payload;
 							if (!isPartnerOperation(row.operation))
 								throw new ConflictException("未知的档案操作");
-							await validatePartnerChange(
+							const snapshot = await validatePartnerChange(
 								tx,
 								row.applicantId,
 								row.operation,
 								data,
 							);
+							if (
+								beforeNumber !== undefined &&
+								snapshot.beforeNumber !== beforeNumber
+							)
+								throw new ConflictException("银行账号已变更，请重新提交");
 							const result = await this.apply(
 								tx,
 								row.applicantId,
@@ -311,6 +350,18 @@ export class PartnerReviewsService {
 				return this.suppliers.addQuote(
 					actor,
 					supplierQuoteInput.parse(data),
+					tx,
+				);
+			case "logistics.bank.save":
+				return this.logistics.saveBank(
+					actor,
+					logisticsSaveBankInput.parse(data),
+					tx,
+				);
+			case "logistics.bank.remove":
+				return this.logistics.removeBank(
+					actor,
+					logisticsRemoveBankInput.parse(data),
 					tx,
 				);
 			case "logistics.save":

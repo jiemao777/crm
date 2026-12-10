@@ -35,9 +35,13 @@ import { DATABASE } from "../src/database/database.constants";
 import { PartnerReviewsRouter } from "../src/partner-reviews/partner-reviews.router";
 import { PartnerReviewsService } from "../src/partner-reviews/partner-reviews.service";
 import { LogisticsService } from "../src/shipments/logistics.service";
-import { logisticsSaveInput } from "../src/shipments/shipments.contracts";
+import {
+	logisticsSaveInput,
+	logisticsSaveBankInput,
+} from "../src/shipments/shipments.contracts";
 import {
 	supplierBankInput,
+	supplierContactInput,
 	supplierSaveInput,
 } from "../src/suppliers/suppliers.contracts";
 import { SupplierDocumentController } from "../src/suppliers/supplier-document.controller";
@@ -154,7 +158,7 @@ afterAll(async () => {
 	});
 	await db.$disconnect();
 });
-test("历史物流公司没有创建人，读取及更新权限均不能揭示账号", async () => {
+test("历史物流公司默认脱敏，具有读取权限可以查看完整账号但不能编辑", async () => {
 	const rollback = new Error("回滚只读历史档案样本");
 	await expect(
 		db.$transaction(async (tx) => {
@@ -181,20 +185,321 @@ test("历史物流公司没有创建人，读取及更新权限均不能揭示�
 			expect(historical.createdById).toBeNull();
 			expect(await service.detail(other, historical.id)).toMatchObject({
 				createdBy: null,
-				canRevealBankNumber: false,
+				canRevealBankNumber: true,
+				canUpdate: false,
 				bankAccounts: [{ maskedAccountNo: "••••0099" }],
 			});
 			for (const actor of [author, reviewer, other])
-				await expect(
-					service.bankNumber(
+				expect(
+					await service.bankNumber(
 						actor,
 						historical.id,
 						historical.bankAccounts[0]!.id,
 					),
-				).rejects.toMatchObject({ status: 403 });
+				).toEqual({ number: "1234 0099" });
+			await expect(
+				service.bankNumber(
+					delegate,
+					historical.id,
+					historical.bankAccounts[0]!.id,
+				),
+			).rejects.toMatchObject({ status: 403 });
 			throw rollback;
 		}),
 	).rejects.toBe(rollback);
+});
+
+test("物流银行增改删须本人提交，按提交版本核对原账号并切换唯一默认", async () => {
+	const company = await db.logisticsCompany.create({
+		data: {
+			name: prefix + "物流账号",
+			code: prefix + "-wl",
+			normalizedCode: prefix + "-WL",
+			createdById: author,
+		},
+	});
+	const save = (actor: string, input: Record<string, unknown>) =>
+		logistics.saveBank(
+			actor,
+			logisticsSaveBankInput.parse({
+				logisticsCompanyId: company.id,
+				bankName: "示例银行",
+				accountName: "物流",
+				...input,
+			}),
+		);
+	const number1 = "9900 1234",
+		number2 = "8800 5678";
+	const account = () =>
+		db.logisticsBankAccount.findMany({
+			where: { logisticsCompanyId: company.id },
+			orderBy: { createdAt: "asc" },
+		});
+	await expect(save(other, { number: number1 })).rejects.toMatchObject({
+		status: 403,
+	});
+	const first = await save(author, { number: number1, isDefault: true });
+	expect(await account()).toHaveLength(0);
+	await decide(reviewer, first.id, "approved");
+	const second = await save(author, { number: number2, isDefault: true });
+	await decide(reviewer, second.id, "approved");
+	const [a, b] = await account();
+	expect(a).toMatchObject({ isDefault: false, version: 2 });
+	expect(b).toMatchObject({ isDefault: true, version: 1 });
+	const revision = { id: b!.id, version: b!.version };
+	const change = await save(author, {
+		...revision,
+		number: "新的 6789",
+		isDefault: true,
+	});
+	const details = (await list(reviewer, "logistics")).rows.find(
+		(r) => r.id === change.id,
+	)?.details;
+	expect(details).toContainEqual({
+		key: "number",
+		before: number2,
+		after: "新的 6789",
+	});
+	await db.logisticsBankAccount.update({
+		where: { id: b!.id },
+		data: { version: { increment: 1 } },
+	});
+	await expect(decide(reviewer, change.id, "approved")).rejects.toMatchObject({
+		status: 409,
+	});
+	await decide(reviewer, change.id, "rejected");
+	expect((await account())[1]?.accountNo).toBe(number2);
+	const revision2 = {
+		...revision,
+		version: revision.version + 1,
+		logisticsCompanyId: company.id,
+	};
+	const edit = await save(author, {
+		...revision2,
+		number: "新的 6789",
+		isDefault: true,
+	});
+	await db.logisticsCompany.update({
+		where: { id: company.id },
+		data: { createdById: other },
+	});
+	await expect(decide(reviewer, edit.id, "approved")).rejects.toMatchObject({
+		status: 403,
+	});
+	await db.logisticsCompany.update({
+		where: { id: company.id },
+		data: { createdById: author },
+	});
+	await db.logisticsBankAccount.update({
+		where: { id: b!.id },
+		data: { accountNo: "不同的 5678" },
+	});
+	await expect(decide(reviewer, edit.id, "approved")).rejects.toMatchObject({
+		status: 409,
+	});
+	await db.logisticsBankAccount.update({
+		where: { id: b!.id },
+		data: { accountNo: number2 },
+	});
+	await decide(reviewer, edit.id, "approved");
+	expect((await account())[1]?.accountNo).toBe("新的 6789");
+	const remove = await logistics.removeBank(author, {
+		...revision2,
+		version: revision2.version + 1,
+	});
+	expect(
+		(await list(reviewer, "logistics")).rows.find((r) => r.id === remove.id)
+			?.details,
+	).toContainEqual({ key: "number", before: "新的 6789", after: "" });
+	await decide(reviewer, remove.id, "approved");
+	expect(await account()).toHaveLength(1);
+	for (const row of await db.partnerReview.findMany({
+		where: { id: { in: [edit.id, change.id, remove.id] } },
+	}))
+		for (const value of [number2, "新的 6789"])
+			expect(JSON.stringify(row)).not.toContain(value);
+});
+
+test("历史供应商本人经审核可修改资料和导入明细，保留来源且防止重新导入", async () => {
+	const source = {
+		legacySource: "FUMENG" as const,
+		legacySourceId: prefix + "-historical",
+	};
+	const record = await db.supplier.create({
+		data: {
+			...source,
+			name: prefix + "历史",
+			code: prefix + "-s",
+			normalizedCode: prefix + "-S",
+			createdById: author,
+			contacts: { create: { ...source, name: "历史联系人" } },
+			accounts: {
+				create: {
+					...source,
+					bankName: "历史银行",
+					number: "原账号 1100",
+					isDefault: true,
+				},
+			},
+		},
+		include: { contacts: true, accounts: true },
+	});
+	const role = await db.accessRole.findUniqueOrThrow({ where: { id: author } });
+	const grants = z
+		.array(
+			z.object({ resource: z.string(), action: z.string(), scope: z.string() }),
+		)
+		.parse(role.grants);
+	const maintenanceGrants = [
+		...grants.filter((g) => g.resource !== "supplier_bank_account"),
+		{ resource: "supplier", action: "delete", scope: "all" },
+		...["read", "update", "delete"].map((action) => ({
+			resource: "supplier_contact",
+			action,
+			scope: "all",
+		})),
+	];
+	await db.accessRole.update({
+		where: { id: author },
+		data: { grants: maintenanceGrants },
+	});
+	try {
+		await expect(
+			Promise.resolve(
+				db.supplierBankAccount.create({
+					data: {
+						supplierId: record.id,
+						bankName: "重复默认",
+						number: "0999",
+						isDefault: true,
+					},
+				}),
+			),
+		).rejects.toMatchObject({ code: "P2002" });
+		const save = () =>
+			suppliers.save(
+				author,
+				supplierSaveInput.parse({
+					id: record.id,
+					version: 1,
+					name: "修改历史资料",
+					notes: "录入人（员工编码，未能映射）：002",
+					code: "不能替换",
+				}),
+			);
+		await db.supplier.update({
+			where: { id: record.id },
+			data: { createdById: null },
+		});
+		await expect(save()).rejects.toMatchObject({ status: 403 });
+		await db.supplier.update({
+			where: { id: record.id },
+			data: { createdById: author },
+		});
+		await decide(reviewer, (await save()).id, "approved");
+		expect(
+			await db.supplier.findUnique({ where: { id: record.id } }),
+		).toMatchObject({
+			...source,
+			name: "修改历史资料",
+			code: record.code,
+			version: 2,
+		});
+		if (isOwnedTestDatabase()) {
+			const backfill = Bun.spawn(
+				[
+					process.execPath,
+					"../../packages/db/scripts/fumeng-import/backfill-supplier-creators.ts",
+					"--apply",
+					"--target=" + target.pathname.slice(1),
+				],
+				{ cwd: join(import.meta.dir, ".."), stdout: "ignore", stderr: "pipe" },
+			);
+			expect(await backfill.exited).toBe(0);
+			expect(
+				await db.supplier.findUnique({ where: { id: record.id } }),
+			).toMatchObject({
+				createdById: author,
+				notes: "录入人（员工编码，未能映射）：002",
+			});
+		}
+		await expect(
+			suppliers.remove(author, { id: record.id, version: 2 }),
+		).rejects.toMatchObject({ status: 403 });
+		const contact = {
+			id: record.contacts[0]!.id,
+			supplierId: record.id,
+			version: 1,
+		};
+		await decide(
+			reviewer,
+			(
+				await suppliers.saveContact(
+					author,
+					supplierContactInput.parse({ ...contact, name: "修改联系人" }),
+				)
+			).id,
+			"approved",
+		);
+		expect(
+			await db.supplierContact.findUnique({ where: { id: contact.id } }),
+		).toMatchObject({ ...source, name: "修改联系人" });
+		const bank = {
+			id: record.accounts[0]!.id,
+			supplierId: record.id,
+			version: 1,
+		};
+		const bankEdit = await suppliers.saveBank(
+			author,
+			supplierBankInput.parse({
+				...bank,
+				bankName: "修改银行",
+				number: "新账号 2200",
+			}),
+		);
+		await db.accessRole.update({
+			where: { id: author },
+			data: {
+				grants: [{ resource: "supplier", action: "read", scope: "all" }],
+			},
+		});
+		await expect(
+			decide(reviewer, bankEdit.id, "approved"),
+		).rejects.toMatchObject({ status: 403 });
+		await db.accessRole.update({
+			where: { id: author },
+			data: { grants: maintenanceGrants },
+		});
+		await decide(reviewer, bankEdit.id, "approved");
+		expect(await suppliers.bankNumber(other, record.id, bank.id)).toEqual({
+			number: "新账号 2200",
+		});
+		await decide(
+			reviewer,
+			(await suppliers.removeBank(author, { ...bank, version: 2 })).id,
+			"approved",
+		);
+		await decide(
+			reviewer,
+			(await suppliers.removeContact(author, { ...contact, version: 2 })).id,
+			"approved",
+		);
+		expect(await suppliers.detail(author, record.id)).toMatchObject({
+			accounts: [],
+			contacts: [],
+		});
+		await expect(
+			suppliers.bankNumber(other, record.id, bank.id),
+		).rejects.toMatchObject({ status: 404 });
+		for (const row of [
+			await db.supplierContact.findUnique({ where: { id: contact.id } }),
+			await db.supplierBankAccount.findUnique({ where: { id: bank.id } }),
+		])
+			expect(row).toMatchObject({ ...source, crmDeletedAt: expect.any(Date) });
+	} finally {
+		await db.accessRole.update({ where: { id: author }, data: { grants } });
+		await db.supplierContact.deleteMany({ where: { supplierId: record.id } });
+	}
 });
 
 test("不同公司的申请可并行提交和批准，批准时才分配编号", async () => {
@@ -267,6 +572,11 @@ for (const kind of ["supplier", "logistics"] as const) {
 				}),
 			).toBe(1);
 			const rev = { id: record.id, version: record.version };
+			if (kind === "logistics")
+				await db.logisticsCompany.update({
+					where: { id: record.id },
+					data: { createdById: null },
+				});
 			await expect(save(other, "Another author", rev)).rejects.toMatchObject({
 				status: 403,
 			});
@@ -301,10 +611,12 @@ for (const kind of ["supplier", "logistics"] as const) {
 					await db.supplierBankAccount.count({ where: { supplierId: rev.id } }),
 				).toBe(0);
 				const backlog = await list(reviewer, kind);
-				expect(JSON.stringify(backlog)).not.toContain("987654321000");
+				expect(JSON.stringify((await list(other, kind)).rows)).not.toContain(
+					"987654321000",
+				);
 				expect(
 					backlog.rows[0]?.details.find((d) => d.key === "number")?.after,
-				).toBe("••••1000");
+				).toBe("987654321000");
 				await decide(reviewer, bank.id, "approved");
 				expect(
 					await db.supplierBankAccount.count({ where: { supplierId: rev.id } }),
@@ -601,30 +913,49 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 						).toMatchObject({ status: 200 });
 						expect(
 							await getBank(reviewerCookie, "suppliers.bankNumber", input),
-						).toMatchObject({ status: 403 });
-						await expect(
-							suppliers.saveBank(
-								author,
-								supplierBankInput.parse({
-									supplierId: record.id,
-									number,
-									bankName: "新银行",
-								}),
-							),
-						).rejects.toMatchObject({ status: 403 });
-						await expect(
-							suppliers.saveBank(
-								author,
-								supplierBankInput.parse({
-									...input,
-									version: bank.version,
-									bankName: "新银行",
-								}),
-							),
-						).rejects.toMatchObject({ status: 403 });
-						await expect(
-							suppliers.removeBank(author, { ...input, version: bank.version }),
-						).rejects.toMatchObject({ status: 403 });
+						).toMatchObject({ status: 200 });
+						const addition = await suppliers.saveBank(
+							author,
+							supplierBankInput.parse({
+								supplierId: record.id,
+								number,
+								bankName: "新银行",
+							}),
+						);
+						await decide(reviewer, addition.id, "rejected");
+						const edit = await suppliers.saveBank(
+							author,
+							supplierBankInput.parse({
+								...input,
+								version: bank.version,
+								bankName: "新银行",
+								number: "5555 6677",
+							}),
+						);
+						const diff = (await list(reviewer, "supplier")).rows
+							.find((r) => r.id === edit.id)
+							?.details.find((f) => f.key === "number");
+						expect(diff).toMatchObject({ before: number, after: "5555 6677" });
+						expect(
+							await suppliers.bankNumber(author, record.id, bank.id),
+						).toEqual({ number });
+						await decide(reviewer, edit.id, "approved");
+						expect(
+							await suppliers.bankNumber(author, record.id, bank.id),
+						).toEqual({ number: "5555 6677" });
+						const processedBank = await db.partnerReview.findUniqueOrThrow({
+							where: { id: edit.id },
+						});
+						for (const full of [number, "5555 6677"])
+							expect(JSON.stringify(processedBank)).not.toContain(full);
+						const deletion = await suppliers.removeBank(author, {
+							...input,
+							version: bank.version + 1,
+						});
+						await decide(reviewer, deletion.id, "rejected");
+						expect(
+							await suppliers.bankNumber(author, record.id, bank.id),
+						).toEqual({ number: "5555 6677" });
 						await db.supplierDocument.deleteMany({
 							where: { supplierId: record.id },
 						});
@@ -699,7 +1030,7 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 					result: { data: { number } },
 				});
 				for (const cookie of [reviewerCookie, admin])
-					expect((await reveal(cookie)).status).toBe(403);
+					expect((await reveal(cookie)).status).toBe(200);
 				const processed = (
 					await reviews.list(author, {
 						kind: "logistics",
@@ -723,8 +1054,50 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 				).not.toContain(number);
 				await db.partnerReviewPolicy.delete({ where: { id: WORKSPACE_ID } });
 				try {
+					const approvedSupplier = await db.supplier.findFirstOrThrow({
+						where: { name: prefix + "approved" },
+					});
+					const directBank = supplierBankInput.parse({
+						supplierId: approvedSupplier.id,
+						bankName: "直接建账",
+						number: "示例 9900",
+					});
+					await expect(
+						suppliers.saveBank(author, directBank),
+					).rejects.toMatchObject({ status: 403 });
+					await expect(
+						suppliers.saveBank(other, directBank),
+					).rejects.toMatchObject({ status: 403 });
+					await expect(
+						logistics.saveBank(
+							author,
+							logisticsSaveBankInput.parse({
+								logisticsCompanyId: logisticsRow.id,
+								accountName: "物流",
+								bankName: "银行",
+								number: "示例 9900",
+							}),
+						),
+					).rejects.toMatchObject({ status: 403 });
+					await expect(
+						logistics.save(
+							other,
+							logisticsSaveInput.parse({
+								id: logisticsRow.id,
+								version: logisticsRow.version,
+								name: logisticsName,
+							}),
+						),
+					).rejects.toMatchObject({ status: 403 });
+					await db.accessRole.update({
+						where: { id: author },
+						data: { grants },
+					});
+					expect(
+						await suppliers.saveBank(author, directBank),
+					).not.toHaveProperty("reviewPending");
 					const edited = await logistics.save(
-						other,
+						author,
 						logisticsSaveInput.parse({
 							id: logisticsRow.id,
 							version: logisticsRow.version,
@@ -733,7 +1106,7 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 						}),
 					);
 					const editedAgain = await logistics.save(
-						other,
+						author,
 						logisticsSaveInput.parse({
 							id: edited.id,
 							version: edited.version,
@@ -746,6 +1119,10 @@ test("authenticated tRPC sends the application to the reviewer and publishes the
 							where: { id: editedAgain.id },
 						}),
 					).toMatchObject({ createdById: author, kind: "freight_forwarder" });
+					await db.accessRole.update({
+						where: { id: author },
+						data: { grants: limited },
+					});
 					await db.logisticsCompany.create({
 						data: {
 							name: prefix + "已有物流",

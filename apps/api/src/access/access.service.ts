@@ -195,6 +195,8 @@ const shipmentProcedures = {
 	save: { resource: "shipment", actions: ["create", "update"] },
 	transition: { resource: "shipment", actions: ["update"] },
 	logisticsList: { resource: "logistics", actions: [] },
+	logisticsSaveBank: { resource: "logistics", actions: ["update"] },
+	logisticsRemoveBank: { resource: "logistics", actions: ["update"] },
 	logisticsBankNumber: { resource: "logistics", actions: [] },
 	logisticsDetail: { resource: "logistics", actions: [] },
 	logisticsSave: { resource: "logistics", actions: ["create", "update"] },
@@ -679,6 +681,10 @@ export class AccessService {
 				!grantScopes(effective.grants, "supplier", "read").length ||
 				mutation !== rule.actions.length > 0 ||
 				(mutation &&
+					!(
+						rule.resource === "supplier_bank_account" &&
+						grantScopes(effective.grants, "supplier", "update").length
+					) &&
 					!(rule.actions as readonly AccessAction[]).some(
 						(action) =>
 							grantScopes(effective.grants, rule.resource, action).length,

@@ -196,9 +196,9 @@ export function SupplierDetail({ id }: { id: string }) {
 			</Alert>
 		);
 	const supplier = query.data;
-	const current = !supplier.legacySource && supplier.canSubmitChanges !== false;
+	const editable = supplier.canSubmitChanges;
+	const current = editable && !supplier.legacySource;
 	const canBank = supplier.canReadBankAccounts;
-	const canMaintainBank = current && access.can("supplier_bank_account", "read");
 	const canContact = access.can("supplier_contact", "read");
 	const canQuotes = access.can("supplier_quote", "read");
 	const canDocuments = access.can("supplier_document", "read");
@@ -214,11 +214,15 @@ export function SupplierDetail({ id }: { id: string }) {
 							{supplierStatusLabel(supplier.status)}
 						</Badge>
 						{supplier.legacySource ? (
-							<Badge variant="secondary">孚盟历史 · 只读</Badge>
+							<Badge variant="secondary">{!supplier.createdById ? "孚盟历史 · 未绑定创建人，只读"
+									: !supplier.reviewsEnabled ? "孚盟历史 · 未启用审核，只读"
+									: !editable ? "孚盟历史 · 仅创建人可提交审核"
+									: access.can("supplier", "update") || access.can("supplier_contact", "update") ? "孚盟历史 · 修改须审核"
+									: "孚盟历史 · 当前角色无修改权限"}</Badge>
 						) : null}
 					</div>
 					<div className="flex flex-wrap gap-2">
-						{current && access.can("supplier", "update") ? (
+						{editable && access.can("supplier", "update") ? (
 							<Button
 								variant="outline"
 								onClick={() => setEditor({ kind: "profile" })}
@@ -321,7 +325,7 @@ export function SupplierDetail({ id }: { id: string }) {
 							</TabsList>
 							{canContact ? (
 								<TabsContent value="contacts" className="flex flex-col gap-3">
-									{current && access.can("supplier_contact", "create") ? (
+									{editable && access.can("supplier_contact", "create") ? (
 										<div>
 											<Button onClick={() => setEditor({ kind: "contact" })}>
 												新增联系人
@@ -340,7 +344,7 @@ export function SupplierDetail({ id }: { id: string }) {
 															{row.isPrimary ? " · 主要联系人" : ""}
 														</h3>
 													</CardTitle>
-													{current && !row.legacySource ? (
+													{editable && (!row.legacySource || supplier.legacySource) ? (
 														<div className="flex gap-2">
 															{access.can("supplier_contact", "update") ? (
 																<Button
@@ -399,7 +403,7 @@ export function SupplierDetail({ id }: { id: string }) {
 							) : null}
 							{canBank ? (
 								<TabsContent value="bank" className="flex flex-col gap-3">
-									{canMaintainBank && access.can("supplier_bank_account", "create") ? (
+									{supplier.canCreateBank ? (
 										<div>
 											<Button onClick={() => setEditor({ kind: "bank" })}>
 												新增银行账户
@@ -418,9 +422,9 @@ export function SupplierDetail({ id }: { id: string }) {
 															{row.isDefault ? " · 默认账户" : ""}
 														</h3>
 													</CardTitle>
-													{canMaintainBank && !row.legacySource ? (
+													{(supplier.canUpdateBank || supplier.canDeleteBank) && (!row.legacySource || supplier.legacySource) ? (
 														<div className="flex gap-2">
-															{access.can("supplier_bank_account", "update") ? (
+															{supplier.canUpdateBank ? (
 																<Button
 																	variant="outline"
 																	onClick={() =>
@@ -430,7 +434,7 @@ export function SupplierDetail({ id }: { id: string }) {
 																	编辑银行账户
 																</Button>
 															) : null}
-															{access.can("supplier_bank_account", "delete") ? (
+															{supplier.canDeleteBank ? (
 																<Button
 																	variant="outline"
 																	onClick={() =>
@@ -492,9 +496,7 @@ export function SupplierDetail({ id }: { id: string }) {
 							) : null}
 							{canQuotes ? (
 								<TabsContent value="quotes" className="flex flex-col gap-3">
-									{current &&
-									access.can("supplier_quote", "create") &&
-									access.can("product", "read") ? (
+									{supplier.canAddQuote ? (
 										<div>
 											<Button onClick={() => setEditor({ kind: "quote" })}>
 												新增报价

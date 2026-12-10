@@ -23,6 +23,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FumengTradeAttachments } from "@/components/crm/fumeng-trade-attachments";
+import { useCrmCache } from "@/lib/trpc/cache";
 import { useLanguage } from "@/lib/i18n";
 import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
 import type { RouterOutputs } from "@/lib/trpc/types";
@@ -34,6 +35,12 @@ import {
 	useShippingAccess,
 	useShippingCopy,
 } from "../shipments/shipping-ui";
+import {
+	RecordFields,
+	RecordSheet,
+	recordValues,
+	type RecordField,
+} from "../suppliers/supplier-form";
 import { LogisticsEditor } from "./logistics-editor";
 
 type Logistics = RouterOutputs["shipments"]["logisticsDetail"];
@@ -145,7 +152,7 @@ export function LogisticsDetail({ id }: { id: string }) {
 						))}
 				</dl>
 			</Card>
-			<HistoricalLogisticsInfo company={company} />
+			<LogisticsRelatedInfo company={company} />
 			{historical ? (
 				<FumengTradeAttachments parent="logistics" id={company.id} />
 			) : null}
@@ -156,9 +163,30 @@ export function LogisticsDetail({ id }: { id: string }) {
 	);
 }
 
-function HistoricalLogisticsInfo({ company }: { company: Logistics }) {
+const logisticsBankFields = [
+	["number", "银行账号"],
+	["bankName", "开户银行", "text", true],
+	["accountName", "账户名"],
+	["swiftCode", "SWIFT"],
+	["branch", "开户支行"],
+	["currency", "币种"],
+	["notes", "备注", "textarea"],
+	["isDefault", "默认账户", "checkbox"],
+] as const satisfies readonly RecordField[];
+function LogisticsRelatedInfo({ company }: { company: Logistics }) {
 	const client = useTRPCClient();
 	const copy = useShippingCopy();
+	const cache = useCrmCache();
+	type Bank = Logistics["bankAccounts"][number];
+	const [editor, setEditor] = useState<Bank | "new" | null>(null);
+	const [removing, setRemoving] = useState<Bank | null>(null);
+	const bank = editor && editor !== "new" ? editor : undefined;
+	const refresh = async (result: object) => {
+		await cache.partner("logistics");
+		toast.success(
+			"reviewPending" in result ? "已提交档案审核" : "银行账户已保存",
+		);
+	};
 	return (
 		<>
 			{!!company.documents.length && (
@@ -218,29 +246,42 @@ function HistoricalLogisticsInfo({ company }: { company: Logistics }) {
 					</SimpleTable>
 				</Card>
 			) : null}
-			{company.bankAccounts.length ? (
-				<Card variant="workspace">
-					<CardHeader>
-						<CardTitle>
-							<h2>{copy("bankAccounts")}</h2>
-						</CardTitle>
-					</CardHeader>
+			<Card variant="workspace">
+				<CardHeader>
+					<CardTitle>
+						<h2>{copy("bankAccounts")}</h2>
+						{company.canUpdate && (
+							<Button variant="outline" onClick={() => setEditor("new")}>
+								新增银行账户
+							</Button>
+						)}
+					</CardTitle>
+				</CardHeader>
+				{company.bankAccounts.length === 0 ? (
+					<p>暂无银行账户</p>
+				) : (
 					<SimpleTable
 						variant="list"
-						columns={(
-							[
-								"bankName",
-								"accountName",
-								"accountNumber",
-								"bankBranch",
-								"swiftCode",
-								"bankCurrency",
-							] as const
-						).map((key) => ({ header: copy(key) }))}
+						columns={[
+							...(
+								[
+									"bankName",
+									"accountName",
+									"accountNumber",
+									"bankBranch",
+									"swiftCode",
+									"bankCurrency",
+								] as const
+							).map((key) => ({ header: copy(key) })),
+							...(company.canUpdate ? [{ header: "操作" }] : []),
+						]}
 					>
 						{company.bankAccounts.map((account) => (
 							<SimpleTableRow key={account.id}>
-								<TableCell>{account.bankName ?? "—"}</TableCell>
+								<TableCell>
+									{account.bankName}
+									{account.isDefault ? " · 默认账户" : ""}
+								</TableCell>
 								<TableCell>{account.accountName ?? "—"}</TableCell>
 								<TableCell>
 									<PartnerBankNumber
@@ -259,11 +300,71 @@ function HistoricalLogisticsInfo({ company }: { company: Logistics }) {
 								<TableCell>{account.branch ?? "—"}</TableCell>
 								<TableCell>{account.swiftCode ?? "—"}</TableCell>
 								<TableCell>{account.currency ?? "—"}</TableCell>
+								{company.canUpdate && (
+									<TableCell>
+										<Button
+											variant="outline"
+											onClick={() => setEditor(account)}
+										>
+											编辑银行账户
+										</Button>
+										<Button
+											variant="outline"
+											onClick={() => setRemoving(account)}
+										>
+											删除银行账户
+										</Button>
+									</TableCell>
+								)}
 							</SimpleTableRow>
 						))}
 					</SimpleTable>
-				</Card>
-			) : null}
+				)}
+			</Card>
+			{editor && (
+				<RecordSheet
+					title={bank ? "编辑银行账户" : "新增银行账户"}
+					cancel={() => setEditor(null)}
+					save={async (data) => {
+						await refresh(
+							await client.shipments.logisticsSaveBank.mutate({
+								...recordValues(
+									data,
+									logisticsBankFields.map(([key]) => key),
+								),
+								isDefault: data.has("isDefault"),
+								id: bank?.id,
+								version: bank?.version,
+								logisticsCompanyId: company.id,
+							}),
+						);
+					}}
+				>
+					<RecordFields
+						fields={logisticsBankFields}
+						values={bank ? { ...bank, number: "" } : undefined}
+					/>
+					{bank && <p>银行账号留空时保留现有账号。</p>}
+				</RecordSheet>
+			)}
+			{removing && (
+				<RecordSheet
+					title="删除银行账户"
+					action="确认删除"
+					cancel={() => setRemoving(null)}
+					save={async () => {
+						await refresh(
+							await client.shipments.logisticsRemoveBank.mutate({
+								logisticsCompanyId: company.id,
+								id: removing.id,
+								version: removing.version,
+							}),
+						);
+					}}
+				>
+					<p>确认删除「{removing.bankName}」？</p>
+				</RecordSheet>
+			)}
 		</>
 	);
 }

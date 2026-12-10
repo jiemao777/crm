@@ -320,6 +320,7 @@ async function run() {
 			current,
 			boundContacts,
 			boundBank,
+			defaultBanks,
 			boundLinks,
 			boundPrices,
 			boundDocs,
@@ -335,6 +336,10 @@ async function run() {
 			target.supplierBankAccount.findMany({
 				where: { legacySource: "FUMENG" },
 				select: { legacySourceId: true },
+			}),
+			target.supplierBankAccount.findMany({
+				where: { isDefault: true, crmDeletedAt: null },
+				select: { supplierId: true },
 			}),
 			target.supplierProduct.findMany({
 				where: { legacySource: "FUMENG" },
@@ -484,6 +489,7 @@ async function run() {
 				notes: row.notes,
 			});
 		}
+		const hasDefault = new Set(defaultBanks.map((row) => row.supplierId));
 		for (const { row } of data.accounts) {
 			const supplierId = supplied.get(row.supplier_id);
 			if (bound.accounts.has(row.id)) {
@@ -502,6 +508,8 @@ async function run() {
 				);
 				continue;
 			}
+			const isDefault = Boolean(row.is_default && !hasDefault.has(supplierId));
+			if (isDefault) hasDefault.add(supplierId);
 			accounts.push({
 				id: identity("accounts", row.id),
 				supplierId,
@@ -513,7 +521,7 @@ async function run() {
 				bankAddress: row.bank_address,
 				bankPhone: row.bank_phone,
 				swiftCode: row.swift_code,
-				isDefault: row.is_default,
+				isDefault,
 				notes: row.notes,
 			});
 		}

@@ -100,7 +100,11 @@ export const supplierBankInput = z
 	.object({
 		...revision,
 		supplierId: id,
-		number: optionalText(200),
+		number: z
+			.string()
+			.max(200)
+			.optional()
+			.transform((value) => (value?.trim() ? value : null)),
 		holder: optionalText(300),
 		bankName: requiredText(300),
 		bankNameEn: optionalText(300),

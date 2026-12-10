@@ -2481,6 +2481,7 @@ model LogisticsContact {
 }
 
 model LogisticsBankAccount {
+  version Int @default(1)
   id                 String           @id @default(cuid())
   logisticsCompanyId String
   logisticsCompany   LogisticsCompany @relation(fields: [logisticsCompanyId], references: [id], onDelete: Cascade)
@@ -4517,6 +4518,7 @@ model Supplier {
 }
 
 model SupplierContact {
+  crmDeletedAt DateTime?
   id             String        @id @default(cuid())
   supplierId     String
   supplier       Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
@@ -4543,6 +4545,7 @@ model SupplierContact {
 }
 
 model SupplierBankAccount {
+  crmDeletedAt DateTime?
   id             String        @id @default(cuid())
   supplierId     String
   supplier       Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)

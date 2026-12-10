@@ -25,7 +25,9 @@ export type PartnerOperation =
 	| "bank.remove"
 	| "quote.add"
 	| "logistics.save"
-	| "logistics.remove";
+	| "logistics.remove"
+	| "logistics.bank.save"
+	| "logistics.bank.remove";
 type Fields = Record<string, string | number | boolean | null | undefined>;
 const resources: Record<PartnerOperation, AccessResource> = {
 	"supplier.save": "supplier",
@@ -35,6 +37,8 @@ const resources: Record<PartnerOperation, AccessResource> = {
 	"bank.save": "supplier_bank_account",
 	"bank.remove": "supplier_bank_account",
 	"quote.add": "supplier_quote",
+	"logistics.bank.save": "logistics",
+	"logistics.bank.remove": "logistics",
 	"logistics.save": "logistics",
 	"logistics.remove": "logistics",
 };
@@ -69,17 +73,40 @@ async function recordedBy(
 	return creators.length === 1 && creators[0]?.actorId === userId;
 }
 
+type PartnerIdentity = {
+	id: string;
+	createdById: string | null;
+	legacySource: string | null;
+};
+
+async function ownsPartner(
+	db: Tx,
+	kind: PartnerKind,
+	parent: PartnerIdentity,
+	actor: string,
+) {
+	if (parent.createdById !== null) return parent.createdById === actor;
+	return !parent.legacySource && recordedBy(db, kind, parent.id, actor);
+}
+
 export async function canEditPartner(
 	db: Tx,
 	kind: PartnerKind,
-	id: string,
+	parent: PartnerIdentity,
 	userId: string,
+	policy: Awaited<ReturnType<typeof partnerPolicy>>,
 ) {
-	const policy = await partnerPolicy(db);
-	return (
-		!policy ||
-		(policy.reviewerId !== userId && (await recordedBy(db, kind, id, userId)))
-	);
+	if (parent.legacySource && (kind !== "supplier" || !policy)) return false;
+	return ownsPartner(db, kind, parent, userId);
+}
+
+export function isBankOperation(operation: string) {
+	return [
+		"bank.save",
+		"bank.remove",
+		"logistics.bank.save",
+		"logistics.bank.remove",
+	].includes(operation);
 }
 
 export async function validatePartnerChange(
@@ -87,22 +114,30 @@ export async function validatePartnerChange(
 	actor: string,
 	operation: PartnerOperation,
 	input: Fields,
+	reviewed = true,
 ) {
 	const kind: PartnerKind = operation.startsWith("logistics.")
 		? "logistics"
 		: "supplier";
-	const profile = operation.startsWith(`${kind}.`);
+	const profile =
+		operation === kind + ".save" || operation === kind + ".remove";
 	const id = typeof input.id === "string" ? input.id : undefined;
-	const parentId = profile ? id : String(input.supplierId);
+	const parentId = profile
+		? id
+		: String(kind === "supplier" ? input.supplierId : input.logisticsCompanyId);
+	const bank = isBankOperation(operation);
 	const action = operation.endsWith(".remove")
 		? "delete"
 		: id
 			? "update"
 			: "create";
+	const resource = bank && reviewed ? kind : resources[operation];
+	const requiredAction =
+		bank && (reviewed || kind === "logistics") ? "update" : action;
 	const { grants } = await AccessService.effective(db, actor);
 	if (
 		!grantScopes(grants, kind, "read").includes("all") ||
-		!grantScopes(grants, resources[operation], action).includes("all")
+		!grantScopes(grants, resource, requiredAction).includes("all")
 	)
 		throw new ForbiddenException("没有提交此档案变更的权限");
 	if (
@@ -120,31 +155,63 @@ export async function validatePartnerChange(
 						where: { id: parentId, deletedAt: null },
 					});
 		if (!parent) throw new NotFoundException("找不到档案");
-		if (parent.legacySource) throw new ForbiddenException("孚盟历史档案为只读");
-		if (!(await recordedBy(db, kind, parentId, actor)))
+		if (
+			parent.legacySource &&
+			!(
+				reviewed &&
+				kind === "supplier" &&
+				[
+					"supplier.save",
+					"contact.save",
+					"contact.remove",
+					"bank.save",
+					"bank.remove",
+				].includes(operation)
+			)
+		) {
+			throw new ForbiddenException("此历史档案不支持该操作");
+		}
+		if (!(await ownsPartner(db, kind, parent, actor)))
 			throw new ForbiddenException("只有原录入人可以提交档案变更");
 		label = parent.name;
 		if (profile) previous = parent;
 		if (profile && parent.version !== input.version)
 			throw new ConflictException("档案已更新，请刷新后重新提交");
 		if (!profile && id) {
-			const where = { id, supplierId: parentId, legacySource: null };
-			const child = operation.startsWith("contact.")
-				? await db.supplierContact.findFirst({ where })
-				: await db.supplierBankAccount.findFirst({ where });
+			const where = {
+				id,
+				supplierId: parentId,
+				crmDeletedAt: null,
+				...(!parent.legacySource && { legacySource: null }),
+			};
+			const child =
+				kind === "logistics"
+					? await db.logisticsBankAccount.findFirst({
+							where: { id, logisticsCompanyId: parentId, legacySourceId: null },
+						})
+					: operation.startsWith("contact.")
+						? await db.supplierContact.findFirst({ where })
+						: await db.supplierBankAccount.findFirst({ where });
 			if (!child || child.version !== input.version)
 				throw new ConflictException("档案明细已更新，请刷新后重新提交");
-			previous = child;
+			previous =
+				"accountNo" in child ? { ...child, number: child.accountNo } : child;
 			label += ` · ${"bankName" in child ? child.bankName : child.name}`;
 		}
 	}
 	const show = (key: string, value: unknown) =>
-		value == null
+		value == null || value === ""
 			? ""
 			: key === "number"
 				? maskBankNumber(String(value))
 				: String(value);
 	const diffInput: Fields = { ...input };
+	const beforeNumber =
+		bank && typeof previous.number === "string" ? previous.number : undefined;
+	if (bank)
+		diffInput.number = operation.endsWith(".remove")
+			? ""
+			: input.number || beforeNumber;
 	if (operation === "logistics.save" && parentId) {
 		for (const field of [
 			"shortName",
@@ -172,13 +239,14 @@ export async function validatePartnerChange(
 			[
 				"id",
 				"supplierId",
+				"logisticsCompanyId",
 				"version",
 				"attachmentId",
 				"requestId",
 				"code",
 			].includes(key) ||
 			value === undefined ||
-			(id && key === "number" && !value)
+			(!bank && id && key === "number" && !value)
 		)
 			return [];
 		const before = show(key, previous[key]),
@@ -186,6 +254,7 @@ export async function validatePartnerChange(
 		return before === after && key !== "number" ? [] : [{ key, before, after }];
 	});
 	return {
+		beforeNumber,
 		kind,
 		label,
 		recordKey: parentId
@@ -204,12 +273,29 @@ export async function proposePartnerChange(
 	input: Fields,
 ) {
 	const policy = await partnerPolicy(db);
-	if (!policy) return null;
-	if (actor === policy.reviewerId)
+	if (!policy) {
+		if (
+			operation !== "quote.add" &&
+			(input.id || input.supplierId || input.logisticsCompanyId)
+		)
+			await validatePartnerChange(db, actor, operation, input, false);
+		return null;
+	}
+	if (
+		actor === policy.reviewerId &&
+		(operation === "quote.add" ||
+			(!input.id && !input.supplierId && !input.logisticsCompanyId))
+	)
 		throw new ForbiddenException("此档案由您审核，请由其他录入人提交");
-	const header = await validatePartnerChange(db, actor, operation, input);
+	const { beforeNumber, ...header } = await validatePartnerChange(
+		db,
+		actor,
+		operation,
+		input,
+	);
+	const privateInput: Fields = { ...input, beforeNumber };
 	const payload = Object.fromEntries(
-		Object.entries(input).filter(
+		Object.entries(privateInput).filter(
 			(entry): entry is [string, string | number | boolean | null] =>
 				entry[1] !== undefined,
 		),
