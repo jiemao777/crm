@@ -735,9 +735,21 @@ function MemberEditor({
 	const [managedTeamIds, setManagedTeamIds] = useState(
 		assignment?.managedTeamIds ?? [],
 	);
+	const changed = (current: string[], saved: string[] = []) =>
+		current.length !== saved.length ||
+		current.some((id) => !saved.includes(id));
+	const dirty =
+		changed(roleIds, assignment?.roleIds) ||
+		changed(teamIds, assignment?.teamIds) ||
+		changed(managedTeamIds, assignment?.managedTeamIds);
 	const assign = useMutation(
 		trpc.access.assign.mutationOptions({
-			onSuccess: refresh,
+			onSuccess: async () => {
+				await refresh();
+				toast.success(
+					localizeUiText(language, "成员分配已保存", "Assignments saved"),
+				);
+			},
 			onError: (error) => toast.error(error.message),
 		}),
 	);
@@ -846,30 +858,63 @@ function MemberEditor({
 								"Supervision alone does not grant customer access. A role must also grant the managed department and descendants scope.",
 							)}
 						</p>
-						{overview.teams.map((team) => (
-							<label
-								key={team.id}
-								htmlFor={`${assignmentId}-managed-${team.id}`}
-							>
-								<Checkbox
-									id={`${assignmentId}-managed-${team.id}`}
-									checked={managedTeamIds.includes(team.id)}
-									disabled={assign.isPending || !!member.user.disabledAt}
-									onCheckedChange={(checked) =>
-										setManagedTeamIds(
-											toggle(managedTeamIds, team.id, checked === true),
-										)
-									}
-								/>
-								{team.name}
-							</label>
-						))}
+						<div className="flex flex-wrap gap-4">
+							{overview.teams.map((team) => (
+								<label
+									key={team.id}
+									htmlFor={`${assignmentId}-managed-${team.id}`}
+									className="flex items-center gap-2"
+								>
+									<Checkbox
+										id={`${assignmentId}-managed-${team.id}`}
+										checked={managedTeamIds.includes(team.id)}
+										disabled={assign.isPending || !!member.user.disabledAt}
+										onCheckedChange={(checked) =>
+											setManagedTeamIds(
+												toggle(managedTeamIds, team.id, checked === true),
+											)
+										}
+									/>
+									{team.name}
+								</label>
+							))}
+						</div>
 						{!overview.teams.length && (
 							<p>
 								{localizeUiText(language, "尚未创建部门", "No departments yet")}
 							</p>
 						)}
 					</FieldSet>
+					<div className="flex flex-wrap items-center gap-3">
+						<Button
+							disabled={
+								!dirty ||
+								assign.isPending ||
+								(!!member.user.disabledAt &&
+									!assignment?.roleIds.some((id) => !roleIds.includes(id)))
+							}
+							onClick={() =>
+								assign.mutate({
+									userId: member.userId,
+									roleIds,
+									teamIds,
+									managedTeamIds,
+									version: assignment?.version ?? 0,
+								})
+							}
+						>
+							{localizeUiText(language, "保存分配", "Save assignments")}
+						</Button>
+						<p role="status" className="text-muted-foreground text-sm">
+							{dirty
+								? localizeUiText(
+										language,
+										"有未保存的修改，保存后生效",
+										"Unsaved changes. Save to apply them.",
+									)
+								: null}
+						</p>
+					</div>
 					<p>
 						{localizeUiText(language, "有效权限", "Effective permissions")}:{" "}
 						{effective.data?.grants.length ?? 0}
@@ -921,24 +966,6 @@ function MemberEditor({
 						refresh={refresh}
 					/>
 					<div className="flex flex-wrap gap-2">
-						<Button
-							disabled={
-								assign.isPending ||
-								(!!member.user.disabledAt &&
-									!assignment?.roleIds.some((id) => !roleIds.includes(id)))
-							}
-							onClick={() =>
-								assign.mutate({
-									userId: member.userId,
-									roleIds,
-									teamIds,
-									managedTeamIds,
-									version: assignment?.version ?? 0,
-								})
-							}
-						>
-							{localizeUiText(language, "保存分配", "Save assignments")}
-						</Button>
 						<Button
 							variant={member.user.disabledAt ? "outline" : "destructive"}
 							disabled={disable.isPending || !mayDisable}
