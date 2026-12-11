@@ -53,6 +53,7 @@ function database(
 	const db = {
 		mailPreference: {
 			findUnique: async () => ({
+				updatedAt: new Date("2027-01-01T00:00:00.000Z"),
 				settings: {
 					defaults: {
 						desktopNewMailNotifications: options.enabled ?? true,

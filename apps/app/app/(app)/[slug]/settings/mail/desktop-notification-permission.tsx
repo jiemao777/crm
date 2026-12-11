@@ -8,42 +8,22 @@ import {
 	FieldTitle,
 } from "@crm/ui/components/field";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import {
+	refreshNotificationPermission,
+	requestNotificationPermission,
+	useNotificationPermission,
+} from "@/lib/notification-permission";
 import { useTRPC } from "@/lib/trpc/client";
 import { localizeUiText } from "@/lib/ui-text";
-
-function status() {
-	return typeof Notification === "undefined" || !window.isSecureContext
-		? "unsupported"
-		: Notification.permission;
-}
-const permissionListeners = new Set<() => void>();
-function refreshPermission() {
-	for (const listener of permissionListeners) listener();
-}
-function subscribe(listener: () => void) {
-	permissionListeners.add(listener);
-	window.addEventListener("focus", listener);
-	document.addEventListener("visibilitychange", listener);
-	return () => {
-		permissionListeners.delete(listener);
-		window.removeEventListener("focus", listener);
-		document.removeEventListener("visibilitychange", listener);
-	};
-}
 
 export function DesktopNotificationPermission() {
 	const { language } = useLanguage();
 	const trpc = useTRPC();
 	const pushKey = useQuery(trpc.mailPush.publicKey.queryOptions());
-	const permission = useSyncExternalStore(
-		subscribe,
-		status,
-		() => "unsupported",
-	);
 	const [busy, setBusy] = useState(false);
-	const current = permission;
+	const current = useNotificationPermission();
 	const zh = language !== "en";
 	const push = Boolean(pushKey.data);
 	return (
@@ -90,13 +70,12 @@ export function DesktopNotificationPermission() {
 					disabled={busy || current === "unsupported"}
 					onClick={() => {
 						if (current !== "default") {
-							refreshPermission();
+							refreshNotificationPermission();
 							return;
 						}
 						setBusy(true);
-						void Notification.requestPermission()
-							.then(refreshPermission)
-							.catch(refreshPermission)
+						void requestNotificationPermission()
+							.catch(() => undefined)
 							.finally(() => setBusy(false));
 					}}
 				>

@@ -1,4 +1,5 @@
 import type { Db } from "@crm/db";
+import { desktopNewMailEnabled } from "@crm/db/mail-preferences";
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { InjectDatabase } from "../database/database.constants";
 import { unreadInboxMessages } from "../mail/mail-unread";
@@ -121,17 +122,20 @@ export class MailPushService {
 	private async desktopNewMailEnabled(userId: string) {
 		const preference = await this.db.mailPreference.findUnique({
 			where: { userId },
-			select: { settings: true },
+			select: { settings: true, updatedAt: true },
 		});
-		const settings = preference?.settings;
+		if (!preference) return desktopNewMailEnabled(undefined, undefined);
+		const settings = preference.settings;
 		if (!settings || typeof settings !== "object" || Array.isArray(settings))
 			return false;
 		const defaults = (settings as { defaults?: unknown }).defaults;
 		if (!defaults || typeof defaults !== "object" || Array.isArray(defaults))
 			return false;
-		return (
-			(defaults as { desktopNewMailNotifications?: unknown })
-				.desktopNewMailNotifications === true
+		const stored = (defaults as { desktopNewMailNotifications?: unknown })
+			.desktopNewMailNotifications;
+		return desktopNewMailEnabled(
+			typeof stored === "boolean" ? stored : undefined,
+			preference.updatedAt,
 		);
 	}
 

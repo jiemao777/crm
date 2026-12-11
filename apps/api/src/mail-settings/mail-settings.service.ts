@@ -2,6 +2,7 @@ import { type Db, Prisma } from "@crm/db";
 import { readableMailMessages } from "@crm/db/mail-access";
 import {
 	defaultMailPreferences,
+	desktopNewMailEnabled,
 	MAIL_COMPOSE_PREFERENCE_KEYS,
 	type MailComposeScenario,
 	type MailPreferenceOverride,
@@ -65,7 +66,7 @@ export class MailSettingsService {
 	) {
 		await this.authorizeScope(client, userId, input.mailboxAccountId);
 		const row = await client.mailPreference.findUnique({ where: { userId } });
-		const store = this.readStore(row?.settings);
+		const store = this.readStore(row);
 		const defaults = await this.readableValues(client, userId, store.defaults);
 		const override = input.mailboxAccountId
 			? (store.accounts[input.mailboxAccountId] ?? {})
@@ -124,9 +125,9 @@ export class MailSettingsService {
 		const checkedAt = new Date();
 		const preference = await this.db.mailPreference.findUnique({
 			where: { userId },
-			select: { settings: true, version: true },
+			select: { settings: true, version: true, updatedAt: true },
 		});
-		const store = this.readStore(preference?.settings);
+		const store = this.readStore(preference);
 		const startedAt = input.startedAt ? new Date(input.startedAt) : checkedAt;
 		const after = input.after ? new Date(input.after) : checkedAt;
 		if (
@@ -436,7 +437,7 @@ export class MailSettingsService {
 			const current = await tx.mailPreference.findUnique({ where: { userId } });
 			this.checkVersion(current?.version ?? null, validated.expectedVersion);
 			await this.validateSelections(tx, userId, validated.settings);
-			const store = this.readStore(current?.settings);
+			const store = this.readStore(current);
 			if (validated.mailboxAccountId) {
 				if (
 					!store.accounts[validated.mailboxAccountId] &&
@@ -481,7 +482,7 @@ export class MailSettingsService {
 			const current = await tx.mailPreference.findUnique({ where: { userId } });
 			this.checkVersion(current?.version ?? null, input.expectedVersion);
 			if (!current) return;
-			const store = this.readStore(current.settings);
+			const store = this.readStore(current);
 			delete store.accounts[input.mailboxAccountId];
 			await tx.mailPreference.update({
 				where: { userId },
@@ -623,15 +624,27 @@ export class MailSettingsService {
 		return { removed: true };
 	}
 
-	private readStore(value: unknown): MailPreferenceStore {
-		if (value == null)
+	private readStore(
+		row: { settings: unknown; updatedAt: Date } | null,
+	): MailPreferenceStore {
+		if (row?.settings == null)
 			return { defaults: defaultMailPreferences(), accounts: {} };
-		const parsed = preferenceStore.safeParse(value);
+		const parsed = preferenceStore.safeParse(row.settings);
 		if (!parsed.success)
 			throw new BadRequestException(
 				"Saved mail preferences are invalid. Contact the workspace administrator.",
 			);
-		return parsed.data;
+		const { defaults, accounts } = parsed.data;
+		return {
+			defaults: {
+				...defaults,
+				desktopNewMailNotifications: desktopNewMailEnabled(
+					defaults.desktopNewMailNotifications,
+					row.updatedAt,
+				),
+			},
+			accounts,
+		};
 	}
 	private async authorizeScope(client: Client, userId: string, id?: string) {
 		await requireWorkspaceRole(client, userId);

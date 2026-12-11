@@ -176,6 +176,7 @@ import { MailFilters } from "./mail-filters";
 import { MailImportDialog } from "./mail-import-dialog";
 import { MailLibraryDialog } from "./mail-library-dialog";
 import { MailListPages, MailSelectionBanner } from "./mail-list-selection";
+import { MailNotificationPrompt } from "./mail-notification-prompt";
 import { MailNotifications } from "./mail-notifications";
 import { MailOrganizationDialog } from "./mail-organization-dialog";
 import type { PendingMailData } from "./mail-pending-list";
@@ -1880,6 +1881,11 @@ export function Mailbox() {
 		>
 			{scope === "mine" && access.can("mail", "read") ? (
 				<MailNotifications key={`${access.permission?.userId}:${language}`} />
+			) : null}
+			{scope === "mine" &&
+			access.can("mail", "read") &&
+			preferences.data?.effective.desktopNewMailNotifications ? (
+				<MailNotificationPrompt />
 			) : null}
 			{anyConnected === false ? null : (
 				<div data-slot="mail-mobile-status" className="lg:hidden">
