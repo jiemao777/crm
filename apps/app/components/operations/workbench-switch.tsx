@@ -20,15 +20,17 @@ function subscribe(notify: () => void) {
 }
 export function OperationsSwitch({
 	userId,
+	email,
 	children,
 }: {
 	userId: string;
+	email: string;
 	children: ReactNode;
 }) {
 	const access = useAccess();
 	const { uiStyle } = useUiStyle();
 	const { language } = useLanguage();
-	const role = operationsAccess("pangoo", access.permission);
+	const role = operationsAccess("pangoo", email, access.permission);
 	const key = `pangoo:operations-workbench:${userId}`;
 	const view = useSyncExternalStore(
 		subscribe,
