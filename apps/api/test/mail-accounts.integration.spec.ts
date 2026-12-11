@@ -496,7 +496,7 @@ suite("account-specific mail permissions, sync and snapshots", () => {
 			"Historical message 9",
 		]);
 		expect(distinctCopies[1]?.message.originalRfcMessageId).toBe(
-			`${namespace}-history-sent-20@example.test`.toLowerCase(),
+			`<${namespace}-history-Sent-20@example.test>`,
 		);
 		expect(
 			await db.emailMessageSync.count({

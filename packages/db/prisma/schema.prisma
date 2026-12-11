@@ -2748,6 +2748,7 @@ model EmailMessage {
 
   rfcMessageId         String             @unique
   originalRfcMessageId String?
+  replyReferences      String?
   syncedByUserId       String?
   gmailMessageId       String?
   zohoMessageId        String?

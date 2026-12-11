@@ -15,6 +15,7 @@ import { mailReturnPath } from "./mail-header-flags";
 import { MailReadReceiptService } from "./mail-read-receipt.service";
 import { mailReceivedAt } from "./mail-received-at";
 import { persistMailReplyReference } from "./mail-reply-reference";
+import { mailThreadRelatives } from "./mail-thread-parent";
 import { WebsiteInquiryCapture } from "./website-inquiry-capture";
 import { completeExternalWebsiteInquiryReply } from "./website-inquiry-external-reply";
 import { websiteForm } from "./website-inquiry-parser";
@@ -26,6 +27,7 @@ export type NormalizedMailMessage = {
 	originalRfcMessageId?: string | null;
 	inReplyTo?: string | null;
 	rootMessageId: string;
+	replyReferences?: string | null;
 	subject: string | null;
 	from: Participant;
 	recipients: {
@@ -376,10 +378,13 @@ export class MailIngestionService implements OnModuleInit {
 			config.legacyFolderIds
 		)
 			return message;
+		const second = Math.floor(message.sentAt.getTime() / 1000) * 1000;
 		const collision = await this.db.emailMessage.findFirst({
 			where: {
 				rfcMessageId: message.rfcMessageId,
-				sentAt: { not: message.sentAt },
+				NOT: {
+					sentAt: { gte: new Date(second), lt: new Date(second + 1000) },
+				},
 				syncs: {
 					some: {
 						userId: config.userId,
@@ -398,7 +403,8 @@ export class MailIngestionService implements OnModuleInit {
 		return {
 			...message,
 			rfcMessageId: `zoho-${digest}@crm.invalid`,
-			originalRfcMessageId: message.rfcMessageId,
+			originalRfcMessageId:
+				message.originalRfcMessageId ?? message.rfcMessageId,
 		};
 	}
 
@@ -483,23 +489,34 @@ export class MailIngestionService implements OnModuleInit {
 			return existingMessage;
 		}
 
-		const existingThread = await this.db.emailThread.findUnique({
-			where: { rootMessageId: message.rootMessageId },
-			select: {
-				messages:
-					config.autoCreate && !inquiry
-						? {
-								where: { websiteInquiry: { isNot: null } },
-								select: { id: true },
-								take: 1,
-							}
-						: false,
-				id: true,
-				companyId: true,
-				contactId: true,
-				activity: { select: { dealId: true } },
-			},
-		});
+		const threadSelect = {
+			messages:
+				config.autoCreate && !inquiry
+					? {
+							where: { websiteInquiry: { isNot: null } },
+							select: { id: true },
+							take: 1,
+						}
+					: false,
+			id: true,
+			companyId: true,
+			contactId: true,
+			activity: { select: { dealId: true } },
+		} as const;
+		const threadWhere = (where: Prisma.EmailThreadWhereUniqueInput) =>
+			this.db.emailThread.findUnique({ where, select: threadSelect });
+		const relatives =
+			inquiry || config.source === "import"
+				? null
+				: await mailThreadRelatives(this.db, config, message);
+		const existingThread =
+			(relatives?.parentThreadId
+				? await threadWhere({ id: relatives.parentThreadId })
+				: null) ??
+			(await threadWhere({ rootMessageId: message.rootMessageId })) ??
+			(relatives?.ancestorThreadId
+				? await threadWhere({ id: relatives.ancestorThreadId })
+				: null);
 		const companyId = existingThread?.companyId ?? null;
 		const contactId = existingThread?.contactId ?? null;
 		let dealId = existingThread?.activity?.dealId ?? null;
@@ -509,7 +526,7 @@ export class MailIngestionService implements OnModuleInit {
 			const repliedTo =
 				message.direction === EmailDirection.OUTBOUND ||
 				(await this.hasOutboundInThread(
-					message.rootMessageId,
+					existingThread?.id,
 					config.mailboxAddress,
 				));
 			allowCreate =
@@ -560,6 +577,7 @@ export class MailIngestionService implements OnModuleInit {
 					threadId: thread.id,
 					rfcMessageId: message.rfcMessageId,
 					originalRfcMessageId: message.originalRfcMessageId,
+					replyReferences: message.replyReferences,
 					inReplyToRfcMessageId: message.inReplyTo
 						? normaliseMessageId(message.inReplyTo)
 						: null,
@@ -757,12 +775,13 @@ export class MailIngestionService implements OnModuleInit {
 	}
 
 	private async hasOutboundInThread(
-		rootMessageId: string,
+		threadId: string | undefined,
 		mailboxAddress: string,
 	): Promise<boolean> {
+		if (!threadId) return false;
 		const found = await this.db.emailMessage.findFirst({
 			where: {
-				thread: { rootMessageId },
+				threadId,
 				fromEmail: mailboxAddress,
 			},
 			select: { id: true },
@@ -800,6 +819,8 @@ export class MailIngestionService implements OnModuleInit {
 			select: {
 				id: true,
 				threadId: true,
+				originalRfcMessageId: true,
+				replyReferences: true,
 				bodyHtml: true,
 				gmailMessageId: true,
 				direction: true,
@@ -819,6 +840,8 @@ export class MailIngestionService implements OnModuleInit {
 		);
 
 		const enrichment: {
+			originalRfcMessageId?: string;
+			replyReferences?: string;
 			bodyHtml?: string;
 			gmailMessageId?: string;
 			zohoMessageId?: string;
@@ -869,6 +892,12 @@ export class MailIngestionService implements OnModuleInit {
 						select: { id: true },
 					})
 				: null;
+		if (!existing.originalRfcMessageId && message.originalRfcMessageId) {
+			enrichment.originalRfcMessageId = message.originalRfcMessageId;
+		}
+		if (!existing.replyReferences && message.replyReferences) {
+			enrichment.replyReferences = message.replyReferences;
+		}
 		if (!existing.bodyHtml && message.bodyHtml) {
 			enrichment.bodyHtml = message.bodyHtml;
 		}

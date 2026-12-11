@@ -1,14 +1,18 @@
 import { describe, expect, it } from "bun:test";
 import {
+	buildReplyReferences,
 	decodeBase64Url,
+	formatHeaderMessageId,
 	type GmailPart,
 	header,
+	messageReplyReferences,
 	normaliseMessageId,
 	plainTextBody,
 	rootMessageId,
 	snippetOf,
 	stripHtml,
 	stripQuotedHistory,
+	type ThreadReferenceNode,
 } from "../src/google/mime";
 
 const encode = (text: string): string =>
@@ -235,5 +239,85 @@ describe("snippetOf", () => {
 
 	it("is null for an empty body", () => {
 		expect(snippetOf("   ")).toBeNull();
+	});
+});
+
+describe("formatHeaderMessageId", () => {
+	it("preserves the original case in angle brackets", () => {
+		for (const value of ["<CAJoMixed@mail.test>", "CAJoMixed@mail.test"])
+			expect(formatHeaderMessageId(value)).toBe("<CAJoMixed@mail.test>");
+	});
+});
+
+describe("messageReplyReferences", () => {
+	it("keeps header order and case, and falls back to In-Reply-To", () => {
+		expect(
+			messageReplyReferences(
+				"<Root@a.test>\r\n <Mid@a.test> <Root@a.test>",
+				"<Mid@a.test>",
+			),
+		).toBe("<Root@a.test> <Mid@a.test>");
+		expect(messageReplyReferences(null, "<Parent@a.test>")).toBe(
+			"<Parent@a.test>",
+		);
+		expect(messageReplyReferences(undefined, null)).toBeNull();
+	});
+});
+
+describe("buildReplyReferences", () => {
+	const node = (
+		id: string,
+		extra: Partial<ThreadReferenceNode> = {},
+	): ThreadReferenceNode => ({
+		id,
+		rfcMessageId: `${id}@mail.test`,
+		originalRfcMessageId: `<${id.toUpperCase()}@mail.test>`,
+		...extra,
+	});
+
+	it("continues the source's own header even when ancestors are not stored", () => {
+		const source = node("c", {
+			replyReferences: "<Root@a.test> <Mid@a.test>",
+		});
+		expect(buildReplyReferences(source, [source])).toBe(
+			"<Root@a.test> <Mid@a.test> <C@mail.test>",
+		);
+	});
+
+	it("follows proven parents and never adds an unrelated earlier message", () => {
+		const unrelated = node("a");
+		const parent = node("b");
+		const source = node("c", { inReplyToRfcMessageId: "b@mail.test" });
+		expect(buildReplyReferences(source, [unrelated, parent, source])).toBe(
+			"<B@mail.test> <C@mail.test>",
+		);
+	});
+
+	it("stops at an ID shared by several messages", () => {
+		const source = node("c", { inReplyToRfcMessageId: "b@mail.test" });
+		const copy = node("d", { originalRfcMessageId: "<B@mail.test>" });
+		expect(buildReplyReferences(source, [node("b"), copy, source])).toBe(
+			"<C@mail.test>",
+		);
+	});
+
+	it("keeps the root and nearest ids when a thread exceeds the cap", () => {
+		const nodes = Array.from({ length: 25 }, (_, i) =>
+			node(`m${i}`, { replyParentId: i > 0 ? `m${i - 1}` : null }),
+		);
+		const source = nodes.at(-1);
+		if (!source) throw new Error("Expected a source");
+		const ids = buildReplyReferences(source, nodes)?.split(" ") ?? [];
+		expect(ids).toHaveLength(20);
+		expect(ids[0]).toBe("<M0@mail.test>");
+		expect(ids[1]).toBe("<M6@mail.test>");
+		expect(ids.at(-1)).toBe("<M24@mail.test>");
+	});
+
+	it("keeps the direct parent when the root would exceed the length limit", () => {
+		const source = node("c", {
+			replyReferences: `<${"r".repeat(3995)}@a.test>`,
+		});
+		expect(buildReplyReferences(source, [source])).toBe("<C@mail.test>");
 	});
 });

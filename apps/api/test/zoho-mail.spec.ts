@@ -388,9 +388,7 @@ describe("Zoho complete MIME ingestion", () => {
 		expect(test.update).toHaveBeenCalledTimes(1);
 		expect(test.requests.length).toBeGreaterThan(1);
 		expect(
-			test.requests.every(
-				(request) => request.maxLength <= SOURCE_CHUNK_BYTES,
-			),
+			test.requests.every((request) => request.maxLength <= SOURCE_CHUNK_BYTES),
 		).toBe(true);
 		let expectedStart = SOURCE_CHUNK_BYTES;
 		for (const request of test.requests) {
@@ -451,9 +449,7 @@ describe("Zoho complete MIME ingestion", () => {
 		expect(test.query()?.size).toBe(true);
 		expect(test.requests.length).toBeLessThan(20);
 		expect(
-			test.requests.every(
-				(request) => request.maxLength <= SOURCE_CHUNK_BYTES,
-			),
+			test.requests.every((request) => request.maxLength <= SOURCE_CHUNK_BYTES),
 		).toBe(true);
 	});
 
@@ -472,5 +468,35 @@ describe("Zoho complete MIME ingestion", () => {
 		expect(test.update).not.toHaveBeenCalled();
 		expect(test.query()?.source.maxLength).toBe(SOURCE_CHUNK_BYTES);
 		expect(test.requests).toHaveLength(0);
+	});
+
+	it("preserves case-sensitive originalRfcMessageId and reply references when parsing IMAP mail", async () => {
+		const raw = Buffer.from(
+			[
+				"From: Buyer <buyer@example.test>",
+				"To: Sales <sales@example.test>",
+				"Subject: Re: Sample decanter",
+				"Date: Fri, 11 Dec 2026 14:59:52 +0000",
+				"Message-ID: <CAkReplyMixedCase02@mail.example.test>",
+				"In-Reply-To: <CAJoParentMixedCase01@mail.example.test>",
+				"References: <Root-01@example.test> <CAJoParentMixedCase01@mail.example.test>",
+				"Content-Type: text/plain; charset=utf-8",
+				"",
+				"Please send the invoice.",
+				"",
+			].join("\r\n"),
+		);
+		const test = harness(raw);
+		await test.run();
+		expect(test.captured).toHaveLength(1);
+		expect(test.captured[0]?.rfcMessageId).toBe(
+			"cakreplymixedcase02@mail.example.test",
+		);
+		expect(test.captured[0]?.originalRfcMessageId).toBe(
+			"<CAkReplyMixedCase02@mail.example.test>",
+		);
+		expect(test.captured[0]?.replyReferences).toBe(
+			"<Root-01@example.test> <CAJoParentMixedCase01@mail.example.test>",
+		);
 	});
 });

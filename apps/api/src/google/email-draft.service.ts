@@ -286,20 +286,7 @@ export class EmailDraftService {
 
 	async save(input: SaveDraftInput, userId: string) {
 		await requireWorkspaceRole(this.db, userId);
-		const sender = input.draftId
-			? await this.findOwned(input.draftId, userId, {
-					senderOwnerId: true,
-					senderAccountId: true,
-				})
-			: null;
-		await this.assertReplyAccess(
-			{
-				...input,
-				senderOwnerId: sender?.senderOwnerId,
-				senderAccountId: sender?.senderAccountId,
-			},
-			userId,
-		);
+		if (!input.draftId) await this.assertReplyAccess(input, userId);
 		const data = {
 			trackingRequested: input.trackingRequested,
 			readReceiptRequested: input.readReceiptRequested,
@@ -307,9 +294,9 @@ export class EmailDraftService {
 			markPending: input.markPending,
 			privateNote:
 				input.privateNote === undefined ? undefined : input.privateNote || null,
-			threadId: input.threadId ?? null,
-			inReplyTo: input.inReplyTo ?? null,
-			references: input.references ?? null,
+			threadId: input.threadId,
+			inReplyTo: input.inReplyTo,
+			references: input.references,
 			to: cleanAddresses(input.to),
 			cc: cleanAddresses(input.cc),
 			bcc: cleanAddresses(input.bcc),
@@ -362,6 +349,15 @@ export class EmailDraftService {
 						data: { ...data, ...body },
 						select: DRAFT_SELECT,
 					});
+					await this.assertReplyAccess(
+						{
+							...row,
+							composeMode: input.composeMode ?? row.composeMode,
+							originMessageId: input.originMessageId ?? row.originMessageId,
+						},
+						userId,
+						tx,
+					);
 					return presentDraft(row);
 				},
 				{ isolationLevel: "ReadCommitted" },
@@ -775,6 +771,7 @@ export class EmailDraftService {
 				sentAt: draft.sentAt ?? new Date(),
 				threadId: draft.threadId,
 				inReplyTo: draft.inReplyTo,
+				references: draft.references,
 				attachments: draft.attachments.map((attachment) => ({
 					filename: attachment.filename,
 					mimeType: attachment.mimeType,

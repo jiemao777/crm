@@ -14,7 +14,11 @@ import { type FetchMessageObject, ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { withAccess } from "../access/access-context";
 import { InjectDatabase } from "../database/database.constants";
-import { normaliseMessageId, stripQuotedHistory } from "../google/mime";
+import {
+	messageReplyReferences,
+	normaliseMessageId,
+	stripQuotedHistory,
+} from "../google/mime";
 import type { Participant } from "../google/participants";
 import {
 	IMAP_GREETING_TIMEOUT_MS,
@@ -907,7 +911,12 @@ export class ZohoMailService {
 		const present = new Set(listed);
 		const occupied = new Set(tracked.map((copy) => copy.uid));
 		const reusedHeaderIds = new Set(
-			tracked.map((copy) => copy.message.originalRfcMessageId),
+			tracked.flatMap(({ message }) => {
+				const original = message.originalRfcMessageId
+					? normaliseMessageId(message.originalRfcMessageId)
+					: null;
+				return original && original !== message.rfcMessageId ? [original] : [];
+			}),
 		);
 		const now = new Date();
 		const returned = tracked.filter(
@@ -936,8 +945,9 @@ export class ZohoMailService {
 			});
 		for (const copy of missing.filter((entry) => entry.providerMissingAt)) {
 			traceStep(trace, "findDuplicate");
-			const headerId =
-				copy.message.originalRfcMessageId ?? copy.message.rfcMessageId;
+			const headerId = (
+				copy.message.originalRfcMessageId ?? copy.message.rfcMessageId
+			).replace(/^<|>$/g, "");
 			const duplicates = await client.search(
 				{ header: { "message-id": headerId } },
 				{ uid: true },
@@ -949,7 +959,7 @@ export class ZohoMailService {
 				)
 				.sort((left, right) => right - left);
 			let replacement = candidates[0];
-			if (replacement && reusedHeaderIds.has(headerId)) {
+			if (replacement && reusedHeaderIds.has(normaliseMessageId(headerId))) {
 				const envelopes = await client.fetchAll(
 					candidates,
 					{ envelope: true },
@@ -1053,7 +1063,9 @@ export class ZohoMailService {
 
 		return {
 			rfcMessageId,
+			originalRfcMessageId: rawMessageId?.trim() || null,
 			rootMessageId: rootId,
+			replyReferences: messageReplyReferences(references, message.inReplyTo),
 			inReplyTo: message.inReplyTo
 				? normaliseMessageId(message.inReplyTo)
 				: null,

@@ -8,6 +8,7 @@ import { ZohoCredentialsService } from "../zoho/zoho-credentials.service";
 import { contentVersion } from "./email-draft.service";
 import { assertMailDraftSourceReadable } from "./mail-draft-access";
 import { assertMailDraftAttachmentSources } from "./mail-draft-attachment-access";
+import { externalReplyIdentity } from "./mail-reply-headers";
 import {
 	compileProviderDraft,
 	newProviderDraftMessageId,
@@ -37,6 +38,8 @@ const accountSelect = {
 	imapPort: true,
 	imapSecure: true,
 	encryptedPassword: true,
+	provider: true,
+	legacyDefault: true,
 } as const;
 
 type Account = Prisma.MailboxAccountGetPayload<{
@@ -359,9 +362,14 @@ export class ProviderDraftSyncService {
 				result.failed++;
 				continue;
 			}
-			const { editorDocument, attachments, ...fields } = imported;
+			const { editorDocument, attachments, inReplyTo, ...fields } = imported;
+			const reply =
+				draft && (draft.inReplyTo || draft.composeMode === "FORWARD")
+					? null
+					: await externalReplyIdentity(tx, account, inReplyTo);
 			const data = {
 				...fields,
+				...reply,
 				editorDocument: editorDocument as Prisma.InputJsonValue,
 			};
 			const saved = draft

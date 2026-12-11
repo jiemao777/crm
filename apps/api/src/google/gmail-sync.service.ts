@@ -33,6 +33,7 @@ import {
 	type GmailHeader,
 	gmailReadReceiptParts,
 	header,
+	messageReplyReferences,
 	normaliseMessageId,
 	plainTextBody,
 	rootMessageId,
@@ -805,10 +806,15 @@ export class GmailSyncService {
 
 		return {
 			rfcMessageId: normaliseMessageId(rawMessageId),
+			originalRfcMessageId: rawMessageId.trim() || null,
 			inReplyTo: header(headers, "in-reply-to")
 				? normaliseMessageId(header(headers, "in-reply-to") ?? "")
 				: null,
 			rootMessageId: rootId,
+			replyReferences: messageReplyReferences(
+				header(headers, "references"),
+				header(headers, "in-reply-to"),
+			),
 			subject: header(headers, "subject"),
 			from,
 			recipients: [...to, ...cc],

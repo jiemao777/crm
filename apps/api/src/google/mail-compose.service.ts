@@ -51,6 +51,7 @@ import {
 import { saveDraftInput } from "./google.contracts";
 import { mailCollisionInput, mailCollisions } from "./mail-collision";
 import { inlineContentId, referencedMailImages } from "./mail-quote-images";
+import { replyHeaders } from "./mail-reply-headers";
 import {
 	prepareQuotationMailAttachment,
 	prepareQuotationPrefill,
@@ -563,20 +564,23 @@ export class MailComposeService {
 						const bcc = defaultRecipients(preferences.defaultBcc);
 						const subject =
 							input.initialMessage?.subject ?? source?.subject ?? "";
+						const reply =
+							source && !forward
+								? await replyHeaders(
+										tx,
+										userId,
+										{ ownerId: senderOwnerId, accountId: senderAccountId },
+										source,
+									)
+								: null;
 						const draft = await tx.emailDraft.create({
 							data: {
 								userId,
 								senderAccountId,
 								senderOwnerId: senderOwnerId === userId ? null : senderOwnerId,
 								threadId: source && !forward ? source.threadId : null,
-								inReplyTo:
-									source && !forward
-										? `<${originalMessageId(source).replace(/[<>]/g, "")}>`
-										: null,
-								references:
-									source && !forward
-										? `<${originalMessageId(source).replace(/[<>]/g, "")}>`
-										: null,
+								inReplyTo: reply?.inReplyTo ?? null,
+								references: reply?.references ?? null,
 								originMessageId: source?.id,
 								composeMode: forward ? "FORWARD" : source ? "REPLY" : "NEW",
 								to,
@@ -1044,12 +1048,6 @@ export class MailComposeService {
 			},
 		});
 	}
-}
-function originalMessageId(message: {
-	rfcMessageId: string;
-	originalRfcMessageId?: string | null;
-}) {
-	return message.originalRfcMessageId ?? message.rfcMessageId;
 }
 export function quoteTime(date: Date, timeZone: string) {
 	const parts = Object.fromEntries(

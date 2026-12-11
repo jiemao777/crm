@@ -53,7 +53,12 @@ import {
 import { assertMailboxAccount } from "../mail-accounts/mail-account-access";
 import { MailOrganizationService } from "../mail-organization/mail-organization.service";
 import { GoogleMatchService } from "./google-match.service";
-import { normaliseMessageId, snippetOf } from "./mime";
+import {
+	formatHeaderMessageId,
+	messageReplyReferences,
+	normaliseMessageId,
+	snippetOf,
+} from "./mime";
 import { type Participant, recipientsOf } from "./participants";
 import { uniqueIdentityIndex } from "./unique-identity-index";
 
@@ -871,6 +876,7 @@ export class ConversationService {
 			sentAt: Date;
 			threadId?: string | null;
 			inReplyTo?: string | null;
+			references?: string | null;
 			automaticReply?: boolean;
 			attachments?: {
 				filename: string;
@@ -964,6 +970,11 @@ export class ConversationService {
 						data: {
 							threadId: thread.id,
 							rfcMessageId,
+							originalRfcMessageId: formatHeaderMessageId(input.messageId),
+							replyReferences: messageReplyReferences(
+								input.references,
+								input.inReplyTo,
+							),
 							inReplyToRfcMessageId: input.inReplyTo
 								? normaliseMessageId(input.inReplyTo)
 								: null,

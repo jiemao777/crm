@@ -6,8 +6,9 @@ import {
 } from "@crm/db/mail-access";
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
+import { mailIdsByHeader } from "../mail/mail-header-identity";
 import { assertMailboxAccount } from "../mail-accounts/mail-account-access";
-import { normaliseMessageId } from "./mime";
+import { normaliseMessageId, parseReferenceHeaderIds } from "./mime";
 
 export const MAIL_DRAFT_SOURCE_SELECT = {
 	senderOwnerId: true,
@@ -44,6 +45,46 @@ export function readMailDraftSource(
 	return result;
 }
 
+export function mailDraftSourceScope(
+	userId: string,
+	ownerId: string,
+	account: {
+		id: string;
+		email: string;
+		provider: string;
+		legacyDefault: boolean;
+	} | null,
+): Prisma.EmailMessageWhereInput {
+	if (!account)
+		return ownerId === userId
+			? ownMailMessages(userId)
+			: legacyMailboxMessages(ownerId);
+	return {
+		OR: [
+			mailboxAccountMessages(
+				ownerId,
+				account.id,
+				account.legacyDefault
+					? { email: account.email, provider: account.provider }
+					: undefined,
+			),
+			...(ownerId === userId
+				? [
+						{
+							syncs: {
+								some: {
+									userId,
+									source: "crm-distribution",
+									providerDeletedAt: null,
+								},
+							},
+						},
+					]
+				: []),
+		],
+	};
+}
+
 export async function assertMailDraftSourceReadable(
 	client: Db | Prisma.TransactionClient,
 	userId: string,
@@ -73,34 +114,7 @@ export async function assertMailDraftSourceReadable(
 		!input.references
 	)
 		return;
-	const scope = account
-		? {
-				OR: [
-					mailboxAccountMessages(
-						ownerId,
-						account.id,
-						account.legacyDefault
-							? { email: account.email, provider: account.provider }
-							: undefined,
-					),
-					...(ownerId === userId
-						? [
-								{
-									syncs: {
-										some: {
-											userId,
-											source: "crm-distribution",
-											providerDeletedAt: null,
-										},
-									},
-								},
-							]
-						: []),
-				],
-			}
-		: ownerId === userId
-			? ownMailMessages(userId)
-			: legacyMailboxMessages(ownerId);
+	const scope = mailDraftSourceScope(userId, ownerId, account);
 	if (
 		input.originMessageId &&
 		!(await client.emailMessage.count({
@@ -115,44 +129,41 @@ export async function assertMailDraftSourceReadable(
 		}))
 	)
 		throw new NotFoundException("This thread is not in your mailbox.");
-	const ids = [
-		...new Set(
-			[input.inReplyTo, ...(input.references?.match(/<[^>]+>/g) ?? [])]
-				.filter((value): value is string => !!value)
-				.map(normaliseMessageId),
-		),
-	];
-	if (ids.length) {
-		const variants = ids.flatMap((id) => [id, `<${id}>`]);
-		const messages = await client.emailMessage.findMany({
-			where: {
-				AND: [
-					scope,
-					{
-						OR: [
-							{ rfcMessageId: { in: variants } },
-							{ originalRfcMessageId: { in: variants } },
+	const references = parseReferenceHeaderIds(input.references);
+	const direct = input.inReplyTo
+		? normaliseMessageId(input.inReplyTo)
+		: references.at(-1);
+	if (!direct) return;
+	const stored = await mailIdsByHeader(client, [direct, ...references]);
+	const messages = await client.emailMessage.findMany({
+		where: {
+			AND: [
+				scope,
+				{
+					id: {
+						in: [
+							...[...stored.values()].flat(),
+							...(input.originMessageId ? [input.originMessageId] : []),
 						],
 					},
-				],
-			},
-			select: { rfcMessageId: true, originalRfcMessageId: true },
-		});
-		if (
-			ids.some(
-				(id) =>
-					!messages.some(
-						(message) =>
-							normaliseMessageId(message.rfcMessageId) === id ||
-							(message.originalRfcMessageId != null &&
-								normaliseMessageId(message.originalRfcMessageId) === id),
-					),
-			)
-		)
-			throw new NotFoundException(
-				"The referenced mail is not in your mailbox.",
-			);
-	}
+				},
+			],
+		},
+		select: { id: true, replyReferences: true },
+	});
+	const readable = new Set(messages.map((message) => message.id));
+	const inMailbox = (headerId: string) =>
+		(stored.get(headerId) ?? []).some((id) => readable.has(id));
+	const inherited = new Set(
+		messages.flatMap((message) =>
+			parseReferenceHeaderIds(message.replyReferences),
+		),
+	);
+	if (
+		!inMailbox(direct) ||
+		references.some((id) => !inMailbox(id) && !inherited.has(id))
+	)
+		throw new NotFoundException("The referenced mail is not in your mailbox.");
 }
 
 export async function mailDraftSourceReadable(

@@ -25,7 +25,7 @@ export async function bindWebsiteInquiryReply(
 	const match = snapshot.originMessageId
 		? Prisma.sql`i."messageId" = ${snapshot.originMessageId}`
 		: rfc
-			? Prisma.sql`(m."rfcMessageId" IN (${rfc},${`<${rfc}>`}) OR m."originalRfcMessageId" IN (${rfc},${`<${rfc}>`}))
+			? Prisma.sql`("mail_normalize_message_id"(m."rfcMessageId") = ${rfc} OR "mail_normalize_message_id"(m."originalRfcMessageId") = ${rfc})
 				AND (${snapshot.threadId}::text IS NULL OR m."threadId" = ${snapshot.threadId})`
 			: Prisma.sql`m."threadId" = ${snapshot.threadId}`;
 	const rows = await tx.$queryRaw<LockedInquiry[]>`

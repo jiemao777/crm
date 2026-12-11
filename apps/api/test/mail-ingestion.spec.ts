@@ -39,6 +39,7 @@ function ingestionDb(
 	let messageLookups = 0;
 	const fixture = {
 		$executeRaw: async () => 1,
+		$queryRaw: async () => [],
 		mailCopyDeletion: {
 			findUnique: async () => null,
 			deleteMany: async () => ({ count: 0 }),
@@ -90,6 +91,7 @@ function ingestionDb(
 				};
 			},
 			findFirst: async () => null,
+			findMany: async () => [],
 			updateMany: async () => ({ count: 0 }),
 			create: async (args: { data: Record<string, unknown> }) => {
 				state.messageCreate = args.data;
@@ -717,6 +719,38 @@ describe("mailbox ingestion", () => {
 		expect(state.activityCreate).toMatchObject({
 			companyId: "company-1",
 			dealId: null,
+		});
+	});
+
+	it("backfills originalRfcMessageId when merging an existing message", async () => {
+		const state: IngestionState = {};
+		const db = ingestionDb(state, {
+			id: "existing-1",
+			threadId: "thread-1",
+			bodyHtml: "<p>hello</p>",
+			attachmentCount: 0,
+		});
+		const ingestion = new MailIngestionService(
+			db,
+			new ActivityStampService(db),
+			NOOP_AGENT,
+		);
+		const mailbox = await ingestion.forMailbox({
+			source: "zoho",
+			userId: "member-1",
+			mailboxAddress: "sales@example.test",
+			autoCreate: false,
+		});
+
+		await mailbox.ingest({
+			...message(),
+			originalRfcMessageId: "<Buyer-1@Example.Test>",
+			replyReferences: "<Root@Example.Test>",
+		});
+
+		expect(state.messageUpdate).toMatchObject({
+			originalRfcMessageId: "<Buyer-1@Example.Test>",
+			replyReferences: "<Root@Example.Test>",
 		});
 	});
 });

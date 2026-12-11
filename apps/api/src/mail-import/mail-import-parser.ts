@@ -8,6 +8,7 @@ import { type AddressObject, type ParsedMail, simpleParser } from "mailparser";
 import { PSTFile, PSTFolder, PSTMessage } from "pst-extractor";
 import { Open } from "unzipper";
 import { z } from "zod";
+import { messageReplyReferences } from "../google/mime";
 import type { NormalizedMailMessage } from "../mail/mail-ingestion.service";
 import {
 	MAX_IMPORT_ENTRIES,
@@ -89,6 +90,7 @@ function normalize(
 			? namespaceImportId(userId, parsed.inReplyTo)
 			: null,
 		rootMessageId: namespaceImportId(userId, root),
+		replyReferences: messageReplyReferences(references, parsed.inReplyTo),
 		from,
 		subject: cleanText(parsed.subject),
 		recipients: (["to", "cc", "bcc"] as const).flatMap((kind) =>

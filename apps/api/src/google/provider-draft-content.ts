@@ -168,6 +168,7 @@ export async function readProviderDraft(raw: Buffer) {
 		cc: addresses(mime.cc),
 		bcc: addresses(mime.bcc),
 		subject: (mime.subject ?? "").slice(0, 998),
+		inReplyTo: mime.inReplyTo ?? null,
 		urgent: mime.headers.get("priority") === "high",
 		body: rendered.text,
 		bodyHtml: rendered.html,

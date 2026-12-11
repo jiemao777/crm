@@ -175,6 +175,124 @@ export function normaliseMessageId(value: string): string {
 		.toLowerCase();
 }
 
+export function formatHeaderMessageId(value: string): string | null {
+	const trimmed = value.trim();
+	const bracketed = trimmed.match(/<([^<>\s]+)>/);
+	const candidate = (bracketed?.[1] ?? trimmed.split(/\s+/)[0] ?? "")
+		.replace(/^[<]+/, "")
+		.replace(/[>,;]+$/, "");
+	return candidate ? `<${candidate}>` : null;
+}
+
+export function headerMessageIds(
+	value: string | readonly string[] | null | undefined,
+): string[] {
+	if (!value) return [];
+	const text = typeof value === "string" ? value : value.join(" ");
+	const raw = text.match(/<[^<>\s]+>/g) ?? text.trim().split(/\s+/);
+	return [
+		...new Set(
+			raw.map(formatHeaderMessageId).filter((id): id is string => !!id),
+		),
+	];
+}
+
+export function parseReferenceHeaderIds(
+	value: string | null | undefined,
+): string[] {
+	return [...new Set(headerMessageIds(value).map(normaliseMessageId))];
+}
+
+export type ThreadReferenceNode = {
+	id: string;
+	rfcMessageId: string;
+	originalRfcMessageId?: string | null;
+	replyReferences?: string | null;
+	replyParentId?: string | null;
+	inReplyToRfcMessageId?: string | null;
+};
+
+const MAX_REFERENCES_IDS = 20;
+const MAX_REFERENCES_LENGTH = 4000;
+
+function joinReferences(ids: readonly string[]): string | null {
+	const direct = ids.at(-1);
+	if (!direct) return null;
+	const root = ids[0] ?? direct;
+	let length = direct.length;
+	const fits = (id: string) => length + 1 + id.length <= MAX_REFERENCES_LENGTH;
+	if (ids.length === 1) return direct;
+	const head: string[] = [];
+	if (fits(root)) {
+		head.push(root);
+		length += 1 + root.length;
+	}
+	const tail = [direct];
+	for (let index = ids.length - 2; index >= 1; index -= 1) {
+		const id = ids[index];
+		if (!id || head.length + tail.length >= MAX_REFERENCES_IDS || !fits(id))
+			break;
+		tail.unshift(id);
+		length += 1 + id.length;
+	}
+	return [...head, ...tail].join(" ");
+}
+
+export function messageReplyReferences(
+	references: string | readonly string[] | null | undefined,
+	inReplyTo: string | null | undefined,
+): string | null {
+	const ancestors = headerMessageIds(references);
+	return joinReferences(
+		ancestors.length ? ancestors : headerMessageIds(inReplyTo).slice(0, 1),
+	);
+}
+
+export function buildReplyReferences(
+	source: ThreadReferenceNode,
+	threadMessages: readonly ThreadReferenceNode[],
+): string | null {
+	const byId = new Map<string, ThreadReferenceNode>();
+	const byRfc = new Map<string, ThreadReferenceNode | null>();
+	for (const message of threadMessages) {
+		byId.set(message.id, message);
+		for (const key of new Set(
+			[message.rfcMessageId, message.originalRfcMessageId]
+				.filter((id): id is string => !!id)
+				.map(normaliseMessageId),
+		))
+			byRfc.set(key, byRfc.has(key) ? null : message);
+	}
+
+	let chain: string[] = [];
+	const visited = new Set<string>();
+	let current: ThreadReferenceNode | null | undefined = source;
+	while (current && !visited.has(current.id)) {
+		const node: ThreadReferenceNode = current;
+		visited.add(node.id);
+		const own = formatHeaderMessageId(
+			node.originalRfcMessageId ?? node.rfcMessageId,
+		);
+		if (own) chain.unshift(own);
+		const ancestors = headerMessageIds(node.replyReferences);
+		if (ancestors.length) {
+			chain = [...ancestors, ...chain];
+			break;
+		}
+		current =
+			(node.replyParentId ? byId.get(node.replyParentId) : undefined) ??
+			(node.inReplyToRfcMessageId
+				? byRfc.get(normaliseMessageId(node.inReplyToRfcMessageId))
+				: undefined);
+	}
+	const direct = chain.at(-1);
+	if (!direct) return null;
+	return joinReferences([
+		...new Set(chain.filter((id) => id !== direct)),
+		direct,
+	]);
+}
+
 export function snippetOf(body: string, limit = 200): string | null {
 	const flat = body.replace(/\s+/g, " ").trim();
 	if (!flat) return null;
