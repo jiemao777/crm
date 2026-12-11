@@ -166,6 +166,8 @@ function useNavigationModel() {
 	const access = useAccess();
 	const capabilities = usePdfCapabilities();
 	const workspaceUrl = useWorkspaceUrl();
+	const trpc = useTRPC();
+	const workspace = useQuery(trpc.workspace.get.queryOptions());
 	const isAdmin = ["owner", "admin"].includes(
 		access.permission?.systemRole ?? "",
 	);
@@ -190,8 +192,7 @@ function useNavigationModel() {
 			access.can("product", "read"),
 			access.can("company", "read") || access.can("customer_pool", "read"),
 		).map((entry) => ({ href: entry.href, label: t(entry.title) })),
-		"nav.suppliers": supplierNavigation().map((entry) => ({
-			group: entry.group ? t(entry.group) : undefined,
+		"nav.suppliers": supplierNavigation(workspace.data?.menuItems).map((entry) => ({
 			href: entry.href,
 			label: t(entry.title),
 		})),

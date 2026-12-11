@@ -87,18 +87,29 @@ describe("primary rail", () => {
 		]);
 	});
 
-	test("shows every supplier-side entry; pages enforce their own read grants", () => {
-		expect(supplierNavigation().map(({ href }) => href)).toEqual([
+	test("supplier menu hides optional entries until an admin enables them", () => {
+		expect(supplierNavigation()).toEqual([
+			{ href: "/suppliers", title: "nav.supplierList" },
+			{ href: "/logistics", title: "nav.logistics" },
+			{ href: "/payment-requests", title: "nav.paymentRequests" },
+		]);
+		expect(supplierNavigation(["shipments"]).map(({ href }) => href)).toEqual([
 			"/suppliers",
+			"/shipments",
 			"/logistics",
+			"/payment-requests",
+		]);
+		expect(
+			supplierNavigation(["payables", "purchaseOrders", "shipments"]).map(
+				({ href }) => href,
+			),
+		).toEqual([
+			"/suppliers",
 			"/purchase-orders",
 			"/shipments",
+			"/logistics",
 			"/payment-requests",
 			"/finance/payables",
-		]);
-		expect(supplierNavigation().map((entry) => entry.group)).toEqual([
-			...Array(4).fill("nav.procurementDelivery"),
-			...Array(2).fill("nav.partnerFinance"),
 		]);
 		for (const path of [
 			"/suppliers",

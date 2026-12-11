@@ -52,6 +52,31 @@ export function markOnboarded(metadata: string | null, at: Date): string {
 	);
 }
 
+export const OPTIONAL_MENU_ITEMS = [
+	"purchaseOrders",
+	"shipments",
+	"payables",
+] as const;
+
+export type OptionalMenuItem = (typeof OPTIONAL_MENU_ITEMS)[number];
+
+export function readMenuItems(metadata: string | null): OptionalMenuItem[] {
+	const stored = readMetadata(metadata).menuItems;
+	if (!Array.isArray(stored)) return [];
+
+	return OPTIONAL_MENU_ITEMS.filter((item) => stored.includes(item));
+}
+
+export function writeMenuItems(
+	metadata: string | null,
+	items: readonly OptionalMenuItem[],
+): string {
+	return JSON.stringify({
+		...readMetadata(metadata),
+		menuItems: OPTIONAL_MENU_ITEMS.filter((item) => items.includes(item)),
+	});
+}
+
 function readMetadata(metadata: string | null): Record<string, unknown> {
 	if (!metadata) return {};
 

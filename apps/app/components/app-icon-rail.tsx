@@ -29,6 +29,7 @@ import {
 } from "@crm/ui/components/workspace-rail-menu";
 import { FilePenLine } from "lucide-react";
 import { usePdfCapabilities } from "@/components/pdf-editor/pdf-tool-client";
+import { useQuery } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ComponentType, Fragment } from "react";
 import { IntentLink as Link } from "@/components/intent-link";
@@ -44,6 +45,7 @@ import {
 	supplierNavigation,
 	websiteInquiryNavigation,
 } from "@/lib/main-navigation";
+import { useTRPC } from "@/lib/trpc/client";
 import { localizeUiText } from "@/lib/ui-text";
 import { useAccess } from "@/lib/use-access";
 import { useWorkspaceUrl } from "@/lib/use-workspace-url";
@@ -127,6 +129,8 @@ export function AppIconRail() {
 	const access = useAccess();
 	const capabilities = usePdfCapabilities();
 	const workspaceUrl = useWorkspaceUrl();
+	const trpc = useTRPC();
+	const workspace = useQuery(trpc.workspace.get.queryOptions());
 	const { open, setOpen } = useMobileNav();
 	const isAdmin = ["owner", "admin"].includes(
 		access.permission?.systemRole ?? "",
@@ -155,11 +159,7 @@ export function AppIconRail() {
 			href: entry.href,
 			label: t(entry.title),
 		})),
-		"nav.suppliers": supplierNavigation().map((entry, index, entries) => ({
-			group:
-				entry.group && entry.group !== entries[index - 1]?.group
-					? t(entry.group)
-					: undefined,
+		"nav.suppliers": supplierNavigation(workspace.data?.menuItems).map((entry) => ({
 			href: entry.href,
 			label: t(entry.title),
 		})),

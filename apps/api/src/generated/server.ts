@@ -117,7 +117,7 @@ import { setWorkspaceAiInput, setPdfOcrModeInput, saveMailTranslationInput, agen
 import { shipmentListInput, shipmentDetailInput, shipmentOptionsInput, shipmentSaveInput, shipmentTransitionInput, logisticsListInput, logisticsDetailInput, logisticsSaveBankInput, logisticsRemoveBankInput, logisticsBankNumberInput, logisticsSaveInput, logisticsDeleteInput } from "../shipments/shipments.contracts";
 import { ssoProviderListInput, registerSsoProviderInput, deleteSsoProviderInput } from "../sso/sso.contracts";
 import { supplierListInput, supplierDetailInput, supplierSaveInput, supplierDeleteInput, supplierContactInput, supplierChildDeleteInput, supplierBankInput, supplierAccountNumberInput, supplierQuoteInput, supplierQuoteListInput, supplierComparisonInput } from "../suppliers/suppliers.contracts";
-import { memberListInput, updateWorkspaceInput, setExternalAccessInput, setMemberRoleInput } from "../workspace/workspace.contracts";
+import { memberListInput, updateWorkspaceInput, setExternalAccessInput, setMenuItemsInput, setMemberRoleInput } from "../workspace/workspace.contracts";
 import type { AccessRouter } from "../access/access.router";
 import type { ApproverRestrictionsRouter } from "../access/approver-restrictions.router";
 import type { WorkflowRulesRouter } from "../access/workflow-rules.router";
@@ -2398,6 +2398,9 @@ const appRouter = t.router({
     setExternalAccess: publicProcedure
       .input(setExternalAccessInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkspaceRouter["setExternalAccess"]>>),
+    setMenuItems: publicProcedure
+      .input(setMenuItemsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkspaceRouter["setMenuItems"]>>),
     setMemberRole: publicProcedure
       .input(setMemberRoleInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkspaceRouter["setMemberRole"]>>)

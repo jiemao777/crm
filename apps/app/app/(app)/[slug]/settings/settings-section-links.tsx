@@ -37,6 +37,10 @@ export function SettingsSectionLinks({
 				page === "general"
 					? [
 							{ id: "settings-workspace", label: t("settings.workspace") },
+							{
+								id: "settings-menu",
+								label: localizeUiText(language, "菜单显示", "Menu items"),
+							},
 							...(showServiceSettings
 								? [
 										{ id: "settings-ai", label: t("settings.workspaceAi") },

@@ -184,6 +184,7 @@ const auditLabels: Record<string, string> = {
 	"member.systemRole": "调整系统角色",
 	"mailbox.share": "共享邮箱",
 	"mailbox.revoke": "撤销邮箱共享",
+	"workspace.menu": "调整菜单显示",
 };
 
 const scopes = {

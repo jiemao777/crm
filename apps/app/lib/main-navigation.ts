@@ -1,4 +1,5 @@
 import type { AccessAction, AccessResource } from "@crm/db/access-policy";
+import type { OptionalMenuItem } from "@crm/db/workspace";
 import {
 	type CustomerSettingsTab,
 	customerSettingsPath,
@@ -172,39 +173,27 @@ export function dealsNavigation(
 	];
 }
 
-export function supplierNavigation(): RailMenuEntry[] {
-	return [
-		{
-			href: "/suppliers",
-			title: "nav.supplierList",
-			group: "nav.procurementDelivery",
-		},
-		{
-			href: "/logistics",
-			title: "nav.logistics",
-			group: "nav.procurementDelivery",
-		},
-		{
-			href: "/purchase-orders",
-			title: "nav.purchaseOrders",
-			group: "nav.procurementDelivery",
-		},
-		{
-			href: "/shipments",
-			title: "nav.shipments",
-			group: "nav.procurementDelivery",
-		},
-		{
-			href: "/payment-requests",
-			title: "nav.paymentRequests",
-			group: "nav.partnerFinance",
-		},
-		{
-			href: "/finance/payables",
-			title: "nav.payables",
-			group: "nav.partnerFinance",
-		},
-	];
+const SUPPLIER_ENTRIES: ReadonlyArray<
+	RailMenuEntry & { optional?: OptionalMenuItem }
+> = [
+	{ href: "/suppliers", title: "nav.supplierList" },
+	{
+		href: "/purchase-orders",
+		title: "nav.purchaseOrders",
+		optional: "purchaseOrders",
+	},
+	{ href: "/shipments", title: "nav.shipments", optional: "shipments" },
+	{ href: "/logistics", title: "nav.logistics" },
+	{ href: "/payment-requests", title: "nav.paymentRequests" },
+	{ href: "/finance/payables", title: "nav.payables", optional: "payables" },
+];
+
+export function supplierNavigation(
+	enabled: readonly OptionalMenuItem[] = [],
+): RailMenuEntry[] {
+	return SUPPLIER_ENTRIES.filter(
+		({ optional }) => !optional || enabled.includes(optional),
+	).map(({ href, title }) => ({ href, title }));
 }
 
 export const administrationGroups = [
