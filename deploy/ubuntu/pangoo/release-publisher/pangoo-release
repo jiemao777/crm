@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Restricted root-owned Pangoo full release publisher for Ubuntu."""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+BASE_DIR = Path("/opt/aicrm-pangoo")
+RELEASES_DIR = BASE_DIR / "releases"
+CURRENT_LINK = BASE_DIR / "current"
+UPLOAD_DIR = Path("/home/baixin/pangoo-releases")
+RUNTIME_PATH = "/opt/aicrm/runtime/node-v24.21.0-linux-x64/bin:/opt/aicrm/runtime/bun-linux-x64:/usr/local/bin:/usr/bin:/bin"
+NODE_BIN = "/opt/aicrm/runtime/node-v24.21.0-linux-x64/bin/node"
+BUN_BIN = "/opt/aicrm/runtime/bun-linux-x64/bun"
+RELEASE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
+TARBALL_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{2,127}\.(?:tar\.gz|tgz)$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+MIN_FREE_BYTES = 25 * 1024 * 1024 * 1024  # 25 GiB
+MAX_USED_PCT = 85.0
+KEEP_RELEASES = 4  # active + 3 previous
+
+
+def fail(message: str, code: int = 1) -> None:
+    print(json.dumps({"ok": False, "error": message}, ensure_ascii=False), file=sys.stderr)
+    sys.exit(code)
+
+
+def disk_stats() -> dict:
+    st = os.statvfs("/")
+    total = st.f_frsize * st.f_blocks
+    avail = st.f_frsize * st.f_bavail
+    used = total - (st.f_frsize * st.f_bfree)
+    used_pct = round((used / total) * 100.0, 1) if total else 100.0
+    return {
+        "totalGiB": round(total / (1024**3), 1),
+        "availGiB": round(avail / (1024**3), 1),
+        "usedPct": used_pct,
+        "availBytes": avail,
+    }
+
+
+def service_state(name: str) -> str:
+    res = subprocess.run(
+        ["/usr/bin/systemctl", "is-active", name],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return (res.stdout or res.stderr).strip()
+
+
+def run_as_cs(cmd: list[str], cwd: Path, extra_env: dict[str, str] | None = None) -> None:
+    env = {
+        "HOME": "/home/cs",
+        "USER": "cs",
+        "LOGNAME": "cs",
+        "PATH": RUNTIME_PATH,
+        "NEXT_TELEMETRY_DISABLED": "1",
+    }
+    if extra_env:
+        env.update(extra_env)
+    res = subprocess.run(
+        ["/usr/sbin/runuser", "-u", "cs", "--", *cmd],
+        cwd=str(cwd),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        tail = (res.stderr or res.stdout or "")[-2000:]
+        fail(f"Command {' '.join(cmd)} failed (exit {res.returncode}): {tail}")
+
+
+def atomic_switch_current(target: Path) -> None:
+    tmp_link = BASE_DIR / f".current-next-{os.getpid()}"
+    if tmp_link.exists() or tmp_link.is_symlink():
+        tmp_link.unlink()
+    os.symlink(str(target), str(tmp_link))
+    os.replace(str(tmp_link), str(CURRENT_LINK))
+
+
+def wait_http(url: str, allowed_codes: set[int], timeout_s: int = 60) -> int:
+    deadline = time.time() + timeout_s
+    last_err = ""
+    while time.time() < deadline:
+        try:
+            req = urllib.request.Request(url, method="GET")
+            class NoRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    return None
+            opener = urllib.request.build_opener(NoRedirect())
+            with opener.open(req, timeout=5) as resp:
+                if resp.status in allowed_codes:
+                    return resp.status
+                last_err = f"HTTP {resp.status}"
+        except urllib.error.HTTPError as err:
+            if err.code in allowed_codes:
+                return err.code
+            last_err = f"HTTP {err.code}"
+        except Exception as err:
+            last_err = str(err)
+        time.sleep(1.5)
+    raise RuntimeError(f"Health check failed for {url}: {last_err}")
+
+
+def restart_and_verify(restart_agent: bool) -> dict:
+    services = ["aicrm-pangoo-api.service", "aicrm-pangoo-app.service"]
+    if restart_agent:
+        services.append("aicrm-pangoo-agent.service")
+    for svc in services:
+        res = subprocess.run(["/usr/bin/systemctl", "restart", svc], capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            raise RuntimeError(f"systemctl restart {svc} failed: {(res.stderr or res.stdout).strip()}")
+    api_code = wait_http("http://127.0.0.1:3301/health", {200}, timeout_s=90)
+    app_code = wait_http("http://127.0.0.1:3310/pangoo", {200, 307, 302}, timeout_s=90)
+    return {"apiHealth": api_code, "appHealth": app_code}
+
+
+def safe_extract(tar_path: Path, dest: Path) -> None:
+    dest_resolved = dest.resolve()
+    with tarfile.open(tar_path, "r:gz") as tf:
+        for member in tf.getmembers():
+            member_path = (dest / member.name).resolve()
+            if not str(member_path).startswith(str(dest_resolved) + os.sep) and member_path != dest_resolved:
+                fail(f"Unsafe tar member path: {member.name}")
+            if member.issym() or member.islnk():
+                link_target = (member_path.parent / member.linkname).resolve()
+                if not str(link_target).startswith(str(dest_resolved) + os.sep) and link_target != dest_resolved:
+                    fail(f"Unsafe tar symlink: {member.name} -> {member.linkname}")
+        tf.extractall(path=dest)
+
+
+def prune_old_releases(active_target: Path) -> list[str]:
+    entries = [p for p in RELEASES_DIR.iterdir() if p.is_dir() and not p.is_symlink()]
+    entries.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    kept = set()
+    kept.add(active_target.resolve())
+    for p in entries:
+        if len(kept) >= KEEP_RELEASES:
+            break
+        kept.add(p.resolve())
+    removed: list[str] = []
+    for p in entries:
+        if p.resolve() not in kept:
+            shutil.rmtree(p, ignore_errors=True)
+            removed.append(p.name)
+    return removed
+
+
+def handle_status() -> None:
+    current = str(CURRENT_LINK.resolve()) if CURRENT_LINK.exists() else None
+    releases = sorted(
+        [p.name for p in RELEASES_DIR.iterdir() if p.is_dir()],
+        key=lambda n: (RELEASES_DIR / n).stat().st_mtime,
+        reverse=True,
+    )
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "current": current,
+                "releases": releases,
+                "disk": disk_stats(),
+                "services": {
+                    "api": service_state("aicrm-pangoo-api.service"),
+                    "app": service_state("aicrm-pangoo-app.service"),
+                    "agent": service_state("aicrm-pangoo-agent.service"),
+                },
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+def handle_publish(req: dict) -> None:
+    release = str(req.get("release", ""))
+    tarball = str(req.get("tarball", ""))
+    expected_sha = str(req.get("sha256", "")).lower()
+    restart_agent = bool(req.get("restartAgent", False))
+
+    if not RELEASE_NAME_RE.match(release):
+        fail("Invalid release name.")
+    if not TARBALL_NAME_RE.match(tarball):
+        fail("Invalid tarball filename.")
+    if not SHA256_RE.match(expected_sha):
+        fail("Invalid sha256.")
+
+    disk = disk_stats()
+    if disk["availBytes"] < MIN_FREE_BYTES or disk["usedPct"] > MAX_USED_PCT:
+        fail(f"Root disk space below safety threshold: {disk['availGiB']} GiB free ({disk['usedPct']}% used).")
+
+    tar_path = (UPLOAD_DIR / tarball).resolve()
+    if tar_path.parent != UPLOAD_DIR.resolve() or not tar_path.is_file():
+        fail("Tarball not found in /home/baixin/pangoo-releases.")
+
+    h = hashlib.sha256()
+    with tar_path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    actual_sha = h.hexdigest()
+    if actual_sha != expected_sha:
+        fail(f"Tarball SHA-256 mismatch: expected {expected_sha}, got {actual_sha}.")
+
+    target_dir = RELEASES_DIR / release
+    if target_dir.exists():
+        fail(f"Release directory already exists: {release}")
+
+    prev_target = CURRENT_LINK.resolve()
+    env_source = prev_target / ".env"
+    if not env_source.is_file():
+        fail("Current release .env is missing.")
+
+    target_dir.mkdir(mode=0o755, parents=False, exist_ok=False)
+    try:
+        safe_extract(tar_path, target_dir)
+        shutil.copy2(env_source, target_dir / ".env")
+        os.chmod(target_dir / ".env", 0o600)
+
+        prev_models = prev_target / "apps" / "agent" / ".models"
+        new_models = target_dir / "apps" / "agent" / ".models"
+        if prev_models.exists() and not new_models.exists():
+            shutil.copytree(prev_models, new_models, symlinks=True)
+
+        subprocess.run(["/usr/bin/chown", "-R", "cs:cs", str(target_dir)], check=True)
+
+        run_as_cs([BUN_BIN, "install", "--frozen-lockfile"], cwd=target_dir)
+        run_as_cs([BUN_BIN, "run", "db:generate"], cwd=target_dir)
+        run_as_cs(
+            [NODE_BIN, "node_modules/next/dist/bin/next", "build"],
+            cwd=target_dir / "apps" / "app",
+            extra_env={
+                "NODE_ENV": "production",
+                "NODE_OPTIONS": "--max-old-space-size=4096",
+                "DATABASE_URL": "postgresql://build:build@127.0.0.1:1/build_only",
+            },
+        )
+        run_as_cs(
+            [NODE_BIN, "node_modules/eve/bin/eve.js", "build"],
+            cwd=target_dir / "apps" / "agent",
+            extra_env={"NODE_ENV": "production", "NODE_OPTIONS": "--max-old-space-size=3072"},
+        )
+
+        # Ensure apps/agent/.eve/.workflow-data always exists in every release
+        # (required by scheduled-backup.sh and recovery/backup.py even when
+        # restart_agent is False).
+        prev_workflow = prev_target / "apps" / "agent" / ".eve" / ".workflow-data"
+        new_workflow = target_dir / "apps" / "agent" / ".eve" / ".workflow-data"
+        new_workflow.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+        if not new_workflow.exists() and not new_workflow.is_symlink():
+            if prev_workflow.is_symlink():
+                try:
+                    resolved = prev_workflow.resolve(strict=True)
+                    if resolved.is_dir() and resolved.is_relative_to(BASE_DIR):
+                        os.symlink(os.readlink(prev_workflow), new_workflow)
+                except OSError:
+                    pass
+            elif prev_workflow.is_dir():
+                shutil.copytree(prev_workflow, new_workflow, symlinks=True)
+            if not new_workflow.exists() and not new_workflow.is_symlink():
+                new_workflow.mkdir(mode=0o700, parents=True, exist_ok=True)
+                os.chmod(new_workflow, 0o700)
+            subprocess.run(["/usr/bin/chown", "-hR", "cs:cs", str(new_workflow)], check=True)
+
+        atomic_switch_current(target_dir)
+        try:
+            health = restart_and_verify(restart_agent)
+        except Exception as err:
+            atomic_switch_current(prev_target)
+            subprocess.run(["/usr/bin/systemctl", "restart", "aicrm-pangoo-api.service", "aicrm-pangoo-app.service"], check=False)
+            if restart_agent:
+                subprocess.run(["/usr/bin/systemctl", "restart", "aicrm-pangoo-agent.service"], check=False)
+            fail(f"Post-switch verification failed and rolled back to {prev_target.name}: {err}")
+
+        try:
+            tar_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        pruned = prune_old_releases(target_dir)
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "release": release,
+                    "previous": prev_target.name,
+                    "health": health,
+                    "prunedReleases": pruned,
+                    "disk": disk_stats(),
+                },
+                ensure_ascii=False,
+            )
+        )
+    except SystemExit:
+        raise
+    except Exception as err:
+        shutil.rmtree(target_dir, ignore_errors=True)
+        fail(str(err))
+
+
+def handle_rollback(req: dict) -> None:
+    release = str(req.get("release", ""))
+    if not RELEASE_NAME_RE.match(release):
+        fail("Invalid release name.")
+    target_dir = RELEASES_DIR / release
+    if not target_dir.is_dir():
+        fail(f"Release not found: {release}")
+    prev_target = CURRENT_LINK.resolve()
+    atomic_switch_current(target_dir)
+    health = restart_and_verify(restart_agent=False)
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "rolledBackFrom": prev_target.name,
+                "current": release,
+                "health": health,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+def main() -> None:
+    if os.geteuid() != 0:
+        fail("Must be executed as root.")
+    if len(sys.argv) > 1 and any(arg != "" for arg in sys.argv[1:]):
+        fail("Arguments are not permitted; pass JSON on stdin.")
+    raw = sys.stdin.read()
+    try:
+        req = json.loads(raw)
+    except Exception:
+        fail("Invalid JSON input.")
+    action = req.get("action")
+    if action == "status":
+        handle_status()
+    elif action == "publish":
+        handle_publish(req)
+    elif action == "rollback":
+        handle_rollback(req)
+    else:
+        fail(f"Unsupported action: {action}")
+
+
+if __name__ == "__main__":
+    main()
