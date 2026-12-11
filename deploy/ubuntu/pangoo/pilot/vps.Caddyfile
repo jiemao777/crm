@@ -6,8 +6,11 @@
 crm.pangoogroup.com {
 	route {
 		import /etc/pangoo-pilot/cloudflare.caddy
+		@dynamic not path /_next/static/*
+		header @dynamic >Cache-Control "private, no-store"
+		@static path /_next/static/*
+		header @static >Cache-Control public private
 		header {
-			>Cache-Control "private, no-store"
 			>Cloudflare-CDN-Cache-Control "no-store"
 			>CDN-Cache-Control "no-store"
 			>X-Content-Type-Options nosniff
