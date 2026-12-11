@@ -123,22 +123,6 @@ export function WorkbenchStatusBar({
 	);
 }
 
-export function WorkbenchStatusChip({
-	className,
-	...props
-}: ComponentProps<"span">) {
-	return (
-		<span
-			data-slot="workbench-status-chip"
-			className={cn(
-				"inline-flex items-center gap-1.5 rounded-sm border border-workbench-card-border bg-card/70 px-2 py-0.5",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
 export function workbenchMetricClass(interactive: boolean) {
 	return cn("flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card p-4 text-left shadow-2xs",
 		interactive && "cursor-pointer hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary");
