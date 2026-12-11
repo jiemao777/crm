@@ -1,5 +1,10 @@
 "use client";
 
+import {
+	partnerDocumentLabel,
+	supplierBusinessCategoryLabel,
+} from "@crm/db/partner-field-options";
+import { PartnerBankNumber } from "@/components/partner-bank-number";
 import { Alert, AlertDescription } from "@crm/ui/components/alert";
 import {
 	AlertDialog,
@@ -59,7 +64,7 @@ type Editor =
 	| { kind: "bank"; row?: Bank };
 type Deletion = { name: string; run: () => Promise<void> };
 
-function SupplierDocumentRow({
+export function SupplierDocumentRow({
 	document,
 	supplierId,
 	canDownload,
@@ -91,7 +96,7 @@ function SupplierDocumentRow({
 				)}
 			</TableCell>
 			<TableCell>
-				{document.documentType === "business_license" ? "营业执照" : "其他附件"}
+				{partnerDocumentLabel(document.documentType)}
 			</TableCell>
 			<TableCell>
 				{canDownload ? (
@@ -115,6 +120,7 @@ const contactFields = [
 	["email", "邮箱"],
 	["phone", "电话"],
 	["mobile", "手机"],
+	["wechat", "微信"],
 	["whatsapp", "WhatsApp"],
 	["fax", "传真"],
 	["isPrimary", "主要联系人", "checkbox"],
@@ -146,55 +152,6 @@ function Details({
 				</div>
 			))}
 		</dl>
-	);
-}
-
-function BankNumber({
-	supplierId,
-	row,
-	canReveal,
-}: {
-	supplierId: string;
-	row: Bank;
-	canReveal: boolean;
-}) {
-	const client = useTRPCClient();
-	const [revealed, setRevealed] = useState<string | null>(null);
-	const [pending, setPending] = useState(false);
-	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<span>{canReveal ? (revealed ?? row.number) : row.number}</span>
-			{canReveal ? (
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={pending}
-					onClick={async () => {
-						if (revealed) {
-							setRevealed(null);
-							return;
-						}
-						setPending(true);
-						try {
-							setRevealed(
-								(
-									await client.suppliers.bankNumber.query({
-										supplierId,
-										id: row.id,
-									})
-								).number,
-							);
-						} catch {
-							toast.error("无法查看完整银行账号");
-						} finally {
-							setPending(false);
-						}
-					}}
-				>
-					{revealed ? "隐藏账号" : "查看完整账号"}
-				</Button>
-			) : null}
-		</div>
 	);
 }
 
@@ -243,8 +200,9 @@ export function SupplierDetail({ id }: { id: string }) {
 			</Alert>
 		);
 	const supplier = query.data;
-	const current = !supplier.legacySource && supplier.canSubmitChanges !== false;
-	const canBank = access.can("supplier_bank_account", "read");
+	const editable = supplier.canSubmitChanges;
+	const current = editable && !supplier.legacySource;
+	const canBank = supplier.canReadBankAccounts;
 	const canContact = access.can("supplier_contact", "read");
 	const canQuotes = access.can("supplier_quote", "read");
 	const canDocuments = access.can("supplier_document", "read");
@@ -260,11 +218,15 @@ export function SupplierDetail({ id }: { id: string }) {
 							{supplierStatusLabel(supplier.status)}
 						</Badge>
 						{supplier.legacySource ? (
-							<Badge variant="secondary">孚盟历史 · 只读</Badge>
+							<Badge variant="secondary">{!supplier.createdById ? "孚盟历史 · 未绑定创建人，只读"
+									: !supplier.reviewsEnabled ? "孚盟历史 · 未启用审核，只读"
+									: !editable ? "孚盟历史 · 仅创建人可提交审核"
+									: access.can("supplier", "update") || access.can("supplier_contact", "update") ? "孚盟历史 · 修改须审核"
+									: "孚盟历史 · 当前角色无修改权限"}</Badge>
 						) : null}
 					</div>
 					<div className="flex flex-wrap gap-2">
-						{current && access.can("supplier", "update") ? (
+						{editable && access.can("supplier", "update") ? (
 							<Button
 								variant="outline"
 								onClick={() => setEditor({ kind: "profile" })}
@@ -313,6 +275,14 @@ export function SupplierDetail({ id }: { id: string }) {
 								<SupplierCreator key="creator" creator={supplier.creator} />,
 							],
 							["简称", supplier.shortName],
+							[
+								"业务类别",
+								supplier.businessCategory
+									? supplierBusinessCategoryLabel(supplier.businessCategory)
+									: null,
+							],
+							["优势", supplier.advantages],
+							["负责业务员", supplier.salesperson?.name ?? "未指派"],
 							["法定名称", supplier.legalName],
 							[
 								"国家或地区",
@@ -365,7 +335,7 @@ export function SupplierDetail({ id }: { id: string }) {
 							</TabsList>
 							{canContact ? (
 								<TabsContent value="contacts" className="flex flex-col gap-3">
-									{current && access.can("supplier_contact", "create") ? (
+									{editable && access.can("supplier_contact", "create") ? (
 										<div>
 											<Button onClick={() => setEditor({ kind: "contact" })}>
 												新增联系人
@@ -384,7 +354,7 @@ export function SupplierDetail({ id }: { id: string }) {
 															{row.isPrimary ? " · 主要联系人" : ""}
 														</h3>
 													</CardTitle>
-													{current && !row.legacySource ? (
+													{editable && (!row.legacySource || supplier.legacySource) ? (
 														<div className="flex gap-2">
 															{access.can("supplier_contact", "update") ? (
 																<Button
@@ -430,6 +400,7 @@ export function SupplierDetail({ id }: { id: string }) {
 															["邮箱", row.email],
 															["电话", row.phone],
 															["手机", row.mobile],
+															["微信", row.wechat],
 															["WhatsApp", row.whatsapp],
 															["传真", row.fax],
 															["备注", row.notes],
@@ -443,7 +414,7 @@ export function SupplierDetail({ id }: { id: string }) {
 							) : null}
 							{canBank ? (
 								<TabsContent value="bank" className="flex flex-col gap-3">
-									{current && access.can("supplier_bank_account", "create") ? (
+									{supplier.canCreateBank ? (
 										<div>
 											<Button onClick={() => setEditor({ kind: "bank" })}>
 												新增银行账户
@@ -462,9 +433,9 @@ export function SupplierDetail({ id }: { id: string }) {
 															{row.isDefault ? " · 默认账户" : ""}
 														</h3>
 													</CardTitle>
-													{current && !row.legacySource ? (
+													{(supplier.canUpdateBank || supplier.canDeleteBank) && (!row.legacySource || supplier.legacySource) ? (
 														<div className="flex gap-2">
-															{access.can("supplier_bank_account", "update") ? (
+															{supplier.canUpdateBank ? (
 																<Button
 																	variant="outline"
 																	onClick={() =>
@@ -474,7 +445,7 @@ export function SupplierDetail({ id }: { id: string }) {
 																	编辑银行账户
 																</Button>
 															) : null}
-															{access.can("supplier_bank_account", "delete") ? (
+															{supplier.canDeleteBank ? (
 																<Button
 																	variant="outline"
 																	onClick={() =>
@@ -508,14 +479,16 @@ export function SupplierDetail({ id }: { id: string }) {
 														rows={[
 															[
 																"银行账号",
-																<BankNumber
+																<PartnerBankNumber
 																	key={row.version}
-																	supplierId={id}
-																	row={row}
-																	canReveal={access.can(
-																		"supplier_bank_account",
-																		"manage",
-																	)}
+																	masked={row.number}
+																	canReveal={supplier.canRevealBankNumber}
+																	reveal={async () =>
+																		(await client.suppliers.bankNumber.query({
+																			supplierId: id,
+																			id: row.id,
+																		})).number
+																	}
 																/>,
 															],
 															["账户名", row.holder],
@@ -534,9 +507,7 @@ export function SupplierDetail({ id }: { id: string }) {
 							) : null}
 							{canQuotes ? (
 								<TabsContent value="quotes" className="flex flex-col gap-3">
-									{current &&
-									access.can("supplier_quote", "create") &&
-									access.can("product", "read") ? (
+									{supplier.canAddQuote ? (
 										<div>
 											<Button onClick={() => setEditor({ kind: "quote" })}>
 												新增报价

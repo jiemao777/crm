@@ -63,9 +63,9 @@ export function CreateAccountCard({
 	const [email, setEmail] = useState("");
 	const [name, setName] = useState("");
 	const [password, setPassword] = useState("");
-	const [roleIds, setRoleIds] = useState<string[]>(
+	const [selectedRoles, setRoleIds] = useState<string[]>(
 		["access-sales", "access-public-reader"].filter((id) =>
-			overview.roles.some((role) => role.id === id),
+			overview.roles.some((role) => role.id === id && !role.hidden),
 		),
 	);
 	const [teamIds, setTeamIds] = useState<string[]>([]);
@@ -94,6 +94,9 @@ export function CreateAccountCard({
 		checked
 			? [...new Set([...values, value])]
 			: values.filter((entry) => entry !== value);
+	const roleIds = selectedRoles.filter((id) =>
+		overview.roles.some((role) => role.id === id && !role.hidden),
+	);
 	const needsRole = !!overview.policy && !roleIds.length;
 	return (
 		<Card variant="settings">
@@ -151,22 +154,24 @@ export function CreateAccountCard({
 							{text("业务角色", "Roles")}
 						</FieldLegend>
 						<div className="flex flex-wrap gap-4">
-							{overview.roles.map((role) => (
-								<label
-									key={role.id}
-									htmlFor={`${id}-role-${role.id}`}
-									className="flex items-center gap-2"
-								>
-									<Checkbox
-										id={`${id}-role-${role.id}`}
-										checked={roleIds.includes(role.id)}
-										onCheckedChange={(checked) =>
-											setRoleIds(toggle(roleIds, role.id, checked === true))
-										}
-									/>
-									{role.name}
-								</label>
-							))}
+							{overview.roles
+								.filter((role) => !role.hidden)
+								.map((role) => (
+									<label
+										key={role.id}
+										htmlFor={`${id}-role-${role.id}`}
+										className="flex items-center gap-2"
+									>
+										<Checkbox
+											id={`${id}-role-${role.id}`}
+											checked={roleIds.includes(role.id)}
+											onCheckedChange={(checked) =>
+												setRoleIds(toggle(roleIds, role.id, checked === true))
+											}
+										/>
+										{role.name}
+									</label>
+								))}
 						</div>
 					</FieldSet>
 					{overview.teams.length ? (

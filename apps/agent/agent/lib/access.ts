@@ -147,26 +147,32 @@ export async function taskAccessAllowed(
 	return true;
 }
 
+type AgentSession = {
+	auth: {
+		current?: {
+			principalType?: string;
+			principalId?: string;
+			attributes?: Record<string, unknown>;
+		} | null;
+	};
+};
+
+export function sessionUserId(session: AgentSession) {
+	const auth = session.auth.current;
+	return typeof auth?.attributes?.userId === "string"
+		? auth.attributes.userId
+		: auth?.principalType === "user"
+			? auth.principalId
+			: undefined;
+}
+
 export async function assertAgentWrite(
-	session: {
-		auth: {
-			current?: {
-				principalType?: string;
-				principalId?: string;
-				attributes?: Record<string, unknown>;
-			} | null;
-		};
-	},
+	session: AgentSession,
 	target: { companyId?: string; contactId?: string; dealId?: string },
 	transaction?: Prisma.TransactionClient,
 ) {
 	const auth = session.auth.current;
-	const userId =
-		typeof auth?.attributes?.userId === "string"
-			? auth.attributes.userId
-			: auth?.principalType === "user"
-				? auth.principalId
-				: undefined;
+	const userId = sessionUserId(session);
 	const taskId =
 		typeof auth?.attributes?.taskId === "string"
 			? auth.attributes.taskId

@@ -339,6 +339,64 @@ test("page attachment and unread totals exclude hidden and personally deleted me
 	]);
 });
 
+test("inline images referenced by the body are not counted as attachments", async () => {
+	const id = "inline-image-counts";
+	const file = (filename: string, contentId?: string) => ({
+		filename,
+		mimeType: "image/png",
+		contentId,
+	});
+	const bodies = [
+		{
+			bodyHtml:
+				'<p>Ünï</p><img src="CID:Logo@Mail"><img src="cid:second@mail">',
+			files: [
+				file("logo.png", "<logo@mail>"),
+				file("second.png", "SECOND@mail"),
+				file("unused.png", "<unused@mail>"),
+				file("quote.pdf"),
+			],
+		},
+		{ bodyHtml: null, files: [file("no-body.png", "<logo@mail>")] },
+	];
+	await db.emailThread.create({
+		data: {
+			id,
+			rootMessageId: `${id}@test.invalid`,
+			firstMessageAt: at,
+			lastMessageAt: new Date(at.getTime() + 1000),
+			messages: {
+				create: bodies.map(({ bodyHtml, files }, index) => ({
+					id: `${id}-${index}`,
+					rfcMessageId: `${id}-${index}@test.invalid`,
+					fromEmail: "sender@test.invalid",
+					recipients: [],
+					subject: id,
+					direction: "INBOUND",
+					syncedByUserId: actor,
+					sentAt: new Date(at.getTime() - index * 1000),
+					bodyHtml,
+					attachments: { create: files },
+				})),
+			},
+		},
+	});
+	const input = {
+		folder: "all",
+		page: 1,
+		limit: 100,
+		q: id,
+		keywordField: "subject" as const,
+	};
+	const aggregate = await readList(input);
+	expect(aggregate.threads[0]?.attachmentCount).toBe(3);
+	expect(
+		aggregate.threads[0]?.latest.attachments.map((row) => row.filename).sort(),
+	).toEqual(["quote.pdf", "unused.png"]);
+	const individual = await readList({ ...input, aggregate: false });
+	expect(individual.threads.map((row) => row.attachmentCount)).toEqual([2, 1]);
+});
+
 afterAll(async () => {
 	await db.$disconnect();
 });

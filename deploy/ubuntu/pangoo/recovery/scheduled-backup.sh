@@ -15,8 +15,16 @@ project=/srv/project-data
 base=/opt/aicrm-pangoo
 key=/etc/pangoo-backup/recovery.key
 tools=/usr/local/lib/pangoo-backup
-test "$(findmnt -nro UUID -M "$target")" = 03b111fb-ba7a-4966-a5eb-70c773c1ed90
-test "$(findmnt -nro UUID -M "$project")" = a380f119-360d-4a9f-8aa9-5199b0664b8b
+target_uuid=$(findmnt -nro UUID -M "$target" || true)
+test "$target_uuid" = 03b111fb-ba7a-4966-a5eb-70c773c1ed90 || {
+  echo "Unexpected backup mount UUID at $target: ${target_uuid:-<unmounted>}" >&2
+  exit 1
+}
+project_uuid=$(findmnt -nro UUID -M "$project" || true)
+test "$project_uuid" = a380f119-360d-4a9f-8aa9-5199b0664b8b || {
+  echo "Unexpected project mount UUID at $project: ${project_uuid:-<unmounted>}" >&2
+  exit 1
+}
 cd "$target"
 exec 9>"$target/.pangoo-backup.lock"
 flock -w 7200 9
@@ -31,10 +39,23 @@ install -d -m 0700 "$store"/{work,weekly,restic-cache,gnupg}
 export TMPDIR=$store/work GNUPGHOME=$store/gnupg
 export RESTIC_REPOSITORY=$store/restic RESTIC_PASSWORD_FILE=$key RESTIC_CACHE_DIR=$store/restic-cache
 gpg_args=(--batch --pinentry-mode loopback --passphrase-file "$key")
-release=$(readlink -e "$base/current")
-workflow=$(readlink -e "$release/apps/agent/.eve/.workflow-data")
-test "$(dirname "$release")" = "$base/releases"
-test -d "$workflow"
+release=$(readlink -e "$base/current") || {
+  echo "Failed to resolve current release symlink: $base/current" >&2
+  exit 1
+}
+test "$(dirname "$release")" = "$base/releases" || {
+  echo "Unexpected current release path: $release" >&2
+  exit 1
+}
+workflow_path="$release/apps/agent/.eve/.workflow-data"
+workflow=$(readlink -e "$workflow_path") || {
+  echo "Missing agent workflow data directory: $workflow_path" >&2
+  exit 1
+}
+test -d "$workflow" || {
+  echo "Agent workflow data path is not a directory: $workflow" >&2
+  exit 1
+}
 
 pg() {
   docker exec aicrm-pangoo-postgres sh -ec 'p=$1; shift; exec nice -n 15 "$p" -U "$POSTGRES_USER" "$@"' sh "$@"

@@ -59,11 +59,11 @@ export type EventPage = {
 	until: string;
 	more: boolean;
 };
+export const OPERATIONS_OWNER_EMAIL = "peter@pangoogroup.com";
 export function operationsAccess(
 	slug: string,
-	permission:
-		| { roles: { id: string }[]; systemRole: string; grants: AccessGrant[] }
-		| undefined,
+	email: string,
+	permission: { roles: { id: string }[]; grants: AccessGrant[] } | undefined,
 ) {
 	const operator =
 		permission?.roles.some((r) => r.id === "access-inquiry-operations") ??
@@ -71,7 +71,7 @@ export function operationsAccess(
 	const eligible =
 		!!permission &&
 		slug === "pangoo" &&
-		(operator || ["owner", "admin"].includes(permission.systemRole)) &&
+		email.trim().toLowerCase() === OPERATIONS_OWNER_EMAIL &&
 		["read", "assign"].every((action) =>
 			grantScopes(
 				permission.grants,

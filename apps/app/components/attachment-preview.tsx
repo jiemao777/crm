@@ -13,6 +13,7 @@ import { cn } from "@crm/ui/lib/utils";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import Image from "next/image";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { attachmentPreviewKind } from "@/lib/attachment-preview-kind";
 import { useLanguage } from "@/lib/i18n";
 import { localizeUiText } from "@/lib/ui-text";
 import type { PdfToolSendKind } from "@crm/db/pdf-tools-contracts";
@@ -59,8 +60,7 @@ export function AttachmentPreview({
 
 	const current = list[activeIndex] ??
 		list[0] ?? { filename, label, mimeType, url };
-	const mime = current.mimeType?.toLowerCase() ?? "";
-	const image = mime.startsWith("image/");
+	const kind = attachmentPreviewKind(current);
 	const previewUrl = `${current.url}?preview=1`;
 	const hasNavigation = list.length > 1;
 	const hasPrev = activeIndex > 0;
@@ -170,8 +170,7 @@ export function AttachmentPreview({
 						</span>
 					) : null}
 					{current.pdfSource &&
-						(mime === "application/pdf" ||
-							/\.pdf$/i.test(current.filename)) && (
+						(kind === "pdf" || /\.pdf$/i.test(current.filename)) && (
 							<SendToPdfTools
 								key={current.pdfSource.documentId}
 								{...current.pdfSource}
@@ -186,7 +185,7 @@ export function AttachmentPreview({
 						</Button>
 					)}
 				</DialogHeader>
-				{image && !imageUnavailable ? (
+				{kind === "image" && !imageUnavailable ? (
 					<div className="grid min-h-32 min-w-0 place-items-center overflow-auto rounded-md bg-muted">
 						<Image
 							key={current.url}
@@ -199,13 +198,13 @@ export function AttachmentPreview({
 							onError={() => setImageUnavailable(true)}
 						/>
 					</div>
-				) : mime === "application/pdf" ? (
+				) : kind === "pdf" ? (
 					<PdfPreview
 						key={current.url}
-						url={previewUrl}
+						url={current.url}
 						filename={current.filename}
 					/>
-				) : mime === "text/plain" ? (
+				) : kind === "text" ? (
 					<iframe
 						key={current.url}
 						title={current.filename}

@@ -1,4 +1,5 @@
 import type { AccessAction, AccessResource } from "@crm/db/access-policy";
+import type { OptionalMenuItem } from "@crm/db/workspace";
 import {
 	type CustomerSettingsTab,
 	customerSettingsPath,
@@ -172,15 +173,27 @@ export function dealsNavigation(
 	];
 }
 
-export function supplierNavigation(): RailMenuEntry[] {
-	return [
-		{ href: "/suppliers", title: "nav.supplierList" },
-		{ href: "/purchase-orders", title: "nav.purchaseOrders" },
-		{ href: "/shipments", title: "nav.shipments" },
-		{ href: "/payment-requests", title: "nav.paymentRequests" },
-		{ href: "/finance/payables", title: "nav.payables" },
-		{ href: "/logistics", title: "nav.logistics" },
-	];
+const SUPPLIER_ENTRIES: ReadonlyArray<
+	RailMenuEntry & { optional?: OptionalMenuItem }
+> = [
+	{ href: "/suppliers", title: "nav.supplierList" },
+	{
+		href: "/purchase-orders",
+		title: "nav.purchaseOrders",
+		optional: "purchaseOrders",
+	},
+	{ href: "/shipments", title: "nav.shipments", optional: "shipments" },
+	{ href: "/logistics", title: "nav.logistics" },
+	{ href: "/payment-requests", title: "nav.paymentRequests" },
+	{ href: "/finance/payables", title: "nav.payables", optional: "payables" },
+];
+
+export function supplierNavigation(
+	enabled: readonly OptionalMenuItem[] = [],
+): RailMenuEntry[] {
+	return SUPPLIER_ENTRIES.filter(
+		({ optional }) => !optional || enabled.includes(optional),
+	).map(({ href, title }) => ({ href, title }));
 }
 
 export const administrationGroups = [

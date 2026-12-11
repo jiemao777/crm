@@ -1,11 +1,11 @@
 import { cn } from "@crm/ui/lib/utils";
 import type { ReactNode } from "react";
 
-export function SettingsContent({ children, width = "form" }: { children: ReactNode; width?: "form" | "full" }) {
+export function SettingsContent({ children, width = "form" }: { children: ReactNode; width?: "form" | "wide" | "full" }) {
 	return (
 		<div
 			data-slot="settings-content"
-			className={cn("flex min-w-0 flex-col gap-6", width === "full" ? "w-full" : "max-w-3xl")}
+			className={cn("flex min-w-0 flex-col gap-6", { form: "max-w-3xl", wide: "w-full max-w-5xl", full: "w-full" }[width])}
 		>
 			{children}
 		</div>

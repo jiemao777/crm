@@ -10,6 +10,7 @@ import {
 	MailEditor,
 	type MailEditorHandle,
 } from "@crm/ui/components/mail-editor";
+import { SettingsContent } from "@crm/ui/components/settings-workspace";
 import { Toaster } from "@crm/ui/components/sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -21,8 +22,10 @@ import { TRPCReactProvider, useTRPC } from "../lib/trpc/client";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing fixture root");
-const language = root.dataset.language === "en" ? "en" : "zh";
-const txt = (zh: string, en: string) => (language === "zh" ? zh : en);
+const requested = root.dataset.language;
+const language =
+	requested === "en" || requested === "zh-Hant" ? requested : "zh";
+const txt = (zh: string, en: string) => (language === "en" ? en : zh);
 const originals: Record<string, MailDocument> = {
 	empty: plainMailDocument(""),
 	existing: plainMailDocument("Existing unformatted draft"),
@@ -174,7 +177,9 @@ function SettingsFixture() {
 			>
 				{txt("刷新夹具查询", "Refresh fixture queries")}
 			</Button>
-			<MailSettings />
+			<SettingsContent width="wide">
+				<MailSettings />
+			</SettingsContent>
 		</FieldGroup>
 	);
 }

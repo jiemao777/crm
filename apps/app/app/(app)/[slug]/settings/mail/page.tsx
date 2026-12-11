@@ -33,7 +33,7 @@ export default async function MailSettingsPage() {
 			</PageShellHeader>
 			<PageShellContent>
 				<HydrateClient>
-					<SettingsContent>
+					<SettingsContent width="wide">
 						<SettingsSection id="settings-mail">
 							<MailSettings />
 						</SettingsSection>

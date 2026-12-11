@@ -76,14 +76,16 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-	const where = { supplier: { code: { startsWith: prefix } } };
+	const where = { supplier: { createdById: owner } };
 	await db.supplierProductPrice.deleteMany({
 		where: { supplierProduct: where },
 	});
 	await db.supplierProduct.deleteMany({ where });
 	await db.supplierContact.deleteMany({ where });
 	await db.supplierBankAccount.deleteMany({ where });
-	await db.supplier.deleteMany({ where: { code: { startsWith: prefix } } });
+	await db.supplier.deleteMany({
+		where: { OR: [{ createdById: owner }, { legacySourceId: prefix }] },
+	});
 	await db.productCatalogEntry.deleteMany({ where: { id: products.id } });
 	await db.accessAudit.deleteMany({
 		where: { actorId: { in: [owner, viewer] } },
@@ -97,12 +99,9 @@ afterAll(async () => {
 
 test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、分页和审计", async () => {
 	const item = await service.save(owner, supplierSaveInput.parse(profile));
-	await expect(
-		service.save(
-			owner,
-			supplierSaveInput.parse({ ...profile, code: `${prefix}-ＡＢＣ` }),
-		),
-	).rejects.toMatchObject({ status: 409 });
+	const created = await service.detail(owner, item.id);
+	expect(created.code).toMatch(/^SUP-\d{6}$/);
+	expect(created.status).toBe("lead");
 	const updated = await service.save(
 		owner,
 		supplierSaveInput.parse({
@@ -110,6 +109,11 @@ test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、
 			id: item.id,
 			version: item.version,
 			status: "deal",
+			advantages: "现货库存",
+			salespersonId: viewer,
+			countryCode: "历史地区",
+			defaultCurrency: "旧币种",
+			incoterm: "历史术语",
 		}),
 	);
 	await expect(service.remove(owner, item)).rejects.toMatchObject({
@@ -157,15 +161,25 @@ test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、
 		}),
 	);
 	const detail = await service.detail(owner, item.id);
+	expect(detail).toMatchObject({
+		advantages: "现货库存",
+		salespersonId: viewer,
+		salesperson: { name: viewer },
+		countryCode: "历史地区",
+		defaultCurrency: "旧币种",
+		incoterm: "历史术语",
+	});
 	expect(detail.contacts[0]?.name).toBe("更新联系人");
 	expect(detail.accounts[0]?.number).not.toBe("1234567890");
 	expect(await service.bankNumber(owner, item.id, bank.id)).toEqual({
 		number: "1234567890",
 	});
-	await expect(
-		service.bankNumber(viewer, item.id, bank.id),
-	).rejects.toMatchObject({ status: 403 });
-	expect((await service.detail(viewer, item.id)).accounts).toEqual([]);
+	expect(await service.bankNumber(viewer, item.id, bank.id)).toEqual({
+		number: "1234567890",
+	});
+	expect((await service.detail(viewer, item.id)).accounts).toMatchObject([
+		{ number: "••••7890" },
+	]);
 	await service.removeContact(owner, {
 		...contactUpdated,
 		supplierId: item.id,
@@ -267,4 +281,70 @@ test("供应商 CRUD、联系人、银行权限、追加报价、历史只读、
 	const audit = await db.accessAudit.findMany({ where: { actorId: owner } });
 	expect(audit.map((row) => row.action)).toContain("supplier.quote.create");
 	expect(JSON.stringify(audit)).not.toContain("1234567890");
+});
+
+test("读取历史供应商可以查看完整账号，停用和撤销读取权限后拒绝", async () => {
+	const record = await db.supplier.create({
+		data: {
+			code: prefix + "-history-bank",
+			normalizedCode: prefix + "-history-bank",
+			name: "历史供应商",
+			legacySource: "FUMENG",
+			legacySourceId: prefix + "-bank",
+			createdByName: viewer,
+			legacyCreatorName: viewer,
+			salespersonId: viewer,
+			accounts: { create: { bankName: "历史银行", number: "1234 0099" } },
+		},
+		include: { accounts: true },
+	});
+	const id = record.accounts[0]!.id;
+	try {
+		expect(await service.detail(viewer, record.id)).toMatchObject({
+			canReadBankAccounts: true,
+			canRevealBankNumber: true,
+			canSubmitChanges: false,
+			accounts: [{ number: "••••0099" }],
+		});
+		expect(await service.bankNumber(viewer, record.id, id)).toEqual({
+			number: "1234 0099",
+		});
+		expect(await service.bankNumber(owner, record.id, id)).toEqual({
+			number: "1234 0099",
+		});
+		await db.supplier.update({
+			where: { id: record.id },
+			data: { createdById: viewer },
+		});
+		expect(await service.detail(viewer, record.id)).toMatchObject({
+			canReadBankAccounts: true,
+			canRevealBankNumber: true,
+			accounts: [{ number: "••••0099" }],
+		});
+		expect(await service.bankNumber(viewer, record.id, id)).toEqual({
+			number: "1234 0099",
+		});
+		await db.user.update({
+			where: { id: viewer },
+			data: { disabledAt: new Date() },
+		});
+		await expect(
+			service.bankNumber(viewer, record.id, id),
+		).rejects.toMatchObject({ status: 403 });
+		await db.user.update({ where: { id: viewer }, data: { disabledAt: null } });
+		await db.accessRole.update({ where: { id: viewer }, data: { grants: [] } });
+		await expect(
+			service.bankNumber(viewer, record.id, id),
+		).rejects.toMatchObject({ status: 403 });
+	} finally {
+		await db.user.update({ where: { id: viewer }, data: { disabledAt: null } });
+		await db.accessRole.update({
+			where: { id: viewer },
+			data: {
+				grants: [{ resource: "supplier", action: "read", scope: "all" }],
+			},
+		});
+		await db.supplierBankAccount.delete({ where: { id } });
+		await db.supplier.delete({ where: { id: record.id } });
+	}
 });

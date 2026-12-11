@@ -146,8 +146,8 @@
 
 	[data-ui-style="lark"]
 		.mail-workspace[data-reading-mode="list"]
-		[data-slot="mail-columns"]:not([data-panel-open="true"]) {
-		grid-template-columns: 200px minmax(0, 1fr);
+		[data-slot="mail-columns"] {
+		--mail-folder-width: 200px;
 	}
 
 	[data-ui-style="lark"]

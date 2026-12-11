@@ -14,6 +14,7 @@ import {
 	memberListInput,
 	setExternalAccessInput,
 	setMemberRoleInput,
+	setMenuItemsInput,
 	updateWorkspaceInput,
 } from "./workspace.contracts";
 import { WorkspaceService } from "./workspace.service";
@@ -52,6 +53,14 @@ export class WorkspaceRouter {
 		@Input() input: z.infer<typeof setExternalAccessInput>,
 	) {
 		return this.workspace.setExternalAccess(ctx.user.id, input);
+	}
+
+	@Mutation({ input: setMenuItemsInput })
+	async setMenuItems(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof setMenuItemsInput>,
+	) {
+		return this.workspace.setMenuItems(ctx.user.id, input);
 	}
 
 	@Mutation({ input: setMemberRoleInput })

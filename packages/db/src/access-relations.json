@@ -1493,6 +1493,16 @@
 		}
 	},
 	"LogisticsCompany": {
+		"createdBy": {
+			"model": "User",
+			"list": false,
+			"optional": true
+		},
+		"documents": {
+			"model": "PartnerAttachment",
+			"list": true,
+			"optional": false
+		},
 		"contacts": {
 			"model": "LogisticsContact",
 			"list": true,
@@ -1756,13 +1766,6 @@
 			"optional": false
 		}
 	},
-	"MailIngestSkip": {
-		"mailboxAccount": {
-			"model": "MailboxAccount",
-			"list": false,
-			"optional": false
-		}
-	},
 	"MailImportJob": {
 		"user": {
 			"model": "User",
@@ -1772,6 +1775,13 @@
 		"entries": {
 			"model": "MailImportEntry",
 			"list": true,
+			"optional": false
+		}
+	},
+	"MailIngestSkip": {
+		"mailboxAccount": {
+			"model": "MailboxAccount",
+			"list": false,
 			"optional": false
 		}
 	},
@@ -2108,7 +2118,25 @@
 			"optional": false
 		}
 	},
+	"PartnerAttachment": {
+		"review": {
+			"model": "PartnerReview",
+			"list": false,
+			"optional": true
+		},
+		"logisticsCompany": {
+			"model": "LogisticsCompany",
+			"list": false,
+			"optional": true
+		}
+	},
+	"PartnerNumber": {},
 	"PartnerReview": {
+		"attachment": {
+			"model": "PartnerAttachment",
+			"list": false,
+			"optional": true
+		},
 		"applicant": {
 			"model": "User",
 			"list": false,
@@ -3097,6 +3125,11 @@
 		}
 	},
 	"Supplier": {
+		"salesperson": {
+			"model": "User",
+			"list": false,
+			"optional": true
+		},
 		"createdBy": {
 			"model": "User",
 			"list": false,
@@ -3314,6 +3347,16 @@
 		},
 		"supplierPaymentAsVoidedBy": {
 			"model": "SupplierPayment",
+			"list": true,
+			"optional": false
+		},
+		"assignedSuppliers": {
+			"model": "Supplier",
+			"list": true,
+			"optional": false
+		},
+		"createdLogisticsCompanies": {
+			"model": "LogisticsCompany",
 			"list": true,
 			"optional": false
 		},

@@ -1,4 +1,9 @@
+import { normalizeLogisticsKind } from "@crm/db/partner-field-options";
 import { z } from "zod";
+import {
+	initialPartnerFields,
+	validateInitialFields,
+} from "../partner-reviews/partner-create.contracts";
 import { listInput } from "../trpc/list-input";
 
 export const shipmentStatuses = [
@@ -128,15 +133,46 @@ export const logisticsListInput = listInput.extend({
 	active: z.boolean().optional(),
 });
 export const logisticsDetailInput = z.object({ id }).strict();
+export const logisticsBankNumberInput = z
+	.object({ logisticsCompanyId: id, id })
+	.strict();
+export const logisticsRemoveBankInput = z
+	.object({ logisticsCompanyId: id, id, version })
+	.strict();
+export const logisticsSaveBankInput = z
+	.object({
+		logisticsCompanyId: id,
+		id: id.optional(),
+		version: version.optional(),
+		bankName: z.string().trim().min(1).max(300),
+		number: z
+			.string()
+			.max(200)
+			.optional()
+			.transform((value) => (value?.trim() ? value : undefined)),
+		accountName: z.string().max(300),
+		branch: optionalText(300),
+		swiftCode: optionalText(40),
+		currency: optionalText(40),
+		notes: optionalText(3000),
+		isDefault: z.boolean().default(false),
+	})
+	.strict()
+	.refine(
+		(v) => Boolean(v.id) === Boolean(v.version),
+		"编辑时必须提交当前记录版本",
+	)
+	.refine((v) => v.id || v.number?.trim(), "新增银行账户时请填写账号");
 export const logisticsSaveInput = z
 	.object({
 		id: id.optional(),
 		version: version.optional(),
-		code: z.string().trim().min(1).max(120),
+		...initialPartnerFields,
+		code: z.string().trim().min(1).max(120).optional(),
 		name: z.string().trim().min(1).max(250),
 		shortName: optionalText(120),
 		englishName: optionalText(250),
-		kind: optionalText(80),
+		kind: z.string().max(80).nullish(),
 		contactPerson: optionalText(150),
 		phone: optionalText(100),
 		fax: optionalText(100),
@@ -149,16 +185,7 @@ export const logisticsSaveInput = z
 		postcode: optionalText(50),
 		taxNumber: optionalText(100),
 		advantages: optionalText(2000),
-		settlementCurrency: z
-			.union([
-				z
-					.string()
-					.trim()
-					.toUpperCase()
-					.regex(/^[A-Z]{3}$/),
-				z.literal(""),
-			])
-			.nullish(),
+		settlementCurrency: optionalText(40),
 		notes: optionalText(4000),
 		active: z.boolean().default(true),
 	})
@@ -170,7 +197,37 @@ export const logisticsSaveInput = z
 				path: ["version"],
 				message: "修改物流公司须提供当前版本",
 			});
-	});
+		if (!value.id) {
+			if (!value.address)
+				context.addIssue({
+					code: "custom",
+					path: ["address"],
+					message: "请填写地址",
+				});
+			if (!value.phone)
+				context.addIssue({
+					code: "custom",
+					path: ["phone"],
+					message: "请填写电话",
+				});
+			if (!value.advantages)
+				context.addIssue({
+					code: "custom",
+					path: ["advantages"],
+					message: "请填写优势",
+				});
+		}
+	})
+	.superRefine(validateInitialFields)
+	.transform((input) => ({
+		...input,
+		code: input.id ? input.code : undefined,
+		kind: input.kind
+			? normalizeLogisticsKind(input.kind)
+			: input.id
+				? input.kind
+				: "other",
+	}));
 export const logisticsDeleteInput = z.object({ id, version }).strict();
 
 export type ShipmentTransition = (typeof shipmentTransitions)[number];

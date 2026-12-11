@@ -598,15 +598,6 @@ html.dark[data-ui-style="lark"][data-color-theme] {
 	gap: 8px;
 }
 
-[data-ui-style="lark"]
-	[data-slot="lark-workbench-intro"]
-	[data-slot="workbench-status-chip"] {
-	border-radius: 999px;
-	background: var(--card);
-	border-color: var(--border);
-	padding: 2px 10px;
-}
-
 @media (min-width: 768px) {
 	[data-ui-style="lark"]
 		[data-slot="page-shell-scroll"][data-surface="workbench"] {

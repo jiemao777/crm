@@ -79,6 +79,8 @@ async function run() {
 		select: {
 			id: true,
 			code: true,
+			legacySource: true,
+			version: true,
 			notes: true,
 			legacyData: true,
 			createdById: true,
@@ -118,6 +120,10 @@ async function run() {
 	let unchanged = 0;
 
 	for (const row of suppliers) {
+		if (row.legacySource && row.version > 1) {
+			unchanged += 1;
+			continue;
+		}
 		const legacyCode = legacyEmployeeCode(row.legacyData);
 		const noteCode = notesEmployeeCode(row.notes);
 		const employeeCode = legacyCode ?? noteCode;
@@ -235,8 +241,11 @@ async function run() {
 		await db.$transaction(
 			async (tx) => {
 				for (const update of updates)
-					await tx.supplier.update({
-						where: { id: update.id },
+					await tx.supplier.updateMany({
+						where: {
+							id: update.id,
+							OR: [{ legacySource: null }, { version: 1 }],
+						},
 						data: update.data,
 					});
 			},

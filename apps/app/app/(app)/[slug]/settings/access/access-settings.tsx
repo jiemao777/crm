@@ -184,6 +184,7 @@ const auditLabels: Record<string, string> = {
 	"member.systemRole": "调整系统角色",
 	"mailbox.share": "共享邮箱",
 	"mailbox.revoke": "撤销邮箱共享",
+	"workspace.menu": "调整菜单显示",
 };
 
 const scopes = {
@@ -566,7 +567,10 @@ export function RoleEditor({
 				>
 					<DialogContent size="wide" scrollable>
 						<DialogHeader>
-							<DialogTitle>{managing?.name} · 管理成员</DialogTitle>
+							<DialogTitle>
+								{managing?.name}
+								{managing?.hidden && "（已隐藏）"} · 管理成员
+							</DialogTitle>
 						</DialogHeader>
 						{managing && (
 							<RoleMembers
@@ -604,6 +608,13 @@ function RoleMembers({
 				onChange={(event) => setSearch(event.target.value)}
 			/>
 			{overview.members
+				.filter(
+					(member) =>
+						!role.hidden ||
+						overview.assignments.some(
+							(a) => a.userId === member.userId && a.roleIds.includes(role.id),
+						),
+				)
 				.filter((member) =>
 					`${member.user.name} ${member.user.email}`
 						.toLowerCase()
@@ -613,6 +624,7 @@ function RoleMembers({
 					<RoleMember
 						key={`${member.userId}:${overview.assignments.find((item) => item.userId === member.userId)?.version ?? 0}`}
 						roleId={role.id}
+						hidden={role.hidden}
 						member={member}
 						assignment={overview.assignments.find(
 							(item) => item.userId === member.userId,
@@ -625,12 +637,14 @@ function RoleMembers({
 }
 
 function RoleMember({
+	hidden,
 	roleId,
 	member,
 	assignment,
 	refresh,
 }: {
 	roleId: string;
+	hidden: boolean;
 	member: Overview["members"][number];
 	assignment: Overview["assignments"][number] | undefined;
 	refresh: () => Promise<unknown>;
@@ -654,7 +668,10 @@ function RoleMember({
 				<Checkbox
 					id={checkboxId}
 					checked={selected}
-					disabled={save.isPending || !!member.user.disabledAt}
+					disabled={
+						save.isPending ||
+						(!!member.user.disabledAt && !(hidden && assigned))
+					}
 					onCheckedChange={(value) => setSelected(value === true)}
 				/>
 				<span>
@@ -665,7 +682,9 @@ function RoleMember({
 			<Button
 				variant="outline"
 				disabled={
-					selected === assigned || save.isPending || !!member.user.disabledAt
+					selected === assigned ||
+					save.isPending ||
+					(!!member.user.disabledAt && !(hidden && assigned))
 				}
 				onClick={() =>
 					save.mutate({
@@ -706,14 +725,32 @@ function MemberEditor({
 	const assignment = overview.assignments.find(
 		(entry) => entry.userId === member.userId,
 	);
-	const [roleIds, setRoleIds] = useState(assignment?.roleIds ?? []);
+	const [selectedRoles, setRoleIds] = useState(assignment?.roleIds ?? []);
+	const assignableRoles = overview.roles.filter(
+		(role) => !role.hidden || assignment?.roleIds.includes(role.id),
+	);
+	const roleIds = selectedRoles.filter((id) =>
+		assignableRoles.some((role) => role.id === id),
+	);
 	const [teamIds, setTeamIds] = useState(assignment?.teamIds ?? []);
 	const [managedTeamIds, setManagedTeamIds] = useState(
 		assignment?.managedTeamIds ?? [],
 	);
+	const changed = (current: string[], saved: string[] = []) =>
+		current.length !== saved.length ||
+		current.some((id) => !saved.includes(id));
+	const dirty =
+		changed(roleIds, assignment?.roleIds) ||
+		changed(teamIds, assignment?.teamIds) ||
+		changed(managedTeamIds, assignment?.managedTeamIds);
 	const assign = useMutation(
 		trpc.access.assign.mutationOptions({
-			onSuccess: refresh,
+			onSuccess: async () => {
+				await refresh();
+				toast.success(
+					localizeUiText(language, "成员分配已保存", "Assignments saved"),
+				);
+			},
 			onError: (error) => toast.error(error.message),
 		}),
 	);
@@ -758,7 +795,7 @@ function MemberEditor({
 							{localizeUiText(language, "业务角色", "Business roles")}
 						</FieldLegend>
 						<div className="flex flex-wrap gap-4">
-							{overview.roles.map((role) => (
+							{assignableRoles.map((role) => (
 								<label
 									key={role.id}
 									htmlFor={`${assignmentId}-role-${role.id}`}
@@ -767,11 +804,13 @@ function MemberEditor({
 									<Checkbox
 										id={`${assignmentId}-role-${role.id}`}
 										checked={roleIds.includes(role.id)}
+										disabled={!!member.user.disabledAt && !role.hidden}
 										onCheckedChange={(checked) =>
 											setRoleIds(toggle(roleIds, role.id, checked === true))
 										}
 									/>
 									{role.name}
+									{role.hidden && "（已隐藏）"}
 								</label>
 							))}
 						</div>
@@ -794,6 +833,7 @@ function MemberEditor({
 									<Checkbox
 										id={`${assignmentId}-team-${team.id}`}
 										checked={teamIds.includes(team.id)}
+										disabled={!!member.user.disabledAt}
 										onCheckedChange={(checked) =>
 											setTeamIds(toggle(teamIds, team.id, checked === true))
 										}
@@ -819,30 +859,63 @@ function MemberEditor({
 								"Supervision alone does not grant customer access. A role must also grant the managed department and descendants scope.",
 							)}
 						</p>
-						{overview.teams.map((team) => (
-							<label
-								key={team.id}
-								htmlFor={`${assignmentId}-managed-${team.id}`}
-							>
-								<Checkbox
-									id={`${assignmentId}-managed-${team.id}`}
-									checked={managedTeamIds.includes(team.id)}
-									disabled={assign.isPending || !!member.user.disabledAt}
-									onCheckedChange={(checked) =>
-										setManagedTeamIds(
-											toggle(managedTeamIds, team.id, checked === true),
-										)
-									}
-								/>
-								{team.name}
-							</label>
-						))}
+						<div className="flex flex-wrap gap-4">
+							{overview.teams.map((team) => (
+								<label
+									key={team.id}
+									htmlFor={`${assignmentId}-managed-${team.id}`}
+									className="flex items-center gap-2"
+								>
+									<Checkbox
+										id={`${assignmentId}-managed-${team.id}`}
+										checked={managedTeamIds.includes(team.id)}
+										disabled={assign.isPending || !!member.user.disabledAt}
+										onCheckedChange={(checked) =>
+											setManagedTeamIds(
+												toggle(managedTeamIds, team.id, checked === true),
+											)
+										}
+									/>
+									{team.name}
+								</label>
+							))}
+						</div>
 						{!overview.teams.length && (
 							<p>
 								{localizeUiText(language, "尚未创建部门", "No departments yet")}
 							</p>
 						)}
 					</FieldSet>
+					<div className="flex flex-wrap items-center gap-3">
+						<Button
+							disabled={
+								!dirty ||
+								assign.isPending ||
+								(!!member.user.disabledAt &&
+									!assignment?.roleIds.some((id) => !roleIds.includes(id)))
+							}
+							onClick={() =>
+								assign.mutate({
+									userId: member.userId,
+									roleIds,
+									teamIds,
+									managedTeamIds,
+									version: assignment?.version ?? 0,
+								})
+							}
+						>
+							{localizeUiText(language, "保存分配", "Save assignments")}
+						</Button>
+						<p role="status" className="text-muted-foreground text-sm">
+							{dirty
+								? localizeUiText(
+										language,
+										"有未保存的修改，保存后生效",
+										"Unsaved changes. Save to apply them.",
+									)
+								: null}
+						</p>
+					</div>
 					<p>
 						{localizeUiText(language, "有效权限", "Effective permissions")}:{" "}
 						{effective.data?.grants.length ?? 0}
@@ -894,20 +967,6 @@ function MemberEditor({
 						refresh={refresh}
 					/>
 					<div className="flex flex-wrap gap-2">
-						<Button
-							disabled={assign.isPending || !!member.user.disabledAt}
-							onClick={() =>
-								assign.mutate({
-									userId: member.userId,
-									roleIds,
-									teamIds,
-									managedTeamIds,
-									version: assignment?.version ?? 0,
-								})
-							}
-						>
-							{localizeUiText(language, "保存分配", "Save assignments")}
-						</Button>
 						<Button
 							variant={member.user.disabledAt ? "outline" : "destructive"}
 							disabled={disable.isPending || !mayDisable}
@@ -1259,9 +1318,12 @@ export function AccessSettings({
 	const [previewRevision, setPreviewRevision] = useState(0);
 	const [email, setEmail] = useState("");
 	const [expandedMembers, setExpandedMembers] = useState<string[]>([]);
-	const [inviteRoleIds, setInviteRoleIds] = useState<string[]>([
+	const [selectedInviteRoles, setInviteRoleIds] = useState<string[]>([
 		"access-sales",
 	]);
+	const inviteRoleIds = selectedInviteRoles.filter((id) =>
+		overview.data?.roles.some((role) => role.id === id && !role.hidden),
+	);
 	const refresh = async () => {
 		setPreviewRevision((current) => current + 1);
 		await queryClient.invalidateQueries({ queryKey: trpc.access.pathKey() });
@@ -1422,26 +1484,28 @@ export function AccessSettings({
 										)}
 									</legend>
 									<div className="flex flex-wrap gap-4">
-										{data.roles.map((role) => (
-											<label
-												key={role.id}
-												htmlFor={`${inviteControlsId}-${role.id}`}
-												className="flex items-center gap-2"
-											>
-												<Checkbox
-													id={`${inviteControlsId}-${role.id}`}
-													checked={inviteRoleIds.includes(role.id)}
-													onCheckedChange={(checked) =>
-														setInviteRoleIds((current) =>
-															checked
-																? [...new Set([...current, role.id])]
-																: current.filter((id) => id !== role.id),
-														)
-													}
-												/>
-												{role.name}
-											</label>
-										))}
+										{data.roles
+											.filter((role) => !role.hidden)
+											.map((role) => (
+												<label
+													key={role.id}
+													htmlFor={`${inviteControlsId}-${role.id}`}
+													className="flex items-center gap-2"
+												>
+													<Checkbox
+														id={`${inviteControlsId}-${role.id}`}
+														checked={inviteRoleIds.includes(role.id)}
+														onCheckedChange={(checked) =>
+															setInviteRoleIds((current) =>
+																checked
+																	? [...new Set([...current, role.id])]
+																	: current.filter((id) => id !== role.id),
+															)
+														}
+													/>
+													{role.name}
+												</label>
+											))}
 									</div>
 								</fieldset>
 								<div>

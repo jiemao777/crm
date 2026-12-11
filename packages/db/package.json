@@ -13,12 +13,14 @@
 		"./customer-monitor-proposals": "./src/customer-monitor-proposals.ts",
 		"./customer-monitor": "./src/customer-monitor.ts",
 		"./contact-display-name": "./src/contact-display-name.ts",
+		"./access-role-lifecycle": "./src/access-role-lifecycle.ts",
 		"./access-policy": "./src/access-policy.ts",
 		"./pdf-tools-contracts": "./src/pdf-tools.contracts.ts",
 		"./pdf-tools-phase3-contracts": "./src/pdf-tools-phase3.contracts.ts",
 		"./access-departments": "./src/access-departments.ts",
 		"./customer-fields": "./src/customer-fields.ts",
 		"./customer-criteria-fields": "./src/customer-criteria-fields.ts",
+		"./partner-field-options": "./src/partner-field-options.ts",
 		"./customer-field-options": "./src/customer-field-options.ts",
 		"./customer-follow-rules": "./src/customer-follow-rules.ts",
 		"./customer-activity-mail": "./src/customer-activity-mail.ts",
@@ -73,6 +75,7 @@
 		"./mail-research": "./src/mail-research.ts",
 		"./customer-field-access": "./src/customer-field-access.ts",
 		"./customer-field-database": "./src/customer-field-database.ts",
+		"./customer-field-permission": "./src/customer-field-permission.ts",
 		"./payment-plan-values": "./src/payment-plan-values.ts"
 	},
 	"scripts": {

@@ -1,5 +1,6 @@
 import { sso } from "@better-auth/sso";
 import { db } from "@crm/db";
+import { lockAssignmentRoles } from "@crm/db/access-role-lifecycle";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -12,6 +13,7 @@ import { env } from "./env";
 import { ensureWorkspaceMembership } from "./organization";
 import { SYNC_SCOPES } from "./scopes";
 import { notifySignedIn } from "./signed-in";
+import { revokeOtherSessions } from "./single-session";
 import {
 	hasSignInAllowList,
 	isWorkspaceEmail,
@@ -59,8 +61,7 @@ export const auth = betterAuth({
 		expiresIn: 60 * 60 * 24 * 7,
 		updateAge: 60 * 60 * 24,
 		cookieCache: {
-			enabled: true,
-			maxAge: 5 * 60,
+			enabled: false,
 		},
 	},
 
@@ -162,8 +163,9 @@ export const auth = betterAuth({
 					const policy = await db.accessPolicy.findUnique({
 						where: { id: "workspace" },
 					});
-					if (policy) {
+					if (policy && workspaceId) {
 						await db.$transaction(async (tx) => {
+							await tx.$queryRaw`SELECT id FROM "accessPolicy" WHERE id = ${workspaceId} FOR UPDATE`;
 							const account = await tx.user.findUniqueOrThrow({
 								where: { id: session.userId },
 								select: { email: true },
@@ -175,11 +177,31 @@ export const auth = betterAuth({
 								invitation &&
 								!invitation.acceptedAt &&
 								invitation.expiresAt > new Date();
+							const existing = await tx.accessMember.findUnique({
+								where: { userId: session.userId },
+								select: { userId: true },
+							});
+							const available = existing
+								? []
+								: (
+										await lockAssignmentRoles(
+											tx,
+											valid ? invitation.roleIds : ["access-sales"],
+										)
+									).filter((role) => !role.hidden);
+							if (
+								!existing &&
+								valid &&
+								available.length !== new Set(invitation.roleIds).size
+							)
+								throw new APIError("FORBIDDEN", {
+									message: "邀请中的角色已隐藏或删除，请联系管理员更新邀请",
+								});
 							await tx.accessMember.upsert({
 								where: { userId: session.userId },
 								create: {
 									userId: session.userId,
-									roleIds: valid ? invitation.roleIds : ["access-sales"],
+									roleIds: available.map((role) => role.id),
 									teamIds: valid ? invitation.teamIds : [],
 								},
 								update: {},
@@ -198,6 +220,7 @@ export const auth = betterAuth({
 				},
 
 				after: async (session) => {
+					await revokeOtherSessions(db, session.userId, session.id);
 					const user = await db.user.findUnique({
 						where: { id: session.userId },
 						select: { id: true, email: true },

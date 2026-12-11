@@ -1,4 +1,5 @@
 import { type Db, Prisma } from "@crm/db";
+import { normalizeLogisticsKind } from "@crm/db/partner-field-options";
 import { grantScopes } from "@crm/db/access-policy";
 import {
 	ConflictException,
@@ -14,8 +15,17 @@ import {
 	canEditPartner,
 	proposePartnerChange,
 } from "../partner-reviews/partner-review";
+import {
+	allocatePartnerCode,
+	applyInitialPartnerFields,
+} from "../partner-reviews/partner-create";
+import { customerDocumentStorageRoot } from "../companies/customer-document-storage";
+import { partnerPolicy } from "../partner-reviews/partner-policy";
+import { maskBankNumber } from "../deals/order-fund-account";
 import { paginate } from "../trpc/list-input";
 import type {
+	logisticsSaveBankInput,
+	logisticsRemoveBankInput,
 	logisticsDeleteInput,
 	logisticsListInput,
 	logisticsSaveInput,
@@ -133,11 +143,13 @@ export class LogisticsService {
 	async detail(userId: string, id: string) {
 		const access = await AccessService.effective(this.db, userId);
 		requireLogistics(access, "read");
-		const canReadAccounts = logisticsPermission(access, "update");
 		const row = await this.db.logisticsCompany.findFirst({
 			where: { id, deletedAt: null },
 			select: {
 				...companyFields,
+				createdById: true,
+				createdBy: { select: { name: true } },
+				documents: { select: { id: true, name: true, documentType: true } },
 				contacts: {
 					orderBy: [{ isPrimary: "desc" }, { name: "asc" }, { id: "asc" }],
 					select: {
@@ -157,13 +169,14 @@ export class LogisticsService {
 					},
 				},
 				bankAccounts: {
-					where: canReadAccounts ? {} : { id: { in: [] } },
 					orderBy: [{ isDefault: "desc" }, { bankName: "asc" }, { id: "asc" }],
 					select: {
 						id: true,
 						bankName: true,
 						accountName: true,
 						accountNo: true,
+						version: true,
+						notes: true,
 						swiftCode: true,
 						branch: true,
 						currency: true,
@@ -173,20 +186,122 @@ export class LogisticsService {
 			},
 		});
 		if (!row) throw new NotFoundException("找不到物流公司");
-		const { contacts, bankAccounts, ...company } = row;
+		const { contacts, bankAccounts, documents, ...company } = row;
 		const editable =
 			!row.legacySource &&
-			(await canEditPartner(this.db, "logistics", id, userId));
+			(await canEditPartner(
+				this.db,
+				"logistics",
+				row,
+				userId,
+				await partnerPolicy(this.db),
+			));
 		return {
 			...presentCompany(company),
+			createdBy: row.createdBy,
+			canRevealBankNumber: true,
+			documents: customerDocumentStorageRoot() ? documents : [],
 			contacts,
 			bankAccounts: bankAccounts.map(({ accountNo, ...account }) => ({
 				...account,
-				maskedAccountNo: `••••${accountNo.slice(-4)}`,
+				maskedAccountNo: maskBankNumber(accountNo),
 			})),
 			canUpdate: editable && logisticsPermission(access, "update"),
 			canDelete: editable && logisticsPermission(access, "delete"),
 		};
+	}
+
+	async bankNumber(userId: string, logisticsCompanyId: string, id: string) {
+		const access = await AccessService.effective(this.db, userId);
+		requireLogistics(access, "read");
+		const account = await this.db.logisticsBankAccount.findFirst({
+			where: {
+				id,
+				logisticsCompanyId,
+				logisticsCompany: { deletedAt: null },
+			},
+			select: { accountNo: true },
+		});
+		if (!account) throw new NotFoundException("物流银行账户不存在");
+		return { number: account.accountNo };
+	}
+
+	saveBank(
+		userId: string,
+		input: z.infer<typeof logisticsSaveBankInput>,
+		reviewTx?: Tx,
+	) {
+		return this.write(
+			async (tx) => {
+				const { id, logisticsCompanyId, version, number, ...fields } = input;
+				const where = {
+					logisticsCompanyId,
+					version,
+					AND: { legacySourceId: null },
+				};
+				if (fields.isDefault)
+					await tx.logisticsBankAccount.updateMany({
+						where: {
+							logisticsCompanyId,
+							isDefault: true,
+							...(id && { id: { not: id } }),
+						},
+						data: { isDefault: false, version: { increment: 1 } },
+					});
+				const select = { id: true, version: true };
+				const row = id
+					? await tx.logisticsBankAccount.update({
+							where: { ...where, id },
+							data: {
+								...fields,
+								accountNo: number || undefined,
+								version: { increment: 1 },
+							},
+							select,
+						})
+					: await tx.logisticsBankAccount.create({
+							data: { ...fields, logisticsCompanyId, accountNo: number! },
+							select,
+						});
+				await tx.accessAudit.create({
+					data: {
+						targetId: row.id,
+						actorId: userId,
+						action: id ? "logistics.bank.update" : "logistics.bank.create",
+						after: { version: row.version },
+					},
+				});
+				return row;
+			},
+			reviewTx,
+			(tx) => proposePartnerChange(tx, userId, "logistics.bank.save", input),
+		);
+	}
+
+	removeBank(
+		userId: string,
+		input: z.infer<typeof logisticsRemoveBankInput>,
+		reviewTx?: Tx,
+	) {
+		return this.write(
+			async (tx) => {
+				const row = await tx.logisticsBankAccount.delete({
+					where: { ...input, AND: { legacySourceId: null } },
+					select: { id: true, version: true },
+				});
+				await tx.accessAudit.create({
+					data: {
+						targetId: row.id,
+						actorId: userId,
+						action: "logistics.bank.delete",
+						before: { version: row.version },
+					},
+				});
+				return row;
+			},
+			reviewTx,
+			(tx) => proposePartnerChange(tx, userId, "logistics.bank.remove", input),
+		);
 	}
 
 	save(userId: string, input: SaveInput, reviewTx?: Tx) {
@@ -197,14 +312,20 @@ export class LogisticsService {
 				const current = input.id
 					? await this.current(tx, input.id, input.version)
 					: null;
+				const code =
+					current?.code ?? (await allocatePartnerCode(tx, "logistics"));
 				const data = {
-					code: input.code,
-					normalizedCode: input.code.normalize("NFKC").trim().toUpperCase(),
+					code,
+					normalizedCode: current?.normalizedCode ?? code,
 					name: input.name,
 					active: input.active,
 					shortName: shipText(input.shortName),
 					englishName: shipText(input.englishName),
-					kind: shipText(input.kind),
+					kind: input.kind
+						? normalizeLogisticsKind(input.kind)
+						: current
+							? null
+							: "other",
 					contactPerson: shipText(input.contactPerson),
 					phone: shipText(input.phone),
 					fax: shipText(input.fax),
@@ -231,7 +352,20 @@ export class LogisticsService {
 							data: { ...data, version: { increment: 1 } },
 							select: companyFields,
 						})
-					: await tx.logisticsCompany.create({ data, select: companyFields });
+					: await tx.logisticsCompany.create({
+							data: { ...data, createdById: userId },
+							select: companyFields,
+						});
+				if (!current)
+					await applyInitialPartnerFields(
+						tx,
+						userId,
+						"logistics",
+						row,
+						input,
+						access.grants,
+						!!reviewTx,
+					);
 				await tx.accessAudit.create({
 					data: {
 						actorId: userId,
@@ -294,6 +428,7 @@ export class LogisticsService {
 			select: {
 				id: true,
 				code: true,
+				normalizedCode: true,
 				active: true,
 				version: true,
 				legacySource: true,

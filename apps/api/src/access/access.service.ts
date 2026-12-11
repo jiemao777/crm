@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { WORKSPACE_ID } from "@crm/auth";
+import { isWorkspaceRole, WORKSPACE_ID } from "@crm/auth";
 import { isWorkspaceEmail } from "@crm/auth/workspace";
 import { type Db, Prisma } from "@crm/db";
 import {
@@ -17,6 +17,12 @@ import {
 	parseGrants,
 	RESOURCE_ACTIONS,
 } from "@crm/db/access-policy";
+import {
+	lockAssignmentRoles,
+	recordRoleDeletion,
+	roleReferences,
+	roleSnapshot,
+} from "@crm/db/access-role-lifecycle";
 import {
 	ordinaryActivityPoolBoundary,
 	recordActionAllowed,
@@ -189,6 +195,9 @@ const shipmentProcedures = {
 	save: { resource: "shipment", actions: ["create", "update"] },
 	transition: { resource: "shipment", actions: ["update"] },
 	logisticsList: { resource: "logistics", actions: [] },
+	logisticsSaveBank: { resource: "logistics", actions: ["update"] },
+	logisticsRemoveBank: { resource: "logistics", actions: ["update"] },
+	logisticsBankNumber: { resource: "logistics", actions: [] },
 	logisticsDetail: { resource: "logistics", actions: [] },
 	logisticsSave: { resource: "logistics", actions: ["create", "update"] },
 	logisticsDelete: { resource: "logistics", actions: ["delete"] },
@@ -210,7 +219,7 @@ const supplierProcedures = {
 		actions: ["create", "update"],
 	},
 	removeBank: { resource: "supplier_bank_account", actions: ["delete"] },
-	bankNumber: { resource: "supplier_bank_account", actions: [] },
+	bankNumber: { resource: "supplier", actions: [] },
 	addQuote: { resource: "supplier_quote", actions: ["create"] },
 	quoteHistory: { resource: "supplier_quote", actions: [] },
 	comparisons: { resource: "supplier_quote", actions: [] },
@@ -609,7 +618,13 @@ export class AccessService {
 			return { userId, grants: effective.grants, scopes: {} };
 		}
 		if (requestAlias === "partnerReviews") {
-			if (path !== (mutation ? "partnerReviews.decide" : "partnerReviews.list"))
+			if (
+				mutation
+					? path !== "partnerReviews.decide"
+					: !["partnerReviews.list", "partnerReviews.formOptions"].includes(
+							path,
+						)
+			)
 				throw new ForbiddenException("没有执行此档案审核操作的权限");
 			return { userId, grants: effective.grants, scopes: {} };
 		}
@@ -666,6 +681,10 @@ export class AccessService {
 				!grantScopes(effective.grants, "supplier", "read").length ||
 				mutation !== rule.actions.length > 0 ||
 				(mutation &&
+					!(
+						rule.resource === "supplier_bank_account" &&
+						grantScopes(effective.grants, "supplier", "update").length
+					) &&
 					!(rule.actions as readonly AccessAction[]).some(
 						(action) =>
 							grantScopes(effective.grants, rule.resource, action).length,
@@ -1282,6 +1301,7 @@ export class AccessService {
 			mutation &&
 			!resource &&
 			alias !== "access" &&
+			alias !== "conversations" &&
 			!grantScopes(effective.grants, "company", "update").length
 		)
 			throw new ForbiddenException("没有执行此操作的权限");
@@ -2191,18 +2211,24 @@ export class AccessService {
 	async initialize(actorId: string) {
 		await requireWorkspaceAdmin(this.db, actorId);
 		await this.db.$transaction(async (tx) => {
+			await tx.$queryRaw`SELECT true AS locked FROM pg_advisory_xact_lock(hashtext('customer-builtin-field-policy'))`;
+			await tx.accessPolicy.createMany({
+				data: [{ id: WORKSPACE_ID }],
+				skipDuplicates: true,
+			});
 			await tx.$queryRaw`SELECT id FROM "accessPolicy" WHERE id = ${WORKSPACE_ID} FOR UPDATE`;
-			for (const role of DEFAULT_ACCESS_ROLES)
+			await requireWorkspaceAdmin(tx, actorId);
+			const policy = await tx.accessPolicy.findUniqueOrThrow({
+				where: { id: WORKSPACE_ID },
+			});
+			for (const role of DEFAULT_ACCESS_ROLES.filter(
+				(row) => !policy.deletedDefaultRoleIds.includes(row.id),
+			))
 				await tx.accessRole.upsert({
 					where: { id: role.id },
 					create: { ...role, grants: role.grants },
 					update: {},
 				});
-			await tx.accessPolicy.upsert({
-				where: { id: WORKSPACE_ID },
-				create: { id: WORKSPACE_ID },
-				update: {},
-			});
 			const members = await tx.member.findMany({
 				where: { organizationId: WORKSPACE_ID },
 				select: { userId: true },
@@ -2255,6 +2281,7 @@ export class AccessService {
 		return this.db.$transaction(async (tx) => {
 			await tx.$queryRaw`SELECT true AS locked FROM pg_advisory_xact_lock(hashtext('customer-builtin-field-policy'))`;
 			await tx.$queryRaw`SELECT id FROM "accessPolicy" WHERE id = ${WORKSPACE_ID} FOR UPDATE`;
+			await requireWorkspaceAdmin(tx, actorId);
 			const before = input.id
 				? await tx.accessRole.findUnique({ where: { id: input.id } })
 				: null;
@@ -2306,6 +2333,67 @@ export class AccessService {
 		});
 	}
 
+	async changeRole(
+		actorId: string,
+		input: { id: string; version: number; hidden?: boolean },
+	) {
+		return this.db.$transaction(async (tx) => {
+			await tx.$queryRaw`SELECT true AS locked FROM pg_advisory_xact_lock(hashtext('customer-builtin-field-policy'))`;
+			await tx.accessPolicy.createMany({
+				data: [{ id: WORKSPACE_ID }],
+				skipDuplicates: true,
+			});
+			await tx.$queryRaw`SELECT id FROM "accessPolicy" WHERE id = ${WORKSPACE_ID} FOR UPDATE`;
+			await tx.$queryRaw`SELECT id FROM "member" WHERE "organizationId" = ${WORKSPACE_ID} AND "userId" = ${actorId} FOR SHARE`;
+			await requireWorkspaceAdmin(tx, actorId);
+			await tx.$queryRaw`SELECT id FROM "accessRole" WHERE id = ${input.id} FOR UPDATE`;
+			const role = await tx.accessRole.findUnique({
+				where: { id: input.id },
+				include: { fieldPolicy: true },
+			});
+			if (!role) throw new NotFoundException("角色不存在");
+			if (role.id === "access-legacy")
+				throw new BadRequestException("系统为现有成员保留了此兼容角色");
+			if (role.version !== input.version)
+				throw new ConflictException("角色已被修改，请刷新后重试");
+			const where = { id: role.id, version: input.version };
+			const deleting = input.hidden === undefined;
+			if (deleting) {
+				const refs = await roleReferences(tx, role.id);
+				if (refs.length)
+					throw new ConflictException(
+						`无法删除角色，仍用于：${refs.join("、")}`,
+					);
+				await recordRoleDeletion(tx, role.id);
+				await tx.accessRole.delete({ where });
+			} else {
+				if (role.hidden === input.hidden) return { id: role.id };
+				await tx.accessRole.update({
+					where,
+					data: { hidden: input.hidden, version: { increment: 1 } },
+				});
+			}
+			await tx.accessPolicy.update({
+				where: { id: WORKSPACE_ID },
+				data: { version: { increment: 1 } },
+			});
+			await tx.accessAudit.create({
+				data: {
+					actorId,
+					targetId: role.id,
+					action: deleting
+						? "role.delete"
+						: input.hidden
+							? "role.hide"
+							: "role.restore",
+					before: roleSnapshot(role),
+					after: deleting ? { removed: true } : { hidden: input.hidden },
+				},
+			});
+			return { id: role.id };
+		});
+	}
+
 	async assign(
 		actorId: string,
 		input: {
@@ -2317,15 +2405,44 @@ export class AccessService {
 		},
 	) {
 		await requireWorkspaceAdmin(this.db, actorId);
-		await requireWorkspaceRole(this.db, input.userId);
+
 		return this.db.$transaction(async (tx) => {
 			await tx.$queryRaw`SELECT id FROM "accessPolicy" WHERE id = ${WORKSPACE_ID} FOR UPDATE`;
 			await requireWorkspaceAdmin(tx, actorId);
-			await requireWorkspaceRole(tx, input.userId);
+			const target = await tx.member.findUnique({
+				where: {
+					organizationId_userId: {
+						organizationId: WORKSPACE_ID,
+						userId: input.userId,
+					},
+				},
+				select: { role: true, user: { select: { disabledAt: true } } },
+			});
+			if (!target || !isWorkspaceRole(target.role))
+				throw new NotFoundException("成员不存在");
+			const before = await tx.accessMember.findUnique({
+				where: { userId: input.userId },
+			});
+			if (target.user.disabledAt) {
+				const removed =
+					before?.roleIds.filter((id) => !input.roleIds.includes(id)) ?? [];
+				if (
+					!before ||
+					!removed.length ||
+					input.roleIds.some((id) => !before.roleIds.includes(id)) ||
+					JSON.stringify(input.teamIds) !== JSON.stringify(before.teamIds) ||
+					(input.managedTeamIds &&
+						JSON.stringify(input.managedTeamIds) !==
+							JSON.stringify(before.managedTeamIds)) ||
+					(await lockAssignmentRoles(tx, removed)).filter((role) => role.hidden)
+						.length !== new Set(removed).size
+				)
+					throw new ForbiddenException("停用账号只能移除已隐藏的角色");
+			}
 			if (
-				(await tx.accessRole.count({
-					where: { id: { in: input.roleIds } },
-				})) !== new Set(input.roleIds).size ||
+				(await lockAssignmentRoles(tx, input.roleIds)).filter(
+					(role) => !role.hidden || before?.roleIds.includes(role.id),
+				).length !== new Set(input.roleIds).size ||
 				(await tx.accessTeam.count({
 					where: { id: { in: input.teamIds } },
 				})) !== new Set(input.teamIds).size ||
@@ -2334,10 +2451,8 @@ export class AccessService {
 						where: { id: { in: input.managedTeamIds } },
 					})) !== new Set(input.managedTeamIds).size)
 			)
-				throw new BadRequestException("角色或团队不存在");
-			const before = await tx.accessMember.findUnique({
-				where: { userId: input.userId },
-			});
+				throw new BadRequestException("角色已隐藏，或角色、团队不存在");
+
 			if ((before?.version ?? 0) !== input.version)
 				throw new ConflictException("成员权限已被修改，请刷新后重试");
 			if (before) {
@@ -2628,15 +2743,16 @@ export class AccessService {
 			);
 		return this.db.$transaction(async (tx) => {
 			await tx.$queryRaw`SELECT id FROM "accessPolicy" WHERE id = ${WORKSPACE_ID} FOR UPDATE`;
+			await requireWorkspaceAdmin(tx, actorId);
 			if (
-				(await tx.accessRole.count({
-					where: { id: { in: input.roleIds } },
-				})) !== new Set(input.roleIds).size ||
+				(await lockAssignmentRoles(tx, input.roleIds)).filter(
+					(role) => !role.hidden,
+				).length !== new Set(input.roleIds).size ||
 				(await tx.accessTeam.count({
 					where: { id: { in: input.teamIds } },
 				})) !== new Set(input.teamIds).size
 			)
-				throw new BadRequestException("角色或团队不存在");
+				throw new BadRequestException("角色已隐藏，或角色、团队不存在");
 			const invitation = await tx.accessInvitation.upsert({
 				where: { email },
 				create: {

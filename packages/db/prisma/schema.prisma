@@ -30,6 +30,8 @@ model User {
   paymentRequestAsApprovedBy PaymentRequest[] @relation("PaymentRequestApprovedBy")
   supplierPaymentAsPaidBy SupplierPayment[] @relation("SupplierPaymentPaidBy")
   supplierPaymentAsVoidedBy SupplierPayment[] @relation("SupplierPaymentVoidedBy")
+  assignedSuppliers Supplier[] @relation("SupplierSalesperson")
+  createdLogisticsCompanies LogisticsCompany[]
   createdSuppliers Supplier[] @relation("SupplierCreatedBy")
   shipmentAsOwner Shipment[] @relation("ShipmentOwner")
   receiptAsCreatedBy Receipt[] @relation("ReceiptCreatedBy")
@@ -150,10 +152,11 @@ model MailSalesAnalysis {
 }
 
 model AccessPolicy {
-  id        String   @id
-  enabled   Boolean  @default(false)
-  version   Int      @default(0)
-  updatedAt DateTime @updatedAt
+  id                    String   @id
+  enabled               Boolean  @default(false)
+  version               Int      @default(0)
+  deletedDefaultRoleIds String[] @default([])
+  updatedAt             DateTime @updatedAt
 
   @@map("accessPolicy")
 }
@@ -183,6 +186,7 @@ model AccessRole {
   id          String                 @id @default(cuid())
   name        String                 @unique
   grants      Json
+  hidden      Boolean                @default(false)
   version     Int                    @default(0)
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt
@@ -2435,6 +2439,9 @@ model LogisticsCompany {
   legacySourceId     String?
   legacyNumber       String?
   legacyPayload      Json?
+  createdById        String?
+  createdBy          User?                   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  documents          PartnerAttachment[]
   contacts           LogisticsContact[]
   bankAccounts       LogisticsBankAccount[]
   shipments          Shipment[]
@@ -2444,6 +2451,7 @@ model LogisticsCompany {
 
   @@unique([legacySource, legacySourceId])
   @@index([legacySource, active, name])
+  @@index([createdById])
   @@map("logisticsCompany")
 }
 
@@ -2473,6 +2481,7 @@ model LogisticsContact {
 }
 
 model LogisticsBankAccount {
+  version Int @default(1)
   id                 String           @id @default(cuid())
   logisticsCompanyId String
   logisticsCompany   LogisticsCompany @relation(fields: [logisticsCompanyId], references: [id], onDelete: Cascade)
@@ -4399,6 +4408,33 @@ enum LegacySource {
   FUMENG
 }
 
+model PartnerNumber {
+  kind String @id
+  value Decimal @db.Decimal(65,0)
+  @@map("partnerNumber")
+}
+
+// A draft belongs to its uploader. Approval transfers it to the archive.
+model PartnerAttachment {
+  id String @id
+  ownerId String
+  kind String
+  name String
+  documentType String
+  mimeType String
+  storageKey String @unique
+  byteSize BigInt
+  sha256 String
+  expiresAt DateTime?
+  reviewId String? @unique
+  review PartnerReview? @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+  logisticsCompanyId String?
+  logisticsCompany LogisticsCompany? @relation(fields: [logisticsCompanyId], references: [id], onDelete: Restrict)
+  @@index([expiresAt])
+  @@index([logisticsCompanyId])
+  @@map("partnerAttachment")
+}
+
 model PartnerReviewPolicy {
   id         String @id
   reviewerId String?
@@ -4424,6 +4460,7 @@ model PartnerReview {
   createdAt   DateTime @default(now())
   decidedAt   DateTime?
 
+  attachment PartnerAttachment?
   applicant User @relation("PartnerReviewApplicant", fields: [applicantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reviewer User? @relation("PartnerReviewReviewer", fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
@@ -4438,6 +4475,7 @@ model Supplier {
   normalizedCode  String                @unique
   name            String
   shortName       String?
+  businessCategory String?
   legalName       String?
   countryCode     String?
   province        String?
@@ -4455,6 +4493,9 @@ model Supplier {
   productScope    String?
   notes           String?
   createdById     String?
+  advantages      String?
+  salespersonId   String?
+  salesperson     User? @relation("SupplierSalesperson", fields: [salespersonId], references: [id], onDelete: SetNull)
   createdBy       User?                 @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdByName   String?
   legacyCreatorName String?
@@ -4479,6 +4520,7 @@ model Supplier {
 }
 
 model SupplierContact {
+  crmDeletedAt DateTime?
   id             String        @id @default(cuid())
   supplierId     String
   supplier       Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
@@ -4488,6 +4530,7 @@ model SupplierContact {
   email          String?
   phone          String?
   mobile         String?
+  wechat         String?
   whatsapp       String?
   fax            String?
   isPrimary      Boolean       @default(false)
@@ -4505,6 +4548,7 @@ model SupplierContact {
 }
 
 model SupplierBankAccount {
+  crmDeletedAt DateTime?
   id             String        @id @default(cuid())
   supplierId     String
   supplier       Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)

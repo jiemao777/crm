@@ -46,7 +46,9 @@ export default async function OverviewPage({
 		</PageShell>
 	);
 	return slug === "pangoo" ? (
-		<OperationsSwitch userId={user.id}>{dashboard}</OperationsSwitch>
+		<OperationsSwitch userId={user.id} email={user.email}>
+			{dashboard}
+		</OperationsSwitch>
 	) : (
 		dashboard
 	);

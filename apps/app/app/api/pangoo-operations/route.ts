@@ -44,7 +44,8 @@ export async function GET(request: Request) {
 		]);
 		if (
 			permission.userId !== session.user.id ||
-			!operationsAccess(workspace?.slug ?? "", permission).eligible
+			!operationsAccess(workspace?.slug ?? "", session.user.email, permission)
+				.eligible
 		)
 			return json({ error: "Forbidden" }, 403);
 		const p = parsed.data;

@@ -84,6 +84,7 @@ import {
 import { OwnerCell } from "@/components/crm/owner-cell";
 import { RecordAgentInsight } from "@/components/crm/record-agent-insight";
 import { CompanySocials, hasCompanyLinks } from "@/components/crm/social-links";
+import { CustomerV5Timeline } from "@/components/crm/timeline/customer-v5-timeline";
 import { Timeline } from "@/components/crm/timeline/timeline";
 import {
 	DetailSheetBody,
@@ -105,6 +106,11 @@ import {
 	isCustomerAnnualPurchaseBand,
 } from "@/lib/customer-annual-purchase";
 import { orderCustomerDetailTabs } from "@/lib/customer-detail-tabs";
+import {
+	buildV5TabCounts,
+	formatV5TabLabel,
+} from "@/lib/customer-detail-v5-tabs";
+import { useCustomerDetailVersion } from "@/lib/customer-detail-version";
 import {
 	customerPurchaseIntentOptions,
 	isCustomerPurchaseIntent,
@@ -128,6 +134,15 @@ import { ContactQuickMenu } from "../contact-quick-menu";
 import { CustomerProfileEditor } from "../customer-profile-editor";
 import { CustomerSourcePicker } from "../customer-source-picker";
 import { CompanyAddressField } from "./company-address-field";
+import {
+	CompanyV5AnalysisCard,
+	CompanyV5ContactsCard,
+	CompanyV5TimezonePill,
+	CompanyV5TradeStrip,
+} from "./company-v5-left";
+import { CompanyV5Overview } from "./company-v5-overview";
+import { CompanyV5Schedules } from "./company-v5-schedules";
+import { CustomerDetailVersionToggle } from "./customer-detail-version-toggle";
 import { CustomerPoolRelease } from "./customer-pool-release";
 import { QuickAddContact } from "./quick-add";
 import { RecordActions } from "./record-actions";
@@ -223,6 +238,8 @@ export function CompanySheet({
 		form: adding,
 		setForm: setAdding,
 	} = useRecordSheetView("activity");
+	const { version: detailVersion } = useCustomerDetailVersion();
+	const isV5 = surface === "page" && detailVersion === "v5";
 
 	const { queryKey, queryFn } = trpc.companies.byId.queryOptions({
 		id: companyId,
@@ -258,12 +275,27 @@ export function CompanySheet({
 
 	const schedulesContent =
 		company && surface === "page" ? (
-			<CustomerSchedules
-				key={`schedules-${company.id}`}
-				companyId={company.id}
-				companyName={company.name}
-			/>
+			isV5 ? (
+				<CompanyV5Schedules
+					key={`schedules-v5-${company.id}`}
+					companyId={company.id}
+					companyName={company.name}
+					createdAt={company.createdAt}
+				/>
+			) : (
+				<CustomerSchedules
+					key={`schedules-${company.id}`}
+					companyId={company.id}
+					companyName={company.name}
+				/>
+			)
 		) : null;
+	const v5TabCounts = company
+		? buildV5TabCounts({
+				dealsCount: company.deals.length,
+				contactsCount: company.contacts.length,
+			})
+		: null;
 
 	const statsContent = company ? (
 		<DetailSheetStats>
@@ -283,15 +315,22 @@ export function CompanySheet({
 							: localizeUiText(language, "资料", "Information"),
 					content: (
 						<CustomerRecordPanel kind="profile">
-							<CompanyOverview
-								showContacts={surface !== "page"}
-								company={company}
-								onViewContacts={() => setTab("contacts")}
-								onAddContact={() => {
-									setAdding("contact");
-									setTab("contacts");
-								}}
-							/>
+							{isV5 ? (
+								<CompanyV5Overview
+									company={company}
+									onOpenResearch={() => setTab("research")}
+								/>
+							) : (
+								<CompanyOverview
+									showContacts={surface !== "page"}
+									company={company}
+									onViewContacts={() => setTab("contacts")}
+									onAddContact={() => {
+										setAdding("contact");
+										setTab("contacts");
+									}}
+								/>
+							)}
 						</CustomerRecordPanel>
 					),
 				},
@@ -312,7 +351,12 @@ export function CompanySheet({
 				},
 				{
 					value: "deals",
-					label: localizeUiText(language, "交易", "Orders"),
+					label: isV5
+						? formatV5TabLabel(
+								localizeUiText(language, "交易", "Orders"),
+								v5TabCounts?.deals,
+							)
+						: localizeUiText(language, "交易", "Orders"),
 					content: (
 						<CustomerRecordPanel kind="business">
 							{statsContent}
@@ -340,7 +384,14 @@ export function CompanySheet({
 				{
 					value: "activity",
 					label: t("detail.activity"),
-					content: (
+					content: isV5 ? (
+						<CustomerV5Timeline
+							companyId={company.id}
+							hasDomain={Boolean(company.domain)}
+							onOpenTips={() => setTab("tips")}
+							onOpenResearch={() => setTab("research")}
+						/>
+					) : (
 						<>
 							<Timeline
 								anchor={{ companyId: company.id }}
@@ -452,7 +503,11 @@ export function CompanySheet({
 			}}
 			sidebar={
 				company && surface === "page" ? (
-					<CompanySummary company={company} schedules={false} />
+					isV5 ? (
+						<CompanyV5ContactsCard company={company} />
+					) : (
+						<CompanySummary company={company} schedules={false} />
+					)
 				) : null
 			}
 			loading={access.pending || (canRead && query.isPending)}
@@ -498,9 +553,17 @@ export function CompanySheet({
 							{
 								id: "time",
 								content: profileZone ? (
-									<span className="tabular-nums">
-										{`${buyerLocalTime(profileZone.timeZone, locale)} ${utcOffsetLabel(profileZone.timeZone, new Date())}${profileZone.inferred ? t("company.localTimeInferred") : ""}`}
-									</span>
+									isV5 ? (
+										<CompanyV5TimezonePill
+											timeZone={profileZone.timeZone}
+											locale={locale}
+											inferred={profileZone.inferred}
+										/>
+									) : (
+										<span className="tabular-nums">
+											{`${buyerLocalTime(profileZone.timeZone, locale)} ${utcOffsetLabel(profileZone.timeZone, new Date())}${profileZone.inferred ? t("company.localTimeInferred") : ""}`}
+										</span>
+									)
 								) : null,
 							},
 							{
@@ -549,6 +612,7 @@ export function CompanySheet({
 			profile={
 				company ? (
 					<>
+						{isV5 ? <CompanyV5TradeStrip company={company} /> : null}
 						<CustomerRecordFacts
 							facts={[
 								{
@@ -639,11 +703,20 @@ export function CompanySheet({
 							]}
 						/>
 						{surface === "page" ? (
-							<CustomerAnalysisCard
-								key={company.id}
-								companyId={company.id}
-								openAssistant={() => setTab("agent")}
-							/>
+							isV5 ? (
+								<CompanyV5AnalysisCard
+									key={company.id}
+									company={company}
+									openAssistant={() => setTab("agent")}
+									openResearch={() => setTab("research")}
+								/>
+							) : (
+								<CustomerAnalysisCard
+									key={company.id}
+									companyId={company.id}
+									openAssistant={() => setTab("agent")}
+								/>
+							)
 						) : null}
 					</>
 				) : null
@@ -675,6 +748,7 @@ export function CompanySheet({
 								followed={company.followed}
 							/>
 						) : null}
+						{surface === "page" ? <CustomerDetailVersionToggle /> : null}
 						<CustomerProfileEditor company={company} />
 						<CustomerComposeButton
 							key={`compose-${company.id}`}

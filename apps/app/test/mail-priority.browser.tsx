@@ -1,4 +1,5 @@
 import { Button } from "@crm/ui/components/button";
+import { TooltipProvider } from "@crm/ui/components/tooltip";
 import { Toaster } from "@crm/ui/components/sonner";
 import { useQuery } from "@tanstack/react-query";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -98,7 +99,9 @@ function Fixture() {
 			{mode === "settings" ? (
 				<MailSettings />
 			) : mode === "mailbox" ? (
-				<Mailbox />
+				<TooltipProvider>
+					<Mailbox />
+				</TooltipProvider>
 			) : mode === "queue" ? (
 				<MailAutomationDialog
 					open={queueOpen}

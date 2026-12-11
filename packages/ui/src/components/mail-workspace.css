@@ -260,7 +260,7 @@
 
 @media (min-width: 1024px) {
 	.mail-workspace[data-reading-mode="list"] [data-slot="mail-columns"] {
-		grid-template-columns: 221px minmax(0, 1fr);
+		grid-template-columns: var(--mail-folder-width, 221px) minmax(0, 1fr);
 	}
 	.mail-workspace[data-reading-mode="list"][data-reading-open="true"]
 		[data-slot="mail-thread-list"],
@@ -276,7 +276,7 @@
 @media (min-width: 1280px) {
 	.mail-workspace[data-reading-mode="list"][data-reading-open="true"]
 		[data-slot="mail-columns"][data-panel-open="true"] {
-		grid-template-columns: 221px minmax(0, 1fr) 16rem;
+		grid-template-columns: var(--mail-folder-width, 221px) minmax(0, 1fr) 400px;
 	}
 }
 

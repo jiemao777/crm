@@ -5863,6 +5863,36 @@ describe("authorization across query surfaces", () => {
 		});
 	});
 
+	it("lets only administrators choose optional menu items and audits the change", async () => {
+		const workspace = new WorkspaceService(db, {} as never);
+		const before = await db.organization.findUniqueOrThrow({
+			where: { id: WORKSPACE_ID },
+			select: { metadata: true },
+		});
+		try {
+			await expect(
+				workspace.setMenuItems(ids.sales, { items: ["shipments"] }),
+			).rejects.toThrow("只有管理员");
+			await workspace.setMenuItems(ids.owner, {
+				items: ["shipments", "purchaseOrders"],
+			});
+			expect((await workspace.get(ids.sales)).menuItems).toEqual([
+				"purchaseOrders",
+				"shipments",
+			]);
+			expect(
+				await db.accessAudit.count({
+					where: { actorId: ids.owner, action: "workspace.menu" },
+				}),
+			).toBe(1);
+		} finally {
+			await db.organization.update({
+				where: { id: WORKSPACE_ID },
+				data: { metadata: before.metadata },
+			});
+		}
+	});
+
 	it("protects the last active owner and rejects admin promotion through the legacy route", async () => {
 		const workspace = new WorkspaceService(db, {} as never);
 		await db.member.update({

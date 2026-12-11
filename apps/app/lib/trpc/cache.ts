@@ -12,6 +12,7 @@ type Options = {
 type RemovedRecord = { kind: "company" | "contact" | "deal"; id: string };
 
 export type CrmCache = {
+	partner(kind: "supplier" | "logistics"): Promise<void>;
 	pdfSeals(): Promise<void>;
 	pdfFiles(): Promise<void>;
 	pdfSourceAttachments(): Promise<void>;
@@ -73,6 +74,18 @@ export function useCrmCache(): CrmCache {
 	];
 
 	return {
+		partner: (kind) =>
+			run(
+				[
+					kind === "supplier"
+						? trpc.suppliers.pathKey()
+						: trpc.shipments.pathKey(),
+					trpc.partnerReviews.list.pathKey(),
+					trpc.purchaseOrders.options.pathKey(),
+					trpc.paymentRequests.options.pathKey(),
+				],
+				[],
+			),
 		pdfSeals: () => run([trpc.pdfTools.seals.list.pathKey()], []),
 		pdfFiles: () => run([trpc.pdfTools.list.pathKey()], []),
 		pdfSourceAttachments: () =>

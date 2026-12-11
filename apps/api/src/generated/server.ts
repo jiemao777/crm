@@ -15,7 +15,7 @@ const t = initTRPC.create();
 const publicProcedure = t.procedure;
 import { accessQueryMembersInput, accessQueryOptions, accessQueryRecordsInput, accessQueryInput, accessQueryOutput } from "../access/access-query.contracts";
 import { saveBuiltinFieldInput, readFieldPolicyInput, saveFieldPolicyInput } from "../access/customer-field-access.service";
-import { accessRecordInput, accessUserInput, accessRoleInput, accessAssignmentInput, accessTeamInput, accessDisableInput, accessPreviewInput, accessMailImpactInput, accessPolicyInput, accessCreateAccountInput, accessResetPasswordInput, accessInviteInput, accessMailboxInput, accessSenderInput, accessRecordShareInput } from "../access/access.contracts";
+import { accessRecordInput, accessUserInput, accessRoleInput, accessRoleVisibilityInput, accessRoleVersionInput, accessRenameAccountInput, accessAssignmentInput, accessTeamInput, accessDisableInput, accessPreviewInput, accessMailImpactInput, accessPolicyInput, accessCreateAccountInput, accessResetPasswordInput, accessInviteInput, accessMailboxInput, accessSenderInput, accessRecordShareInput } from "../access/access.contracts";
 import { approverRestrictionSaveInput, approverRestrictionRemoveInput } from "../access/approver-restrictions.contracts";
 import { workflowRulesSaveInput } from "../access/workflow-rules.contracts";
 import { mailInventoryInput } from "../access-hierarchy/mail-inventory.contracts";
@@ -100,7 +100,7 @@ import { pushSubscriptionInput, pushUnsubscribeInput } from "../mail-push/mail-p
 import { mailAutoReplyScopeInput, saveMailAutoReplyInput } from "../mail-settings/mail-auto-reply.contracts";
 import { mailboxAccountScopeInput, mailNotificationInput, desktopNotificationInput, savePreferencesInput, resetAccountPreferencesInput, quickTextListInput, quickTextInput, saveQuickTextInput, removeQuickTextInput } from "../mail-settings/mail-settings.contracts";
 import { pendingListInput, pendingChangeInput, workListInput, workIdInput, workChangeInput } from "../mail-work/mail-work.service";
-import { partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
+import { partnerFormOptionsInput, partnerReviewListInput, partnerReviewDecisionInput } from "../partner-reviews/partner-reviews.contracts";
 import { paymentRequestListInput, paymentRequestDetailInput, paymentRequestOptionsInput, paymentRequestSaveInput, paymentRequestSubmitInput, paymentRequestTransitionInput, supplierPaymentInput, supplierPaymentVoidInput, paymentRequestDocumentInput } from "../payment-requests/payment-requests.contracts";
 import { pdfExportImagesInput, pdfCompressInput, pdfEncryptInput, pdfDecryptInput, pdfToDocxInput, pdfConvertJobIdInput } from "@crm/db/pdf-tools-phase3-contracts";
 import { pdfOcrInput, pdfOcrStatusInput, pdfOcrTaskInput, pdfObjectPageInput, pdfScanLineInput, pdfRemovalPreviewInput, pdfToolFileInput, pdfToolListInput, pdfToolRenameInput, pdfToolSendInput, pdfToolSaveEditsInput, pdfToolPagePlanInput, pdfToolSplitInput, pdfToolSealCreateInput, pdfToolSealRenameInput, pdfToolSealInput, pdfToolSignatureCreateInput, pdfToolSignatureInput } from "@crm/db/pdf-tools-contracts";
@@ -114,10 +114,10 @@ import { quotationList, quotationLookup, quotationKey, revisionInput, convertCus
 import { receiptListInput, receiptDetailInput, receiptOptionsInput, receiptCreateInput, receiptAllocateInput, receiptVoidInput, sampleFeeDetailInput, sampleCreditOptionsInput, sampleFeeConfigureInput, sampleReceiptLinkInput, sampleCreditQueueInput, sampleCreditFulfillInput, sampleCreditRejectInput, sampleCreditReverseInput } from "../receipts/receipts.contracts";
 import { sampleList, sampleKey, sampleCompany, createSample, editSampleRevision, sampleVersion, sampleShipment, sampleDelivery, sampleFeedback } from "../samples/samples.contracts";
 import { setWorkspaceAiInput, setPdfOcrModeInput, saveMailTranslationInput, agentProviderInput, testAgentProviderInput, activateAgentProviderInput, deleteAgentProviderInput, setResearchProviderInput } from "../settings/settings.contracts";
-import { shipmentListInput, shipmentDetailInput, shipmentOptionsInput, shipmentSaveInput, shipmentTransitionInput, logisticsListInput, logisticsDetailInput, logisticsSaveInput, logisticsDeleteInput } from "../shipments/shipments.contracts";
+import { shipmentListInput, shipmentDetailInput, shipmentOptionsInput, shipmentSaveInput, shipmentTransitionInput, logisticsListInput, logisticsDetailInput, logisticsSaveBankInput, logisticsRemoveBankInput, logisticsBankNumberInput, logisticsSaveInput, logisticsDeleteInput } from "../shipments/shipments.contracts";
 import { ssoProviderListInput, registerSsoProviderInput, deleteSsoProviderInput } from "../sso/sso.contracts";
 import { supplierListInput, supplierDetailInput, supplierSaveInput, supplierDeleteInput, supplierContactInput, supplierChildDeleteInput, supplierBankInput, supplierAccountNumberInput, supplierQuoteInput, supplierQuoteListInput, supplierComparisonInput } from "../suppliers/suppliers.contracts";
-import { memberListInput, updateWorkspaceInput, setExternalAccessInput, setMemberRoleInput } from "../workspace/workspace.contracts";
+import { memberListInput, updateWorkspaceInput, setExternalAccessInput, setMenuItemsInput, setMemberRoleInput } from "../workspace/workspace.contracts";
 import type { AccessRouter } from "../access/access.router";
 import type { ApproverRestrictionsRouter } from "../access/approver-restrictions.router";
 import type { WorkflowRulesRouter } from "../access/workflow-rules.router";
@@ -223,6 +223,15 @@ const appRouter = t.router({
     saveRole: publicProcedure
       .input(accessRoleInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["saveRole"]>>),
+    setRoleHidden: publicProcedure
+      .input(accessRoleVisibilityInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["setRoleHidden"]>>),
+    deleteRole: publicProcedure
+      .input(accessRoleVersionInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["deleteRole"]>>),
+    renameAccount: publicProcedure
+      .input(accessRenameAccountInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["renameAccount"]>>),
     assign: publicProcedure
       .input(accessAssignmentInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<AccessRouter["assign"]>>),
@@ -1887,6 +1896,9 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<MailWorkRouter["change"]>>)
     }),
   partnerReviews: t.router({
+    formOptions: publicProcedure
+      .input(partnerFormOptionsInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PartnerReviewsRouter["formOptions"]>>),
     list: publicProcedure
       .input(partnerReviewListInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<PartnerReviewsRouter["list"]>>),
@@ -2296,6 +2308,15 @@ const appRouter = t.router({
     logisticsDetail: publicProcedure
       .input(logisticsDetailInput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsDetail"]>>),
+    logisticsSaveBank: publicProcedure
+      .input(logisticsSaveBankInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsSaveBank"]>>),
+    logisticsRemoveBank: publicProcedure
+      .input(logisticsRemoveBankInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsRemoveBank"]>>),
+    logisticsBankNumber: publicProcedure
+      .input(logisticsBankNumberInput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsBankNumber"]>>),
     logisticsSave: publicProcedure
       .input(logisticsSaveInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<ShipmentsRouter["logisticsSave"]>>),
@@ -2377,6 +2398,9 @@ const appRouter = t.router({
     setExternalAccess: publicProcedure
       .input(setExternalAccessInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkspaceRouter["setExternalAccess"]>>),
+    setMenuItems: publicProcedure
+      .input(setMenuItemsInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkspaceRouter["setMenuItems"]>>),
     setMemberRole: publicProcedure
       .input(setMemberRoleInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as unknown as Awaited<ReturnType<WorkspaceRouter["setMemberRole"]>>)

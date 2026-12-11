@@ -7,7 +7,14 @@ import {
 	type WorkspaceRole,
 } from "@crm/auth";
 import type { Db, Prisma } from "@crm/db";
-import { isOnboarded, markOnboarded, workspaceSlug } from "@crm/db/workspace";
+import {
+	isOnboarded,
+	markOnboarded,
+	type OptionalMenuItem,
+	readMenuItems,
+	workspaceSlug,
+	writeMenuItems,
+} from "@crm/db/workspace";
 import {
 	BadRequestException,
 	ForbiddenException,
@@ -30,6 +37,7 @@ import type {
 	MemberListInput,
 	SetExternalAccessInput,
 	SetMemberRoleInput,
+	SetMenuItemsInput,
 	UpdateWorkspaceInput,
 } from "./workspace.contracts";
 
@@ -39,6 +47,7 @@ export interface Workspace {
 	name: string;
 	website: string | null;
 	onboarded: boolean;
+	menuItems: OptionalMenuItem[];
 	viewerRole: WorkspaceRole | null;
 	canRename: boolean;
 	canChangeRoles: boolean;
@@ -113,6 +122,7 @@ export class WorkspaceService {
 			name: row.name,
 			website: row.website,
 			onboarded: isOnboarded(row.metadata),
+			menuItems: readMenuItems(row.metadata),
 			viewerRole: role,
 			canRename: canRenameWorkspace(role),
 			canChangeRoles: role === "owner",
@@ -134,11 +144,6 @@ export class WorkspaceService {
 			);
 		}
 
-		const before = await this.db.organization.findUnique({
-			where: { id: WORKSPACE_ID },
-			select: { website: true, metadata: true },
-		});
-
 		const website = normalizeDomain(input.website);
 
 		if (!website) {
@@ -147,14 +152,23 @@ export class WorkspaceService {
 			);
 		}
 
-		await this.db.organization.update({
-			where: { id: WORKSPACE_ID },
-			data: {
-				name: input.name,
-				slug: workspaceSlug(input.name),
-				website,
-				metadata: markOnboarded(before?.metadata ?? null, new Date()),
-			},
+		const before = await this.db.$transaction(async (tx) => {
+			const [current] = await tx.$queryRaw<
+				{ website: string | null; metadata: string | null }[]
+			>`
+				SELECT website, metadata FROM "organization"
+				WHERE id = ${WORKSPACE_ID} FOR UPDATE
+			`;
+			await tx.organization.update({
+				where: { id: WORKSPACE_ID },
+				data: {
+					name: input.name,
+					slug: workspaceSlug(input.name),
+					website,
+					metadata: markOnboarded(current?.metadata ?? null, new Date()),
+				},
+			});
+			return current;
 		});
 
 		this.logger.log({ message: "Workspace updated", userId });
@@ -245,6 +259,42 @@ export class WorkspaceService {
 					},
 				});
 			return { enabled: input.enabled };
+		});
+	}
+
+	async setMenuItems(userId: string, input: SetMenuItemsInput) {
+		return this.db.$transaction(async (tx) => {
+			const [actor] = await tx.$queryRaw<{ role: string }[]>`
+				SELECT m.role FROM "member" m JOIN "user" u ON u.id = m."userId"
+				WHERE m."userId" = ${userId} AND m."organizationId" = ${WORKSPACE_ID}
+				  AND u."disabledAt" IS NULL FOR SHARE OF m, u
+			`;
+			if (actor?.role !== "owner" && actor?.role !== "admin")
+				throw new ForbiddenException("只有管理员可以修改菜单显示");
+			const [current] = await tx.$queryRaw<{ metadata: string | null }[]>`
+				SELECT metadata FROM "organization"
+				WHERE id = ${WORKSPACE_ID} FOR UPDATE
+			`;
+			if (!current) throw new NotFoundException("工作区不存在");
+			const metadata = writeMenuItems(current.metadata, input.items);
+			const before = readMenuItems(current.metadata);
+			const after = readMenuItems(metadata);
+			if (before.join() !== after.join()) {
+				await tx.organization.update({
+					where: { id: WORKSPACE_ID },
+					data: { metadata },
+				});
+				await tx.accessAudit.create({
+					data: {
+						actorId: userId,
+						action: "workspace.menu",
+						targetId: WORKSPACE_ID,
+						before: { items: before },
+						after: { items: after },
+					},
+				});
+			}
+			return { items: after };
 		});
 	}
 

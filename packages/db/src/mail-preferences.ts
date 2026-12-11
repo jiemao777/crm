@@ -153,7 +153,7 @@ export function defaultMailPreferences(): MailPreferences {
 		bulkIntervalSeconds: 30,
 		newMailNotifications: true,
 		customerPoolEmailNotifications: true,
-		desktopNewMailNotifications: false,
+		desktopNewMailNotifications: true,
 		desktopPendingMailNotifications: false,
 		desktopSendFailureNotifications: false,
 		defaultSenderMailboxAccountId: null,
@@ -165,6 +165,18 @@ export function defaultMailPreferences(): MailPreferences {
 		pasteFormat: "preserve",
 		timeZone: DEFAULT_MAIL_TIME_ZONE,
 	};
+}
+
+export const DESKTOP_NEW_MAIL_DEFAULT_ON_SINCE = new Date(
+	"2026-12-11T06:00:00.000Z",
+);
+
+export function desktopNewMailEnabled(
+	stored: boolean | undefined,
+	savedAt: Date | undefined,
+): boolean {
+	if (savedAt && savedAt < DESKTOP_NEW_MAIL_DEFAULT_ON_SINCE) return true;
+	return stored ?? defaultMailPreferences().desktopNewMailNotifications;
 }
 
 export function normalizeMailPreferenceAddresses(values: readonly string[]) {

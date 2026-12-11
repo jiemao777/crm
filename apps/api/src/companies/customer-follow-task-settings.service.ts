@@ -1,5 +1,6 @@
 import { type Db, Prisma } from "@crm/db";
 import { grantScopes } from "@crm/db/access-policy";
+import { lockAssignmentRoles } from "@crm/db/access-role-lifecycle";
 import { WORKSPACE_ID } from "@crm/db/workspace";
 import {
 	ConflictException,
@@ -188,10 +189,7 @@ export class CustomerFollowTaskSettingsService {
 				throw new ConflictException(
 					"执行人同事已停用或不再属于工作区，请重新选择",
 				);
-			if (
-				(await tx.accessRole.count({ where: { id: { in: roleIds } } })) !==
-				roleIds.length
-			)
+			if ((await lockAssignmentRoles(tx, roleIds)).length !== roleIds.length)
 				throw new ConflictException("执行人角色已删除，请重新选择");
 			const stageIds =
 				input.target.mode === "ALL"

@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const partnerFormOptionsInput = z.object({
+	kind: z.enum(["supplier", "logistics"]),
+});
 export const partnerReviewListInput = z.object({
 	kind: z.enum(["supplier", "logistics"]),
 	status: z.enum(["pending", "approved", "rejected"]).default("pending"),

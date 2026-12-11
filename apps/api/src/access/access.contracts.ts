@@ -86,9 +86,20 @@ export const accessRecordInput = z.object({
 
 const accountPassword = z.string().min(8).max(128);
 
+const accountName = z.string().trim().min(1).max(100);
+export const accessRenameAccountInput = accessUserInput.extend({
+	name: accountName,
+});
+export const accessRoleVersionInput = accessRoleInput
+	.pick({ version: true })
+	.extend({ id: z.string().min(1) });
+export const accessRoleVisibilityInput = accessRoleVersionInput.extend({
+	hidden: z.boolean(),
+});
+
 export const accessCreateAccountInput = z.object({
 	email: z.email().max(254),
-	name: z.string().trim().min(1).max(100),
+	name: accountName,
 	password: accountPassword,
 	roleIds: z.array(z.string()).max(30),
 	teamIds: z.array(z.string()).max(30),

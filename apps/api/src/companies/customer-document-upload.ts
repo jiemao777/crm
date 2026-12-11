@@ -1,3 +1,4 @@
+import type { UUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import busboy from "busboy";
@@ -13,12 +14,19 @@ export async function receiveCustomerDocumentUpload(
 	root: string,
 	maxBytes: number,
 	signal?: AbortSignal,
+	storageKey?: UUID,
 ) {
 	if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
 		throw new Error("Invalid document upload limit");
+	const streamLimit = storageKey ? maxBytes + 1 : maxBytes;
 	const parser = busboy({
 		headers,
-		limits: { files: 1, fields: 0, parts: 2, fileSize: maxBytes },
+		limits: {
+			files: 1,
+			fields: 0,
+			parts: 2,
+			fileSize: streamLimit,
+		},
 		preservePath: true,
 		defParamCharset: "utf8",
 	});
@@ -53,7 +61,13 @@ export async function receiveCustomerDocumentUpload(
 		stream.on("limit", () => {
 			failure = new Error("Document exceeds upload limit");
 		});
-		transfer = writeCustomerDocumentStream(root, stream, maxBytes, signal)
+		transfer = writeCustomerDocumentStream(
+			root,
+			stream,
+			streamLimit,
+			signal,
+			storageKey,
+		)
 			.then((value) => {
 				uploaded = value;
 			})

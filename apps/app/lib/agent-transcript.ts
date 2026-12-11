@@ -45,6 +45,7 @@ const VERBS: Record<string, string> = {
 	record_job_change: "Raised a job change",
 	list_outstanding_work: "Looked for outstanding work",
 	create_company: "Created a customer",
+	update_company: "更新公司资料",
 	create_customer_segment: "Saved a customer segment",
 	file_mail_thread: "Filed an email thread",
 	propose_customer_filing: "Suggested a customer to file this email under",

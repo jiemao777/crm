@@ -66,3 +66,58 @@ test("供应商更新要求版本，银行账户新建要求账号", () => {
 		supplierBankInput.safeParse({ ...bank, id: "bank", version: 1 }).success,
 	).toBe(true);
 });
+
+const fullNewSupplier = {
+	businessCategory: "domestic" as const,
+	shortName: "示例简称",
+	name: "示例",
+	address: "浙江省宁波市某路 1 号",
+	productScope: "五金冲压件",
+	phone: "0574-8820-1920",
+	advantages: "交期快，支持小批量打样",
+	salespersonId: "user-1",
+	contactName: "周厂长",
+	contactPhone: "0574-8820-1921",
+	contactMobile: "13957412260",
+	contactWechat: "zhou_factory",
+	contactIsPrimary: true,
+};
+
+test("新建要求主档与主联系人必填项，忽略指定的编号和初始状态", () => {
+	expect(
+		supplierSaveInput.parse({
+			...fullNewSupplier,
+			code: "SUP-999999",
+			status: "deal",
+		}),
+	).toMatchObject({
+		status: "lead",
+		code: undefined,
+		businessCategory: "domestic",
+		contactName: "周厂长",
+		contactWechat: "zhou_factory",
+	});
+	expect(supplierSaveInput.safeParse({ name: "示例" }).success).toBe(false);
+	expect(supplierSaveInput.safeParse({ name: " " }).success).toBe(false);
+	expect(
+		supplierSaveInput.safeParse({ ...fullNewSupplier, swiftCode: "abc" })
+			.success,
+	).toBe(false);
+	expect(
+		supplierSaveInput.safeParse({
+			id: "s",
+			version: 1,
+			name: "甲",
+			number: "123",
+			bankName: "某行",
+		}).success,
+	).toBe(false);
+	expect(
+		supplierSaveInput.safeParse({
+			id: "s",
+			version: 1,
+			name: "甲",
+			contactName: "张三",
+		}).success,
+	).toBe(false);
+});

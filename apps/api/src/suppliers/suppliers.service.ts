@@ -21,6 +21,11 @@ import {
 	canEditPartner,
 	proposePartnerChange,
 } from "../partner-reviews/partner-review";
+import {
+	allocatePartnerCode,
+	applyInitialPartnerFields,
+} from "../partner-reviews/partner-create";
+import { partnerPolicy } from "../partner-reviews/partner-policy";
 import { authorizeProduct } from "../products/product-access";
 import { countsByKey, paginate, resolveOrderBy } from "../trpc/list-input";
 import {
@@ -62,6 +67,10 @@ const supplierListFields = {
 
 const supplierDetailFields = {
 	...supplierListFields,
+	advantages: true,
+	businessCategory: true,
+	salespersonId: true,
+	salesperson: { select: { name: true } },
 	legalName: true,
 	province: true,
 	city: true,
@@ -85,6 +94,7 @@ const supplierContactFields = {
 	email: true,
 	phone: true,
 	mobile: true,
+	wechat: true,
 	whatsapp: true,
 	fax: true,
 	isPrimary: true,
@@ -142,7 +152,7 @@ type Price = Prisma.SupplierProductPriceGetPayload<{
 }>;
 
 const statuses: Record<string, string> = {
-	lead: "待接洽",
+	lead: "线索",
 	intent: "洽谈中",
 	deal: "已合作",
 	archived: "已归档",
@@ -205,7 +215,7 @@ function supplierOrder(input: ListInput) {
 async function supplierIdentity(db: Tx, id: string) {
 	const supplier = await db.supplier.findUnique({
 		where: { id },
-		select: { legacySource: true, version: true },
+		select: { id: true, createdById: true, legacySource: true, version: true },
 	});
 	if (!supplier) throw new NotFoundException("供应商不存在");
 	return supplier;
@@ -331,25 +341,32 @@ export class SuppliersService {
 		});
 		if (!row) throw new NotFoundException("供应商不存在");
 		const { createdBy, createdByName, legacyCreatorName, ...supplier } = row;
+		const policy = await partnerPolicy(this.db);
+		const editable = await canEditPartner(
+			this.db,
+			"supplier",
+			row,
+			userId,
+			policy,
+		);
+		const bankAction = (action: AccessAction) =>
+			editable &&
+			(policy
+				? has(grants, "supplier", "update")
+				: has(grants, "supplier_bank_account", action));
 		const [contacts, accounts, documents, products] = await Promise.all([
 			has(grants, "supplier_contact", "read")
 				? this.db.supplierContact.findMany({
-						where: { supplierId: id },
+						where: { supplierId: id, crmDeletedAt: null },
 						select: supplierContactFields,
 						orderBy: [{ isPrimary: "desc" }, { name: "asc" }, { id: "asc" }],
 					})
 				: [],
-			has(grants, "supplier_bank_account", "read")
-				? this.db.supplierBankAccount.findMany({
-						where: { supplierId: id },
-						select: bankFields,
-						orderBy: [
-							{ isDefault: "desc" },
-							{ bankName: "asc" },
-							{ id: "asc" },
-						],
-					})
-				: [],
+			this.db.supplierBankAccount.findMany({
+				where: { supplierId: id, crmDeletedAt: null },
+				select: bankFields,
+				orderBy: [{ isDefault: "desc" }, { bankName: "asc" }, { id: "asc" }],
+			}),
 			has(grants, "supplier_document", "read")
 				? this.db.supplierDocument.findMany({
 						where: { supplierId: id },
@@ -379,9 +396,18 @@ export class SuppliersService {
 				createdByName,
 				legacyCreatorName,
 			}),
-			canSubmitChanges:
-				!supplier.legacySource &&
-				(await canEditPartner(this.db, "supplier", id, userId)),
+			canSubmitChanges: editable,
+			reviewsEnabled: Boolean(policy),
+			canAddQuote:
+				!row.legacySource &&
+				(!policy || (editable && policy.reviewerId !== userId)) &&
+				has(grants, "supplier_quote", "create") &&
+				has(grants, "product", "read"),
+			canCreateBank: bankAction("create"),
+			canUpdateBank: bankAction("update"),
+			canDeleteBank: bankAction("delete"),
+			canReadBankAccounts: true,
+			canRevealBankNumber: true,
 			contacts,
 			accounts: accounts.map(({ number, ...row }) => ({
 				...row,
@@ -405,18 +431,64 @@ export class SuppliersService {
 	) {
 		return this.write(
 			async (tx) => {
-				const { id, version, ...fields } = input;
-				await authorize(tx, userId, "supplier", id ? "update" : "create");
+				const {
+					id,
+					version,
+					code: _code,
+					requestId: _requestId,
+					number,
+					bankName,
+					swiftCode,
+					bankNotes,
+					attachmentId,
+					contactName,
+					contactPhone,
+					contactMobile,
+					contactWechat,
+					contactIsPrimary,
+					...fields
+				} = input;
+				const grants = await authorize(
+					tx,
+					userId,
+					"supplier",
+					id ? "update" : "create",
+				);
+				const current = id
+					? await tx.supplier.findUniqueOrThrow({
+							where: { id },
+							select: { code: true, normalizedCode: true, legacySource: true },
+						})
+					: null;
+				if (current && !reviewTx) requireCurrent(current, "供应商");
+				if (
+					fields.salespersonId &&
+					!(await tx.member.findFirst({
+						where: {
+							userId: fields.salespersonId,
+							organizationId: WORKSPACE_ID,
+						},
+						select: { id: true },
+					}))
+				)
+					throw new ConflictException("负责业务员已不在本工作区");
+				const code =
+					current?.code ?? (await allocatePartnerCode(tx, "supplier"));
 				const data = {
 					...fields,
-					normalizedCode: fields.code.normalize("NFKC").toUpperCase(),
+					code,
+					normalizedCode: current?.normalizedCode ?? code,
+					status: id ? fields.status : "lead",
 					paymentNetDays: fields.paymentNetDays ?? null,
 				};
-				const select = { id: true, version: true };
-				if (id) requireCurrent(await supplierIdentity(tx, id), "供应商");
+				const select = { id: true, version: true, name: true };
 				const row = id
 					? await tx.supplier.update({
-							where: { id, version, legacySource: null },
+							where: {
+								id,
+								version,
+								legacySource: current?.legacySource ?? null,
+							},
 							data: { ...data, version: { increment: 1 } },
 							select,
 						})
@@ -424,6 +496,29 @@ export class SuppliersService {
 							data: supplierCreateData(userId, data),
 							select,
 						});
+				if (!id) {
+					await applyInitialPartnerFields(
+						tx,
+						userId,
+						"supplier",
+						row,
+						{ number, bankName, swiftCode, bankNotes, attachmentId },
+						grants,
+						!!reviewTx,
+					);
+					if (contactName) {
+						await tx.supplierContact.create({
+							data: {
+								supplierId: row.id,
+								name: contactName,
+								phone: contactPhone ?? null,
+								mobile: contactMobile ?? null,
+								wechat: contactWechat ?? null,
+								isPrimary: contactIsPrimary ?? true,
+							},
+						});
+					}
+				}
 				await audit(tx, userId, row.id, id ? "update" : "create", row.version);
 				return row;
 			},
@@ -462,17 +557,24 @@ export class SuppliersService {
 		return this.write(
 			async (tx) => {
 				const { id, version, supplierId, ...fields } = input;
-				await this.authorizeChildWrite(
+				const parent = await this.authorizeChildWrite(
 					tx,
 					userId,
 					"supplier_contact",
 					id ? "update" : "create",
 					supplierId,
+					!!reviewTx,
 				);
 				const select = { id: true, version: true };
 				const row = id
 					? await tx.supplierContact.update({
-							where: { id, version, supplierId, legacySource: null },
+							where: {
+								id,
+								version,
+								supplierId,
+								crmDeletedAt: null,
+								...(!parent.legacySource && { legacySource: null }),
+							},
 							data: { ...fields, version: { increment: 1 } },
 							select,
 						})
@@ -502,17 +604,34 @@ export class SuppliersService {
 		return this.write(
 			async (tx) => {
 				const { id, version, supplierId, number, ...fields } = input;
-				await this.authorizeChildWrite(
+				const parent = await this.authorizeChildWrite(
 					tx,
 					userId,
 					"supplier_bank_account",
 					id ? "update" : "create",
 					supplierId,
+					!!reviewTx,
 				);
 				const select = { id: true, version: true };
+				if (fields.isDefault)
+					await tx.supplierBankAccount.updateMany({
+						where: {
+							supplierId,
+							crmDeletedAt: null,
+							isDefault: true,
+							...(id && { id: { not: id } }),
+						},
+						data: { isDefault: false, version: { increment: 1 } },
+					});
 				const row = id
 					? await tx.supplierBankAccount.update({
-							where: { id, version, supplierId, legacySource: null },
+							where: {
+								id,
+								version,
+								supplierId,
+								crmDeletedAt: null,
+								...(!parent.legacySource && { legacySource: null }),
+							},
 							data: {
 								...fields,
 								number: number ?? undefined,
@@ -546,17 +665,32 @@ export class SuppliersService {
 		return this.write(
 			async (tx) => {
 				const { id, supplierId, version } = input;
-				await this.authorizeChildWrite(
+				const parent = await this.authorizeChildWrite(
 					tx,
 					userId,
 					"supplier_contact",
 					"delete",
 					supplierId,
+					!!reviewTx,
 				);
-				await tx.supplierContact.delete({
-					where: { id, supplierId, version, legacySource: null },
-					select: { id: true },
+				const where = { id, supplierId, version, crmDeletedAt: null };
+				const child = await tx.supplierContact.findUniqueOrThrow({
+					where,
+					select: { legacySource: true },
 				});
+				if (child.legacySource && parent.legacySource && reviewTx)
+					await tx.supplierContact.update({
+						where,
+						data: {
+							crmDeletedAt: new Date(),
+							isPrimary: false,
+							version: { increment: 1 },
+						},
+					});
+				else
+					await tx.supplierContact.delete({
+						where: { ...where, legacySource: null },
+					});
 				await audit(tx, userId, id, "contact.delete", version);
 				return { id };
 			},
@@ -573,17 +707,32 @@ export class SuppliersService {
 		return this.write(
 			async (tx) => {
 				const { id, supplierId, version } = input;
-				await this.authorizeChildWrite(
+				const parent = await this.authorizeChildWrite(
 					tx,
 					userId,
 					"supplier_bank_account",
 					"delete",
 					supplierId,
+					!!reviewTx,
 				);
-				await tx.supplierBankAccount.delete({
-					where: { id, supplierId, version, legacySource: null },
-					select: { id: true },
+				const where = { id, supplierId, version, crmDeletedAt: null };
+				const child = await tx.supplierBankAccount.findUniqueOrThrow({
+					where,
+					select: { legacySource: true },
 				});
+				if (child.legacySource && parent.legacySource && reviewTx)
+					await tx.supplierBankAccount.update({
+						where,
+						data: {
+							crmDeletedAt: new Date(),
+							isDefault: false,
+							version: { increment: 1 },
+						},
+					});
+				else
+					await tx.supplierBankAccount.delete({
+						where: { ...where, legacySource: null },
+					});
 				await audit(tx, userId, id, "bank.delete", version);
 				return { id };
 			},
@@ -593,14 +742,9 @@ export class SuppliersService {
 	}
 
 	async bankNumber(userId: string, supplierId: string, id: string) {
-		const grants = await authorize(this.db, userId, "supplier", "read");
-		if (
-			!has(grants, "supplier_bank_account", "read") ||
-			!has(grants, "supplier_bank_account", "manage")
-		)
-			throw new ForbiddenException("没有查看完整银行账号的权限");
-		const row = await this.db.supplierBankAccount.findUnique({
-			where: { id, supplierId },
+		await authorize(this.db, userId, "supplier", "read");
+		const row = await this.db.supplierBankAccount.findFirst({
+			where: { id, supplierId, crmDeletedAt: null },
 			select: { number: true },
 		});
 		if (!row) throw new NotFoundException("供应商银行账户不存在");
@@ -739,11 +883,20 @@ export class SuppliersService {
 		resource: AccessResource,
 		action: AccessAction,
 		supplierId: string,
+		reviewed = false,
 	) {
 		const grants = await authorize(tx, userId, "supplier", "read");
-		if (!has(grants, resource, action))
+		const reviewedBank = reviewed && resource === "supplier_bank_account";
+		if (
+			!(reviewedBank
+				? has(grants, "supplier", "update")
+				: has(grants, resource, action))
+		)
 			throw new ForbiddenException("没有执行此供应商操作的权限");
-		requireCurrent(await supplierIdentity(tx, supplierId), "供应商");
+		const parent = await supplierIdentity(tx, supplierId);
+		if (!reviewed || resource === "supplier_quote")
+			requireCurrent(parent, "供应商");
+		return parent;
 	}
 
 	private async write<T>(
@@ -752,28 +905,30 @@ export class SuppliersService {
 		propose: (tx: Tx) => ReturnType<typeof proposePartnerChange>,
 	) {
 		if (reviewTx) return action(reviewTx);
-		try {
-			return await this.db.$transaction(
-				async (tx) => (await propose(tx)) ?? action(tx),
-				{
-					isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-				},
-			);
-		} catch (error) {
-			if (error instanceof Prisma.PrismaClientKnownRequestError) {
-				if (error.code === "P2003")
-					throw new ConflictException("此记录仍有关联资料，请先处理关联记录");
-				if (error.code === "P2002")
-					throw new ConflictException(
-						"编号、主要联系人或默认账户与现有记录冲突",
-					);
-				if (error.code === "P2025")
-					throw new ConflictException("记录已变更或不可编辑，请刷新后重试");
+		for (let attempt = 0; ; attempt++)
+			try {
+				return await this.db.$transaction(
+					async (tx) => (await propose(tx)) ?? action(tx),
+					{
+						isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+					},
+				);
+			} catch (error) {
+				if (isTransactionWriteConflict(error) && attempt < 7) continue;
+				if (error instanceof Prisma.PrismaClientKnownRequestError) {
+					if (error.code === "P2003")
+						throw new ConflictException("此记录仍有关联资料，请先处理关联记录");
+					if (error.code === "P2002")
+						throw new ConflictException(
+							"编号、主要联系人或默认账户与现有记录冲突",
+						);
+					if (error.code === "P2025")
+						throw new ConflictException("记录已变更或不可编辑，请刷新后重试");
+				}
+				if (isTransactionWriteConflict(error))
+					throw new ConflictException("记录已变更，请刷新后重试");
+				throw error;
 			}
-			if (isTransactionWriteConflict(error))
-				throw new ConflictException("记录已变更，请刷新后重试");
-			throw error;
-		}
 	}
 }
 
@@ -791,11 +946,15 @@ export async function requireSupplierDocumentAccess(
 		throw new ForbiddenException("没有读取供应商附件的权限");
 
 	if (action === "update") {
+		const policy = await partnerPolicy(tx);
+		const parent = await supplierIdentity(tx, supplierId);
 		if (
 			!has(grants, "supplier", "update") ||
-			!(await canEditPartner(tx, "supplier", supplierId, userId))
+			(policy &&
+				(policy.reviewerId === userId ||
+					!(await canEditPartner(tx, "supplier", parent, userId, policy))))
 		)
 			throw new ForbiddenException("没有修改该供应商的权限");
-		requireCurrent(await supplierIdentity(tx, supplierId), "供应商");
+		requireCurrent(parent, "供应商");
 	}
 }

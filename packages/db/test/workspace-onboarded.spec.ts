@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { isOnboarded, markOnboarded } from "../src/workspace";
+import {
+	isOnboarded,
+	markOnboarded,
+	readMenuItems,
+	writeMenuItems,
+} from "../src/workspace";
 
 const AT = new Date("2026-08-03T17:00:00.000Z");
 
@@ -42,5 +47,27 @@ describe("markOnboarded", () => {
 			theme: "dark",
 			onboardedAt: AT.toISOString(),
 		});
+	});
+});
+
+describe("optional menu items", () => {
+	it("hides every optional item by default and ignores unknown values", () => {
+		expect(readMenuItems(null)).toEqual([]);
+		expect(readMenuItems('{"menuItems":"shipments"}')).toEqual([]);
+		expect(readMenuItems('{"menuItems":["other","shipments"]}')).toEqual([
+			"shipments",
+		]);
+	});
+
+	it("survives a later settings save and keeps the onboarding mark", () => {
+		const saved = writeMenuItems(markOnboarded(null, AT), [
+			"payables",
+			"purchaseOrders",
+		]);
+		const again = markOnboarded(saved, new Date("2027-01-01T00:00:00.000Z"));
+
+		expect(readMenuItems(again)).toEqual(["purchaseOrders", "payables"]);
+		expect(isOnboarded(again)).toBe(true);
+		expect(readMenuItems(writeMenuItems(again, []))).toEqual([]);
 	});
 });

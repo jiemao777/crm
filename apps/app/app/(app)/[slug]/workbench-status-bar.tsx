@@ -2,10 +2,7 @@
 
 import { Button } from "@crm/ui/components/button";
 import { MailSyncIndicator } from "@crm/ui/components/mail-state";
-import {
-	WorkbenchStatusBar,
-	WorkbenchStatusChip,
-} from "@crm/ui/components/workbench-metric";
+import { WorkbenchStatusBar } from "@crm/ui/components/workbench-metric";
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { SHANGHAI_TIME_ZONE, shanghaiDate } from "@/lib/business-date";
@@ -56,10 +53,6 @@ export function WorkbenchStatus() {
 		...trpc.mailAccounts.list.queryOptions(),
 		refetchInterval: 60000,
 	});
-	const rate = useQuery({
-		...trpc.exchangeRates.orderDefault.queryOptions({ currency: "USD" }),
-		staleTime: 10 * 60000,
-	});
 	const rates = useQuery({
 		...trpc.exchangeRates.list.queryOptions({ page: 1 }),
 		staleTime: 5 * 60000,
@@ -73,7 +66,6 @@ export function WorkbenchStatus() {
 	const hasMailbox = !accounts.isPending && health.active.length > 0;
 	const failed =
 		runtime.isError || accounts.isError || health.failed.length > 0;
-	const usd = rate.data?.rate ?? null;
 	const needsRateConfirmation =
 		rates.data?.canManage &&
 		rates.data.sync.date === shanghaiDate(today) &&
@@ -95,19 +87,6 @@ export function WorkbenchStatus() {
 								: "邮箱手动同步"
 					}
 				/>
-			) : null}
-			{usd !== null ? (
-				<WorkbenchStatusChip className="border-info/50 bg-info/20 text-foreground">
-					汇率
-					<span className="font-mono font-semibold tabular-nums">
-						USD 100 = ¥{usd.toFixed(2)}
-					</span>
-					{rate.data?.effectiveDate ? (
-						<span className="font-mono tabular-nums">
-							· {rate.data.effectiveDate.slice(5)} 生效
-						</span>
-					) : null}
-				</WorkbenchStatusChip>
 			) : null}
 			{needsRateConfirmation && (
 				<Button

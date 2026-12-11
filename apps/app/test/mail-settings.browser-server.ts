@@ -259,6 +259,7 @@ async function query<T>(
 }
 const t = initTRPC.context<{ userId: string }>().create();
 const router = t.router({
+	mailPush: t.router({ publicKey: t.procedure.query(() => null) }),
 	access: t.router({
 		me: t.procedure.query(({ ctx }) =>
 			query("access.me", ctx.userId, undefined, accessError, () => ({
@@ -494,7 +495,9 @@ const server = Bun.serve({
 		const url = new URL(request.url);
 		if (url.pathname === "/" || url.pathname === "/editor") {
 			const page = url.pathname === "/editor" ? "editor" : "settings";
-			const language = url.searchParams.get("lang") === "en" ? "en" : "zh";
+			const requested = url.searchParams.get("lang");
+			const language =
+				requested === "en" || requested === "zh-Hant" ? requested : "zh";
 			return new Response(
 				`<!doctype html><html lang="${language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Isolated mail settings and editor</title>${stylesheetPath ? '<link rel="stylesheet" href="/styles.css">' : ""}<body><div id="root" data-page="${page}" data-language="${language}"></div><script type="module" src="/bundle.js"></script></body></html>`,
 				{

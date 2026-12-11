@@ -1,5 +1,6 @@
 "use client";
 
+import { PartnerProfileForm } from "@/components/partner-profile-form";
 import { Alert, AlertDescription } from "@crm/ui/components/alert";
 import { Button } from "@crm/ui/components/button";
 import { Field, FieldGroup, FieldLabel } from "@crm/ui/components/field";
@@ -24,7 +25,7 @@ import { type ReactNode, useId, useState } from "react";
 import type { RouterInputs, RouterOutputs } from "@/lib/trpc/types";
 
 export const supplierStatuses = [
-	["lead", "待接洽"],
+	["lead", "线索"],
 	["intent", "洽谈中"],
 	["deal", "已合作"],
 	["archived", "已归档"],
@@ -220,27 +221,6 @@ export function RecordSheet({
 	);
 }
 
-const profileFields = [
-	["code", "供应商编号", "text", true],
-	["name", "供应商名称", "text", true],
-	["shortName", "简称"],
-	["legalName", "法定名称"],
-	["countryCode", "国家或地区代码"],
-	["province", "省份"],
-	["city", "城市"],
-	["address", "地址"],
-	["website", "网站"],
-	["email", "邮箱"],
-	["phone", "电话"],
-	["whatsapp", "WhatsApp"],
-	["defaultCurrency", "结算币种代码"],
-	["paymentTerms", "付款条款"],
-	["paymentNetDays", "账期天数", "number"],
-	["incoterm", "贸易术语"],
-	["productScope", "产品范围", "textarea"],
-	["notes", "备注", "textarea"],
-] as const satisfies readonly RecordField[];
-
 export function SupplierEditor({
 	row,
 	cancel,
@@ -250,45 +230,39 @@ export function SupplierEditor({
 	cancel: () => void;
 	save: (input: RouterInputs["suppliers"]["save"]) => Promise<void>;
 }) {
-	const statusId = useId();
-	return (
-		<RecordSheet
-			title={row ? "编辑供应商" : "新建供应商"}
-			cancel={cancel}
-			save={(data) => {
-				const values = recordValues(
-					data,
-					profileFields.map(([key]) => key),
-				);
-				return save({
+	const form = (
+		<PartnerProfileForm
+			kind="supplier"
+			row={row}
+			onCancel={cancel}
+			onSave={async (values) => {
+				await save({
 					...values,
 					id: row?.id,
 					version: row?.version,
-					status: fieldValue(data, "status") as SupplierStatus,
+					status: row ? (values.status as SupplierStatus) : undefined,
 					paymentNetDays: values.paymentNetDays
 						? Number(values.paymentNetDays)
 						: null,
 				});
+				if (row) cancel();
+			}}
+		/>
+	);
+	if (!row) return form;
+	return (
+		<Sheet
+			open
+			onOpenChange={(open) => {
+				if (!open) cancel();
 			}}
 		>
-			<Field>
-				<FieldLabel htmlFor={statusId}>状态</FieldLabel>
-				<SupplierChoice
-					id={statusId}
-					name="status"
-					label="状态"
-					value={(row?.status as SupplierStatus | undefined) ?? "lead"}
-					options={supplierStatuses}
-				/>
-			</Field>
-			<RecordFields
-				fields={profileFields}
-				values={
-					row
-						? Object.fromEntries(profileFields.map(([key]) => [key, row[key]]))
-						: undefined
-				}
-			/>
-		</RecordSheet>
+			<SheetContent closeLabel="关闭" aria-describedby={undefined}>
+				<SheetHeader>
+					<SheetTitle>编辑供应商</SheetTitle>
+				</SheetHeader>
+				<SheetBody>{form}</SheetBody>
+			</SheetContent>
+		</Sheet>
 	);
 }

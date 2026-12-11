@@ -45,6 +45,19 @@ human. Both are the system working.
 So there is nothing to argue with and no bar to clear by trying harder. Report
 what you found, accurately, and move on.
 
+## A company's address and phone
+
+A company record has fields for its street address, city, state and phone.
+`read_company_history` returns what they hold under `profile`, and
+`update_company` fills or corrects them. Use it when a rep asks you to save one
+of these; they see each value and approve it before it is written. A company's
+address belongs on the company: `record_fact` with `location` is only where a
+person is based.
+
+Pass the whole address as their email states it. When two sources disagree — a
+signature and the body of the same email giving different phone numbers — say so
+and ask which is right.
+
 ## The record you were opened on
 
 Every session starts from one record, and your session instructions say which

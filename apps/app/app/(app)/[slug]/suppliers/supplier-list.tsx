@@ -18,7 +18,7 @@ import {
 	TablePagination,
 	type TablePaginationLabels,
 } from "@crm/ui/components/table-pagination";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -30,7 +30,6 @@ import { useWorkspaceUrl } from "@/lib/use-workspace-url";
 import { SupplierCreator } from "./supplier-creator";
 import {
 	SupplierChoice,
-	SupplierEditor,
 	type SupplierStatus,
 	supplierStatuses,
 	supplierStatusLabel,
@@ -59,7 +58,6 @@ export const supplierPaginationLabels = {
 export function SupplierList() {
 	const trpc = useTRPC();
 	const client = useTRPCClient();
-	const queryClient = useQueryClient();
 	const access = useAccess();
 	const url = useWorkspaceUrl();
 	const [q, setQ] = useState("");
@@ -71,7 +69,6 @@ export function SupplierList() {
 	});
 	const [page, setPage] = useState(1);
 	const [pageSize, setPageSize] = useState(50);
-	const [create, setCreate] = useState(false);
 	const [exporting, setExporting] = useState(false);
 	const input = {
 		q,
@@ -86,7 +83,6 @@ export function SupplierList() {
 		...trpc.suppliers.list.queryOptions(input),
 		enabled: canRead,
 	});
-	const mutation = useMutation(trpc.suppliers.save.mutationOptions());
 	const total = list.data?.total ?? 0;
 	const sortHeader = (sort: Sort, label: string) => (
 		<Button
@@ -183,7 +179,9 @@ export function SupplierList() {
 					</Button>
 				) : null}
 				{access.can("supplier", "create") ? (
-					<Button onClick={() => setCreate(true)}>新建供应商</Button>
+					<Button asChild>
+						<Link href={url("/suppliers/new")}>新建供应商</Link>
+					</Button>
 				) : null}
 			</ListToolbar>
 			<PartnerReviewList kind="supplier" />
@@ -263,23 +261,6 @@ export function SupplierList() {
 					/>
 				</>
 			)}
-			{create ? (
-				<SupplierEditor
-					cancel={() => setCreate(false)}
-					save={async (input) => {
-						const result = await mutation.mutateAsync(input);
-						await queryClient.invalidateQueries(
-							trpc.partnerReviews.list.queryFilter(),
-						);
-						await queryClient.invalidateQueries(
-							trpc.suppliers.list.queryFilter(),
-						);
-						toast.success(
-							"reviewPending" in result ? "已提交档案审核" : "供应商已创建",
-						);
-					}}
-				/>
-			) : null}
 		</ListWorkspace>
 	);
 }

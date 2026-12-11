@@ -1,4 +1,4 @@
-import type { Approval } from "eve/tools/approval";
+import type { Approval, ApprovalPolicy } from "eve/tools/approval";
 import { taskAccessAllowed } from "./access";
 import { APP_AUTH } from "./app-auth";
 
@@ -19,7 +19,7 @@ export function isAutomated(session: {
 	);
 }
 
-export const sharedRecordWrite: Approval = async ({ session, toolInput }) => {
+export const sharedRecordWrite: ApprovalPolicy = async ({ session, toolInput }) => {
 	const attributes = session.auth.current?.attributes;
 	const userId =
 		typeof attributes?.userId === "string"

@@ -121,6 +121,8 @@ test("supplier writes use supplier grants without customer update", async () => 
 		"suppliers.detail",
 		"suppliers.save",
 		"suppliers.saveContact",
+		"suppliers.saveBank",
+		"suppliers.removeBank",
 		"suppliers.addQuote",
 		"paymentRequests.deleteDocument",
 	]) {
@@ -136,7 +138,6 @@ test("supplier deletes, unknown procedures and missing reads are refused", async
 	for (const path of [
 		"suppliers.remove",
 		"suppliers.removeContact",
-		"suppliers.saveBank",
 		"suppliers.unknown",
 	])
 		await expect(access.requestContext("actor", path, true)).rejects.toThrow(

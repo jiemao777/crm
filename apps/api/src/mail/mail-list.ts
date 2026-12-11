@@ -753,20 +753,33 @@ export async function listMailThreads(
 					{ length: Math.ceil(attachmentMessages.length / 2000) },
 					(_, index) =>
 						db.$queryRaw<{ id: string; messageId: string }[]>(Prisma.sql`
-							SELECT a.id, a."messageId"
-							FROM "emailAttachment" a
-							JOIN "emailMessage" m ON m.id = a."messageId"
-							WHERE a."messageId" = ANY(${attachmentMessages
-								.slice(index * 2000, (index + 1) * 2000)
-								.map((message) => message.id)}::text[])
-								AND (
-									a."contentId" IS NULL
-									OR m."bodyHtml" IS NULL
-									OR strpos(
-										lower(m."bodyHtml"),
-										lower('cid:' || btrim(a."contentId", '<> '))
-									) = 0
-								)
+							SELECT file.id, grouped."messageId"
+							FROM (
+								SELECT
+									a."messageId",
+									array_agg(a.id) AS ids,
+									array_agg(a."contentId") AS cids
+								FROM "emailAttachment" a
+								WHERE a."messageId" = ANY(${attachmentMessages
+									.slice(index * 2000, (index + 1) * 2000)
+									.map((message) => message.id)}::text[])
+								GROUP BY a."messageId"
+							) grouped
+							JOIN "emailMessage" m ON m.id = grouped."messageId"
+							CROSS JOIN LATERAL (
+								SELECT CASE
+									WHEN array_remove(grouped.cids, NULL) <> '{}'
+									THEN lower(m."bodyHtml" COLLATE "C")
+								END AS html
+								OFFSET 0
+							) body
+							CROSS JOIN LATERAL unnest(grouped.ids, grouped.cids) AS file(id, cid)
+							WHERE file.cid IS NULL
+								OR body.html IS NULL
+								OR strpos(
+									body.html,
+									lower(('cid:' || btrim(file.cid, '<> ')) COLLATE "C")
+								) = 0
 						`),
 				),
 			)

@@ -74,6 +74,7 @@ import {
 	workspaceLabel,
 } from "@/components/app-header";
 import { AppearanceMenu } from "@/components/appearance-menu";
+import { ExchangeRateChip } from "@/components/exchange-rate-chip";
 import { GlobalChatButton } from "@/components/global-chat";
 import { IntentLink as Link } from "@/components/intent-link";
 import { LanguageMenu } from "@/components/language-menu";
@@ -165,6 +166,8 @@ function useNavigationModel() {
 	const access = useAccess();
 	const capabilities = usePdfCapabilities();
 	const workspaceUrl = useWorkspaceUrl();
+	const trpc = useTRPC();
+	const workspace = useQuery(trpc.workspace.get.queryOptions());
 	const isAdmin = ["owner", "admin"].includes(
 		access.permission?.systemRole ?? "",
 	);
@@ -189,7 +192,7 @@ function useNavigationModel() {
 			access.can("product", "read"),
 			access.can("company", "read") || access.can("customer_pool", "read"),
 		).map((entry) => ({ href: entry.href, label: t(entry.title) })),
-		"nav.suppliers": supplierNavigation().map((entry) => ({
+		"nav.suppliers": supplierNavigation(workspace.data?.menuItems).map((entry) => ({
 			href: entry.href,
 			label: t(entry.title),
 		})),
@@ -788,92 +791,6 @@ function MobileDrawer({ model }: { model: NavigationModel }) {
 	);
 }
 
-type LiveFxResponse = {
-	usdCny: number | null;
-	eurCny: number | null;
-	updatedAt: string | null;
-};
-
-function formatFx(value: number) {
-	return value.toFixed(3);
-}
-
-function HeaderExchangeRates() {
-	const trpc = useTRPC();
-	const workspaceUrl = useWorkspaceUrl();
-	const { language } = useLanguage();
-	const zh = language !== "en";
-
-	const customRates = useQuery({
-		...trpc.exchangeRates.list.queryOptions({ page: 1 }),
-		staleTime: 5 * 60 * 1000,
-		retry: false,
-	});
-
-	const liveRates = useQuery({
-		queryKey: ["header-live-exchange-rates"],
-		queryFn: async (): Promise<LiveFxResponse | null> => {
-			const res = await fetch("/api/exchange-rates", {
-				credentials: "same-origin",
-			});
-			if (!res.ok) return null;
-			return (await res.json()) as LiveFxResponse;
-		},
-		staleTime: 30 * 60 * 1000,
-		retry: false,
-	});
-
-	const customUsd = customRates.data?.latest.USD;
-	const customEur = customRates.data?.latest.EUR;
-	const usdValue = customUsd
-		? Number(customUsd) / 100
-		: (liveRates.data?.usdCny ?? null);
-	const eurValue = customEur
-		? Number(customEur) / 100
-		: (liveRates.data?.eurCny ?? null);
-
-	if (usdValue === null && eurValue === null) return null;
-
-	const hasCustom = Boolean(customUsd || customEur);
-	const tip = zh
-		? hasCustom
-			? "当前展示企业汇率设置（点击前往维护）"
-			: "参考市场汇率（点击前往配置企业汇率）"
-		: hasCustom
-			? "Workspace exchange rates (click to manage)"
-			: "Reference market FX rates (click to configure)";
-
-	return (
-		<Tooltip>
-			<TooltipTrigger asChild>
-				<Link
-					href={workspaceUrl("/settings/exchange-rates")}
-					className="hidden items-center gap-1.5 rounded-full border border-info/50 bg-info/20 px-2.5 py-1 text-xs text-foreground tabular-nums transition hover:border-info/70 hover:bg-info/25 xl:inline-flex"
-				>
-					{usdValue !== null ? (
-						<span>
-							USD{" "}
-							<strong className="font-semibold">{formatFx(usdValue)}</strong>
-						</span>
-					) : null}
-					{usdValue !== null && eurValue !== null ? (
-						<span className="text-muted-foreground" aria-hidden="true">
-							|
-						</span>
-					) : null}
-					{eurValue !== null ? (
-						<span>
-							EUR{" "}
-							<strong className="font-semibold">{formatFx(eurValue)}</strong>
-						</span>
-					) : null}
-				</Link>
-			</TooltipTrigger>
-			<TooltipContent>{tip}</TooltipContent>
-		</Tooltip>
-	);
-}
-
 export function LarkShell({
 	user,
 	ingchoBrand,
@@ -919,7 +836,9 @@ export function LarkShell({
 					<HeaderSearch lark />
 					<div id="app-header-actions" className="min-w-0 flex-1" />
 					<div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-1">
-						<HeaderExchangeRates />
+						<div className="mr-1.5 hidden xl:block">
+							<ExchangeRateChip />
+						</div>
 						<HeaderSearchButton />
 						<QuickCreateMenu />
 						<MessagesAction />

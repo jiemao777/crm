@@ -16,6 +16,7 @@ import { HydrateClient } from "@/lib/trpc/hydrate";
 import { getServerQueryClient, getServerTrpc } from "@/lib/trpc/server";
 import { AgentProviders } from "./agent-providers";
 import { MailTranslationSettings } from "./mail-translation-settings";
+import { MenuSettings } from "./menu-settings";
 import { ResearchProvider } from "./research-provider";
 import { SettingsSectionLinks } from "./settings-section-links";
 import { WorkspaceAiSettings } from "./workspace-ai-settings";
@@ -68,6 +69,9 @@ export default async function GeneralSettingsPage() {
 						/>
 						<SettingsSection id="settings-workspace">
 							<WorkspaceForm />
+						</SettingsSection>
+						<SettingsSection id="settings-menu">
+							<MenuSettings />
 						</SettingsSection>
 						{canReadSettings ? (
 							<>

@@ -106,7 +106,7 @@ export const preferenceStore = z
 			bulkView: z.enum(["tasks", "messages"]).default("tasks"),
 			bulkMailPlacement: z.enum(["sent", "separate"]).default("sent"),
 			customerPoolEmailNotifications: z.boolean().default(true),
-			desktopNewMailNotifications: z.boolean().default(false),
+			desktopNewMailNotifications: z.boolean().default(true),
 			desktopPendingMailNotifications: z.boolean().default(false),
 			desktopSendFailureNotifications: z.boolean().default(false),
 			defaultCc: preferenceValues.shape.defaultCc.default([]),

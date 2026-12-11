@@ -813,6 +813,15 @@ function Question({
 	agent: ReturnType<typeof useEveAgent>;
 	disabled: boolean;
 }) {
+	const { language } = useLanguage();
+	const optionLabel = (option: { id: string; label: string }) =>
+		question.request.kind !== "approval"
+			? option.label
+			: option.id === "approve"
+				? localizeUiText(language, "确认", option.label)
+				: option.id === "deny"
+					? localizeUiText(language, "拒绝", option.label)
+					: option.label;
 	return (
 		<Message>
 			<AgentAvatar />
@@ -837,7 +846,7 @@ function Question({
 								])
 							}
 						>
-							{option.label}
+							{optionLabel(option)}
 						</Button>
 					))}
 				</div>
