@@ -15,7 +15,7 @@ function PageShell({
 				data-slot="page-shell-scroll"
 				data-surface={surface}
 				className={cn(
-					"flex min-w-0 flex-1 flex-col overflow-y-auto p-4",
+					"relative flex min-w-0 flex-1 flex-col overflow-y-auto p-4",
 					surface === "workbench" && "workbench-surface",
 					surface === "canvas" && "bg-card",
 				)}

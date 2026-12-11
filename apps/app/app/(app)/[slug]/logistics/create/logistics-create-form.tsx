@@ -446,7 +446,7 @@ function LogisticsCreateForm({
 		: "必填项已就绪";
 	return (
 		<form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-			<div className="min-h-0 flex-1 overflow-y-auto">
+			<div className="relative min-h-0 flex-1 overflow-y-auto">
 				<div className="mx-auto grid w-full max-w-[1120px] gap-5 px-4 pt-5 pb-8 sm:px-6">
 					<CreateHeader
 						href={listHref}
