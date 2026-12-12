@@ -106,14 +106,6 @@ export async function retireExhausted(
 	`;
 }
 
-const subjectFields = {
-	id: true,
-	contactId: true,
-	companyId: true,
-	emailThreadId: true,
-	kind: true,
-} as const;
-
 export async function completeTask(
 	taskId: string,
 	outcome: string,
@@ -126,17 +118,15 @@ export async function completeTask(
 			outcome: outcome.slice(0, 500),
 			...(sessionId ? { sessionId } : {}),
 		},
-		select: subjectFields,
+		select: {
+			id: true,
+			contactId: true,
+			companyId: true,
+			emailThreadId: true,
+			kind: true,
+		},
 	});
-
 	return completed ?? null;
-}
-
-export async function taskSubject(taskId: string): Promise<TaskSubject | null> {
-	return db.agentTask.findUnique({
-		where: { id: taskId },
-		select: subjectFields,
-	});
 }
 
 export async function noteSession(

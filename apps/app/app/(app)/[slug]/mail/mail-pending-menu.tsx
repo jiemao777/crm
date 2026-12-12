@@ -5,6 +5,7 @@ import {
 	mailPendingPresets,
 	mailWallTime,
 } from "@crm/db/mail-pending";
+import { zonedDateFormat } from "@crm/db/zoned-date-format";
 import { Button } from "@crm/ui/components/button";
 import { Input } from "@crm/ui/components/input";
 import {
@@ -105,16 +106,13 @@ export function MailPendingMenu({
 	);
 	let formatter: Intl.DateTimeFormat | undefined;
 	function formatTime(at: Date) {
-		formatter ??= new Intl.DateTimeFormat(
-			language === "en" ? "en-GB" : "zh-CN",
-			{
-				timeZone,
-				weekday: "long",
-				hour: "2-digit",
-				minute: "2-digit",
-				hourCycle: "h23",
-			},
-		);
+		formatter ??= zonedDateFormat(language === "en" ? "en-GB" : "zh-CN", {
+			timeZone,
+			weekday: "long",
+			hour: "2-digit",
+			minute: "2-digit",
+			hourCycle: "h23",
+		});
 		return formatter.format(at);
 	}
 	function save(at: Date | null) {
@@ -364,7 +362,7 @@ export function MailPendingTime({
 			? `${localizeUiText(language, "今天", "Today")} ${wall.time}`
 			: wall.date === tomorrow
 				? `${localizeUiText(language, "明天", "Tomorrow")} ${wall.time}`
-				: new Intl.DateTimeFormat(language === "en" ? "en-GB" : "zh-CN", {
+				: zonedDateFormat(language === "en" ? "en-GB" : "zh-CN", {
 						timeZone,
 						month: "2-digit",
 						day: "2-digit",

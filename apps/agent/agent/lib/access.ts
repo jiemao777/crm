@@ -81,13 +81,13 @@ export async function taskAccessAllowed(
 				throw error;
 			}
 		}
-		const sameTarget =
+		const sameActorAndTarget =
 			pending.userId === task.userId &&
 			pending.companyId === (task.companyId ?? null) &&
 			pending.contactId === (task.contactId ?? null) &&
 			pending.dealId === (task.dealId ?? null) &&
 			pending.emailThreadId === (task.emailThreadId ?? null);
-		if (!sameTarget && !(await targetAccessAllowed(pending, database)))
+		if (!sameActorAndTarget && !(await targetAccessAllowed(pending, database)))
 			return false;
 	}
 	return targetAccessAllowed(task, database);

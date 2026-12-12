@@ -74,10 +74,12 @@ export class DashboardService {
 			? tasks.flatMap((task) => (task.company ? [task.company.id] : []))
 			: [];
 		if (!ids.length) return hubCompanies(this.db, [], null, {});
-		const access = new AccessService(this.db);
-		const effective = await access.effective(userId);
+		const authorization = new AccessService(this.db).requestAuthorization(
+			userId,
+		);
+		const effective = await authorization.effective();
 		const visible = grantScopes(effective.grants, "company", "read").length
-			? await access.scope(userId, "company", "read")
+			? await authorization.companyReadScope()
 			: null;
 		return hubCompanies(
 			this.db,

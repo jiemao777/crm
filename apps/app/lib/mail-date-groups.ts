@@ -1,3 +1,4 @@
+import { zonedDateFormat } from "@crm/db/zoned-date-format";
 import { localizeUiText } from "@/lib/ui-text";
 import type { Language } from "./i18n-core";
 import { mailCalendarDay, shiftMailCalendarDay } from "./mail-time-zone";
@@ -10,14 +11,27 @@ export function mailDateGroup(
 	language: Language,
 	timeZone: string,
 ): MailDateGroup {
-	const day = mailCalendarDay(value, timeZone);
 	const today = mailCalendarDay(now, timeZone);
+	return groupForDay(
+		mailCalendarDay(value, timeZone),
+		today,
+		shiftMailCalendarDay(today.key, -1),
+		language,
+	);
+}
+
+function groupForDay(
+	day: ReturnType<typeof mailCalendarDay>,
+	today: ReturnType<typeof mailCalendarDay>,
+	yesterday: string,
+	language: Language,
+): MailDateGroup {
 	if (day.key === today.key)
 		return {
 			key: "today",
 			label: language !== "en" ? localizeUiText(language, "今天") : "Today",
 		};
-	if (day.key === shiftMailCalendarDay(today.key, -1))
+	if (day.key === yesterday)
 		return {
 			key: "yesterday",
 			label: language !== "en" ? localizeUiText(language, "昨天") : "Yesterday",
@@ -41,7 +55,7 @@ export function mailDateGroup(
 						parts: ["", "年", "月"],
 						values: [day.year, month],
 					})
-				: new Intl.DateTimeFormat("en", {
+				: zonedDateFormat("en", {
 						month: "long",
 						year: "numeric",
 						timeZone: "UTC",
@@ -55,16 +69,28 @@ export function mailDateGroups(
 	language: Language,
 	timeZone: string,
 ) {
+	if (!values.length) return [];
+	const today = mailCalendarDay(now, timeZone);
+	const yesterday = shiftMailCalendarDay(today.key, -1);
 	const groups = values.map((value) =>
-		mailDateGroup(value, now, language, timeZone),
+		groupForDay(mailCalendarDay(value, timeZone), today, yesterday, language),
 	);
 	const counts = new Map<string, number>();
 	for (const group of groups)
 		counts.set(group.key, (counts.get(group.key) ?? 0) + 1);
-	return groups.map((group, index) => ({
-		...group,
-		first: index === 0 || groups[index - 1]?.key !== group.key,
-		count: counts.get(group.key) ?? 0,
-		heading: `${group.label} (${counts.get(group.key) ?? 0} ${language !== "en" ? localizeUiText(language, "个会话") : counts.get(group.key) === 1 ? "conversation" : "conversations"})`,
-	}));
+	return groups.map((group, index) => {
+		const count = counts.get(group.key) ?? 0;
+		const unit =
+			language !== "en"
+				? localizeUiText(language, "个会话")
+				: count === 1
+					? "conversation"
+					: "conversations";
+		return {
+			...group,
+			first: index === 0 || groups[index - 1]?.key !== group.key,
+			count,
+			heading: `${group.label} (${count} ${unit})`,
+		};
+	});
 }

@@ -3986,6 +3986,7 @@ describe("customer pool release SQL lifecycle", () => {
 				});
 				const unusedServices = await Promise.all(
 					[
+						["customer-analysis.service", "CustomerAnalysisService"],
 						[
 							"customer-duplicate-search-preferences.service",
 							"CustomerDuplicateSearchPreferencesService",
@@ -4156,7 +4157,15 @@ describe("customer pool release SQL lifecycle", () => {
 					new Promise<globalThis.Response>((resolve, reject) => {
 						const client = request(
 							url,
-							{ ...options, agent: false },
+							{
+								method: options.method,
+								headers: {
+									...options.headers,
+									"content-length": String(Buffer.byteLength(options.body)),
+								},
+								signal: options.signal,
+								agent: false,
+							},
 							(incoming) => {
 								const chunks: Buffer[] = [];
 								incoming.on("data", (chunk: Buffer) => chunks.push(chunk));

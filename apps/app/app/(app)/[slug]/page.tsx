@@ -26,24 +26,22 @@ export default async function OverviewPage({
 	await queryClient.prefetchQuery(trpc.users.me.queryOptions());
 
 	const dashboard = (
-		<PageShell surface="workbench">
-			<PageShellHeader className="mx-auto w-full max-w-7xl">
-				<PageShellHeading>
-					<HydrateClient>
+		<HydrateClient>
+			<PageShell surface="workbench">
+				<PageShellHeader className="mx-auto w-full max-w-7xl">
+					<PageShellHeading>
 						<OverviewGreeting />
-					</HydrateClient>
-				</PageShellHeading>
-				<PageShellActions>
-					<OverviewScopeToggle />
-				</PageShellActions>
-			</PageShellHeader>
+					</PageShellHeading>
+					<PageShellActions>
+						<OverviewScopeToggle />
+					</PageShellActions>
+				</PageShellHeader>
 
-			<PageShellContent>
-				<HydrateClient>
+				<PageShellContent>
 					<DashboardSummary />
-				</HydrateClient>
-			</PageShellContent>
-		</PageShell>
+				</PageShellContent>
+			</PageShell>
+		</HydrateClient>
 	);
 	return slug === "pangoo" ? (
 		<OperationsSwitch userId={user.id} email={user.email}>

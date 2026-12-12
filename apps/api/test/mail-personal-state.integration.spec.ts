@@ -426,8 +426,10 @@ test("attachment previews skip inline images before applying the five-file limit
 								createdAt: at,
 							})),
 							...files.map((filename, i) => ({
+								id: `preview-${i}`,
+								size: i + 1,
 								filename,
-								createdAt: new Date(at.getTime() + i + 1),
+								createdAt: new Date(at.getTime() + Math.floor(i / 2) + 1),
 							})),
 						],
 					},
@@ -443,9 +445,11 @@ test("attachment previews skip inline images before applying the five-file limit
 			keywordField: "subject",
 		});
 		expect(result.threads[0]?.attachmentCount).toBe(7);
-		expect(
-			result.threads[0]?.latest.attachments.map((row) => row.filename),
-		).toEqual(files.slice(0, 5));
+		expect(result.threads[0]?.latest.attachments).toEqual(
+			files
+				.slice(0, 5)
+				.map((filename, i) => ({ id: `preview-${i}`, filename, size: i + 1 })),
+		);
 	}
 });
 

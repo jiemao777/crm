@@ -1,3 +1,5 @@
+import { zonedDateFormat } from "./zoned-date-format";
+
 export const MAIL_FONT_FAMILIES = [
 	"Calibri",
 	"Arial",
@@ -61,7 +63,7 @@ export const MAIL_TIME_ZONES = [
 
 export function isMailTimeZone(value: string) {
 	try {
-		new Intl.DateTimeFormat("en-US", { timeZone: value });
+		zonedDateFormat("en-US", { timeZone: value });
 		return true;
 	} catch {
 		return false;

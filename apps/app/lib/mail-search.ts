@@ -229,6 +229,12 @@ function mailSearchDate(
 	end = false,
 ): string | undefined {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+	const day = new Date(`${value}T00:00:00Z`);
+	if (
+		!Number.isFinite(day.getTime()) ||
+		day.toISOString().slice(0, 10) !== value
+	)
+		return undefined;
 	const date = mailDayStart(
 		end ? shiftMailCalendarDay(value, 1) : value,
 		timeZone,

@@ -4,6 +4,7 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./zoned-date-format": "./src/zoned-date-format.ts",
 		"./customer-analysis": "./src/customer-analysis.ts",
 		"./owned-test-database": "./src/owned-test-database.ts",
 		"./quotation-extraction": "./src/quotation-extraction.ts",

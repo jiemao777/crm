@@ -1,3 +1,5 @@
+import { zonedDateFormat } from "@crm/db/zoned-date-format";
+
 export const TIMEZONES = [
 	"Pacific/Auckland",
 	"Australia/Sydney",
@@ -42,7 +44,7 @@ export const TIMEZONES = [
 ] as const;
 
 export function utcOffsetLabel(timeZone: string, at: Date): string {
-	const part = new Intl.DateTimeFormat("en-US", {
+	const part = zonedDateFormat("en-US", {
 		timeZone,
 		timeZoneName: "shortOffset",
 	})
@@ -64,7 +66,7 @@ export function buyerLocalTime(
 	at = new Date(),
 ): string {
 	try {
-		return new Intl.DateTimeFormat(locale, {
+		return zonedDateFormat(locale, {
 			timeZone,
 			weekday: "short",
 			hour: "2-digit",
@@ -77,7 +79,7 @@ export function buyerLocalTime(
 
 export function buyerHour(timeZone: string, at = new Date()): number | null {
 	try {
-		const part = new Intl.DateTimeFormat("en-US", {
+		const part = zonedDateFormat("en-US", {
 			timeZone,
 			hour: "numeric",
 			hour12: false,

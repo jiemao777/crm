@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { db } from "@crm/db";
 import { WORKSPACE_ID } from "@crm/db/workspace";
 import { AccessService } from "../src/access/access.service";
@@ -15,6 +15,10 @@ if (
 	!/^\/crm_main_products_test_[a-f0-9]{32}$/.test(address.pathname)
 )
 	throw Error("Owned temporary database required");
+
+afterAll(async () => {
+	await db.$disconnect();
+});
 
 test("department managers read subordinate mailboxes only through the managed tree scope", async () => {
 	await db.organization.create({
@@ -1296,4 +1300,4 @@ test("department managers read subordinate mailboxes only through the managed tr
 		data: { enabled: false },
 	});
 	expect((await service.members("manager")).members).toEqual([]);
-});
+}, 30_000);

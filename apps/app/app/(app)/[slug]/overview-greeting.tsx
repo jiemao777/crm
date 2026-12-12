@@ -12,7 +12,10 @@ import { WorkbenchStatus } from "./workbench-status-bar";
 
 function LarkGreeting({ name }: { name: string }) {
 	const { language } = useLanguage();
-	const { data, dataUpdatedAt, isError } = useWorkbenchSummary();
+	const { data, dataUpdatedAt, isError } = useWorkbenchSummary(
+		"lark",
+		"greeting",
+	).summaryQuery;
 	const time =
 		data && dataUpdatedAt
 			? new Intl.DateTimeFormat(language === "en" ? "en-GB" : "zh-CN", {

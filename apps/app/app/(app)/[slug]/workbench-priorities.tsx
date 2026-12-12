@@ -1,5 +1,6 @@
 "use client";
 
+import { zonedDateFormat } from "@crm/db/zoned-date-format";
 import { Button } from "@crm/ui/components/button";
 import {
 	Card,
@@ -791,7 +792,7 @@ function CustomerClock({
 	const now = new Date();
 	let time: string;
 	try {
-		time = new Intl.DateTimeFormat("zh-CN", {
+		time = zonedDateFormat("zh-CN", {
 			timeZone,
 			hour: "2-digit",
 			minute: "2-digit",

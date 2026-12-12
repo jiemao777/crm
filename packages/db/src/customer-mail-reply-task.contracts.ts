@@ -3,6 +3,7 @@ import {
 	customerFollowTaskTarget,
 	customerTaskExecutors,
 } from "./customer-follow-task.contracts";
+import { isMailTimeZone } from "./mail-preferences";
 
 const id = z.string().trim().min(1).max(100);
 const clockTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
@@ -37,14 +38,7 @@ const rule = {
 				.trim()
 				.min(1)
 				.max(100)
-				.refine((value) => {
-					try {
-						new Intl.DateTimeFormat("en", { timeZone: value });
-						return true;
-					} catch {
-						return false;
-					}
-				}, "请选择有效时区"),
+				.refine(isMailTimeZone, "请选择有效时区"),
 			weekdays: z
 				.array(z.number().int().min(1).max(7))
 				.min(1)

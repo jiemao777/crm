@@ -290,13 +290,16 @@ export class AccessService {
 		let effective: ReturnType<AccessService["effective"]> | undefined;
 		let fields: ReturnType<CustomerFieldAccessService["effective"]> | undefined;
 		const readRole = () => (role ??= requireWorkspaceRole(this.db, userId));
+		const readEffective = () =>
+			(effective ??= readRole().then((systemRole) =>
+				AccessService.effectiveForRole(this.db, userId, systemRole),
+			));
 		return {
 			userId,
 			role: readRole,
-			effective: () =>
-				(effective ??= readRole().then((systemRole) =>
-					AccessService.effectiveForRole(this.db, userId, systemRole),
-				)),
+			effective: readEffective,
+			companyReadScope: async () =>
+				this.scopeForEffective(await readEffective(), "company", "read"),
 			queryFields: async () => {
 				fields ??= readRole().then((systemRole) =>
 					new CustomerFieldAccessService(this.db).effective(
@@ -327,14 +330,18 @@ export class AccessService {
 		userId: string,
 		systemRole: Awaited<ReturnType<typeof requireWorkspaceRole>>,
 	) {
-		const policy = await db.accessPolicy.findUnique({
-			where: { id: WORKSPACE_ID },
-		});
-		const member = await db.accessMember.findUnique({ where: { userId } });
-		const assigned = await db.accessRole.findMany({
+		const readPolicy = () =>
+			db.accessPolicy.findUnique({ where: { id: WORKSPACE_ID } });
+		const readMember = () => db.accessMember.findUnique({ where: { userId } });
+		const [policy, member] =
+			"$transaction" in db
+				? await Promise.all([readPolicy(), readMember()])
+				: [await readPolicy(), await readMember()];
+		const assignedRoles = await db.accessRole.findMany({
 			where: { id: { in: member?.roleIds ?? [] } },
+			select: { id: true, name: true, grants: true },
 		});
-		const roles = assigned.map(({ id, name, grants }) => ({
+		const roles = assignedRoles.map(({ id, name, grants }) => ({
 			id,
 			name,
 			grants: parseGrants(grants),
@@ -511,10 +518,14 @@ export class AccessService {
 	}
 
 	async duplicateSearchScopes(userId: string) {
-		const effective = await this.assert(userId, "company", "duplicate_search");
-		await this.assert(userId, "company", "read");
-		const company = await this.scope(userId, "company", "read");
-		const contact = await this.scope(userId, "contact", "read");
+		const effective = await this.assertActions(userId, "company", [
+			"duplicate_search",
+			"read",
+		]);
+		const [company, contact] = await Promise.all([
+			this.scopeForEffective(effective, "company", "read"),
+			this.scopeForEffective(effective, "contact", "read"),
+		]);
 		const poolReadable = grantScopes(
 			effective.grants,
 			"customer_pool",

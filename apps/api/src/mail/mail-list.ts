@@ -5,7 +5,6 @@ import {
 	ownMailMessages,
 	readableMailMessages,
 } from "@crm/db/mail-access";
-import { BadRequestException } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
 import { currentAccess } from "../access/access-context";
 import {
@@ -24,7 +23,11 @@ import {
 	correspondenceQuery,
 } from "./mail-correspondence";
 import { readableMailFolderContext } from "./mail-folder-access";
-import { mailListAttachments } from "./mail-list-attachments";
+import {
+	mailListAttachments,
+	threadAttachmentGroups,
+} from "./mail-list-attachments";
+import { mailListPage } from "./mail-list-page";
 import { ownerMailView } from "./mail-owner-view";
 import { personalMailWhere, personalProjection } from "./mail-personal-state";
 import {
@@ -121,9 +124,12 @@ export async function mailListSelection(
 	input: MailListInput,
 	userId: string | undefined,
 ) {
+	const authorization = userId
+		? new AccessService(db).requestAuthorization(userId)
+		: undefined;
 	const identityByMessage =
 		userId && input.correspondence
-			? await correspondenceMessageIds(db, userId)
+			? await correspondenceMessageIds(db, userId, undefined, authorization)
 			: new Map<string, CorrespondenceIdentity>();
 	const customerContext =
 		input.companySearch?.trim() && userId
@@ -132,6 +138,7 @@ export async function mailListSelection(
 					userId,
 					"google.threads",
 					false,
+					authorization,
 				)))
 			: undefined;
 	const baseScope = input.mailOwnerIds
@@ -180,6 +187,7 @@ export async function mailListSelection(
 			}
 		: await readableMailFolderContext(db, userId, input, {
 				resolveIds: input.aggregate === false,
+				authorization,
 			});
 	const copyWhere: Prisma.EmailMessageSyncWhereInput = input.mailOwnerIds
 		? {
@@ -240,9 +248,9 @@ export async function mailListSelection(
 				? folderContext
 				: readableContext,
 		);
+	const baseFilters = [scope, personal(trash ? "trash" : "active")];
 	const messageFilters: Prisma.EmailMessageWhereInput[] = [
-		scope,
-		personal(trash ? "trash" : "active"),
+		...baseFilters,
 		...mailSearchWhere(input, userId, input.mailOwnerIds),
 	];
 	if (input.folder === "inbox")
@@ -386,8 +394,7 @@ export async function mailListSelection(
 	};
 	const visible = {
 		AND: [
-			scope,
-			personal(trash ? "trash" : "active"),
+			...baseFilters,
 			...(input.folder === "inbox"
 				? [
 						input.mailboxes && input.mailboxes.length > 1
@@ -494,6 +501,7 @@ export async function mailListSelection(
 				: {}),
 	};
 	return {
+		authorization,
 		identityByMessage,
 		scope,
 		personal,
@@ -502,6 +510,7 @@ export async function mailListSelection(
 		copyWhere,
 		folderWhere,
 		threadFields,
+		requiresMatchingMessage: messageFilters.length > baseFilters.length,
 		threadFilters: {
 			...threadFields,
 			messages: { some: { AND: messageFilters } },
@@ -516,363 +525,229 @@ export async function listMailThreads(
 	input: MailListInput,
 	userId: string | undefined,
 ) {
+	const selection = await mailListSelection(db, input, userId);
 	const {
 		identityByMessage,
 		scope,
 		personal,
-		limit,
 		copyWhere,
 		folderWhere,
-		threadFields,
-		threadFilters,
-		messageFilters,
 		visible,
-	} = await mailListSelection(db, input, userId);
+	} = selection;
 	const aggregate = input.aggregate !== false;
-	let cursor: { date: Date; id: string } | undefined;
-	if (input.cursor) {
-		const separator = input.cursor.lastIndexOf("|");
-		const date = new Date(input.cursor.slice(0, separator));
-		const id = input.cursor.slice(separator + 1);
-		if (separator < 1 || !id || !Number.isFinite(date.getTime())) {
-			throw new BadRequestException("Invalid mail cursor.");
-		}
-		cursor = { date, id };
-	}
-	const rowWhere: Prisma.EmailMessageWhereInput = {
-		AND: aggregate ? visible.AND : messageFilters,
-		thread: aggregate ? threadFilters : threadFields,
-	};
-	const totalQuery = input.page
-		? aggregate
-			? db.emailThread.count({ where: threadFilters })
-			: db.emailMessage.count({ where: rowWhere })
-		: Promise.resolve(null);
-	const firstThreadIds = async () => {
-		if (!aggregate || input.cursor || (input.page && input.page !== 1))
-			return undefined;
-		const ids = new Set<string>();
-		const batchSize = (limit + 1) * 2;
-		for (let attempt = 0; attempt < 3; attempt++) {
-			const candidates = await db.emailMessage.findMany({
-				where: { ...rowWhere, threadId: { notIn: [...ids] } },
-				select: { threadId: true },
-				orderBy: [{ sentAt: "desc" }, { threadId: "desc" }, { id: "desc" }],
-				take: batchSize,
-			});
-			for (const candidate of candidates) ids.add(candidate.threadId);
-			if (ids.size >= limit + 1 || candidates.length < batchSize)
-				return [...ids].slice(0, limit + 1);
-		}
-		return undefined;
-	};
-	const loadGroups = async (pageNumber: number, threadIds?: string[]) => {
-		const pagination = {
-			skip: input.page ? (pageNumber - 1) * limit : undefined,
-			take: limit + 1,
-		};
-		if (!aggregate) {
-			const messages = await db.emailMessage.findMany({
-				where: cursor
-					? {
-							AND: [
-								rowWhere,
-								{
-									OR: [
-										{ sentAt: { lt: cursor.date } },
-										{ sentAt: cursor.date, id: { lt: cursor.id } },
-									],
-								},
-							],
-						}
-					: rowWhere,
-				select: { id: true, threadId: true, sentAt: true },
+	const { entries: page, ...pagination } = await mailListPage(
+		db,
+		input,
+		selection,
+	);
+	if (!page.length) return { threads: [], ...pagination };
+	const threadIds = [...new Set(page.map((row) => row.threadId))];
+	const rowsQuery = db.emailThread.findMany({
+		where: {
+			id: { in: threadIds },
+			messages: { some: scope },
+		},
+		select: {
+			id: true,
+			work: { select: { version: true } },
+			company: { select: { id: true, name: true } },
+			contact: {
+				select: { id: true, firstName: true, lastName: true, nickname: true },
+			},
+			messages: {
+				where: {
+					AND: [
+						...visible.AND,
+						...(input.folder === "sent" ? [folderWhere("sent")] : []),
+						...(!aggregate
+							? [{ id: { in: page.map((group) => group.rowKey) } }]
+							: []),
+					],
+				},
 				orderBy: [{ sentAt: "desc" }, { id: "desc" }],
-				...pagination,
-			});
-			return messages.map(({ id, threadId, sentAt }) => ({
-				id,
-				threadId,
-				_min: { sentAt },
-				_max: { sentAt },
-				_count: { _all: 1 },
-			}));
-		}
-		const groups = await db.emailMessage.groupBy({
-			by: ["threadId"],
-			where: {
-				...rowWhere,
-				...(threadIds ? { threadId: { in: threadIds } } : {}),
-			},
-			_max: { sentAt: true },
-			_min: { sentAt: true },
-			_count: { _all: true },
-			having: cursor
-				? {
-						OR: [
-							{ sentAt: { _max: { lt: cursor.date } } },
-							{
-								AND: [
-									{ sentAt: { _max: { equals: cursor.date } } },
-									{ threadId: { lt: cursor.id } },
-								],
-							},
-						],
-					}
-				: undefined,
-			orderBy: [{ _max: { sentAt: "desc" } }, { threadId: "desc" }],
-			...pagination,
-		});
-		return groups.map((group) => ({ ...group, id: group.threadId }));
-	};
-	const totalPromise = Promise.resolve(totalQuery);
-	const loadPage = async () => {
-		const requestedGroups = await firstThreadIds().then((ids) =>
-			loadGroups(input.page ?? 1, ids),
-		);
-		let pageNumber = input.page ?? 1;
-		if (pageNumber > 1) {
-			const total = await totalPromise;
-			pageNumber = Math.min(
-				pageNumber,
-				Math.max(1, Math.ceil((total ?? 0) / limit)),
-			);
-		}
-		const groups =
-			input.page && pageNumber !== input.page
-				? await loadGroups(pageNumber)
-				: requestedGroups;
-		const page = groups.slice(0, limit);
-		if (!page.length) return { threads: [], nextCursor: null };
-		const threadIds = [...new Set(page.map((row) => row.threadId))];
-		const rows = await db.emailThread.findMany({
-			where: {
-				id: { in: threadIds },
-				messages: { some: scope },
-			},
-			select: {
-				id: true,
-				work: { select: { version: true } },
-				company: { select: { id: true, name: true } },
-				contact: {
-					select: { id: true, firstName: true, lastName: true, nickname: true },
-				},
-				messages: {
-					where: {
-						AND: [
-							...visible.AND,
-							...(input.folder === "sent" ? [folderWhere("sent")] : []),
-							...(!aggregate
-								? [{ id: { in: page.map((group) => group.id) } }]
-								: []),
-						],
-					},
-					orderBy: [{ sentAt: "desc" }, { id: "desc" }],
-					take: aggregate ? 1 : undefined,
-					select: {
-						id: true,
-						rfcMessageId: true,
-						syncedByUserId: true,
-						subject: true,
-						direction: true,
-						syncs: {
-							where: input.mailOwnerIds
-								? {
-										AND: [
-											copyWhere,
-											{
-												OR: input.mailOwnerIds.map((ownerId) => ({
-													userId: ownerId,
-													message: { is: ownerMailView(input, ownerId) },
-												})),
-											},
-										],
-									}
-								: copyWhere,
-							orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-							select: { direction: true, userId: true },
-						},
-						fromEmail: true,
-						fromName: true,
-						recipients: true,
-						snippet: true,
-						sentAt: true,
-						isRead: true,
-						starred: true,
-						personalStates: {
-							where: {
-								userId: input.mailOwnerIds
-									? { in: input.mailOwnerIds }
-									: userId,
-							},
-							select: {
-								userId: true,
-								isRead: true,
-								starred: true,
-								pinned: true,
-							},
-							...(input.mailOwnerIds ? {} : { take: 1 }),
-						},
-					},
-				},
-			},
-		});
-		const displayed = rows.flatMap((row) =>
-			row.messages.map(({ id }) => ({ id, threadId: row.id })),
-		);
-		const displayedIds = displayed.map(({ id }) => id);
-		const [identities, starred, owned, attachments, deliveries, unread] =
-			await Promise.all([
-				userId && !input.correspondence
-					? correspondenceMessageIds(db, userId, displayedIds)
-					: identityByMessage,
-				aggregate
-					? db.emailMessage.groupBy({
-							by: ["threadId"],
-							where: {
-								AND: [...visible.AND, personal("starred")],
-								threadId: { in: threadIds },
-							},
-						})
-					: [],
-				db.emailMessage.groupBy({
-					by: ["threadId"],
-					where: {
-						...ownMailMessages(userId),
-						threadId: { in: threadIds },
-					},
-				}),
-				(aggregate
-					? db.emailMessage.findMany({
-							where: {
-								...visible,
-								threadId: { in: threadIds },
-								attachments: { some: {} },
-							},
-							select: { id: true, threadId: true },
-						})
-					: Promise.resolve(displayed)
-				).then((messages) =>
-					mailListAttachments(db, messages, new Set(displayedIds)),
-				),
-				userId
-					? db.emailSendAttempt.findMany({
-							where: {
-								userId: input.mailOwnerIds
-									? { in: input.mailOwnerIds }
-									: userId,
-								messageId: {
-									in: rows.flatMap((row) =>
-										row.messages.map((message) => message.rfcMessageId),
-									),
-								},
-							},
-							select: { messageId: true, outcome: true },
-						})
-					: [],
-				aggregate && input.folder !== "sent"
-					? db.emailMessage.groupBy({
-							by: ["threadId"],
-							where: {
-								AND: [...visible.AND, personal("unread")],
-								threadId: { in: threadIds },
-							},
-						})
-					: [],
-			]);
-		const unreadIds = new Set(unread.map((row) => row.threadId));
-		const ownedIds = new Set(owned.map((row) => row.threadId));
-		const deliveryByMessage = new Map(
-			deliveries.map((delivery) => [delivery.messageId, delivery.outcome]),
-		);
-		const starredIds = new Set(starred.map((row) => row.threadId));
-		const byId = new Map(rows.map((row) => [row.id, row]));
-		const last = page.at(-1);
-		return {
-			threads: page.flatMap((group) => {
-				const row = byId.get(group.threadId);
-				const latest = aggregate
-					? row?.messages[0]
-					: row?.messages.find((message) => message.id === group.id);
-				if (!row || !latest || !group._min.sentAt || !group._max.sentAt)
-					return [];
-				const viewOwner = input.mailOwnerIds
-					? (latest.syncs[0]?.userId ?? latest.syncedByUserId ?? undefined)
-					: userId;
-				const projected = {
-					...latest,
-					attachments: attachments.previews.get(latest.id) ?? [],
-					personalStates: input.mailOwnerIds
-						? latest.personalStates.filter(
-								(state) => state.userId === viewOwner,
-							)
-						: latest.personalStates,
-				};
-				return [
-					{
-						id: row.id,
-						rowKey: group.id,
-						workVersion: row.work?.version ?? null,
-						correspondence: identities.get(latest.id) ?? "OTHER",
-						subject: latest.subject,
-						messageCount: group._count._all,
-						attachmentCount: aggregate
-							? (attachments.threadCounts.get(row.id) ?? 0)
-							: (attachments.messageCounts.get(latest.id) ?? 0),
-						canManage: !input.mailOwnerIds && ownedIds.has(row.id),
-						subordinateId: input.mailOwnerIds
-							? (latest.syncs[0]?.userId ??
-								(latest.syncedByUserId &&
-								input.mailOwnerIds.includes(latest.syncedByUserId)
-									? latest.syncedByUserId
-									: null))
-							: null,
-						firstMessageAt: group._min.sentAt.toISOString(),
-						lastMessageAt: group._max.sentAt.toISOString(),
-						unread:
-							input.folder !== "sent" &&
-							(aggregate
-								? unreadIds.has(row.id)
-								: !personalProjection(projected).isRead),
-						starred: aggregate
-							? starredIds.has(row.id)
-							: personalProjection(projected).starred,
-						linked: Boolean(row.company || row.contact),
-						company: row.company,
-						contact: row.contact
+				take: aggregate ? 1 : undefined,
+				select: {
+					id: true,
+					rfcMessageId: true,
+					syncedByUserId: true,
+					subject: true,
+					direction: true,
+					syncs: {
+						where: input.mailOwnerIds
 							? {
-									id: row.contact.id,
-									name: contactDisplayName(row.contact),
+									AND: [
+										copyWhere,
+										{
+											OR: input.mailOwnerIds.map((ownerId) => ({
+												userId: ownerId,
+												message: { is: ownerMailView(input, ownerId) },
+											})),
+										},
+									],
 								}
-							: null,
-						latest: {
-							_count: {
-								attachments: attachments.messageCounts.get(latest.id) ?? 0,
-							},
-							...personalProjection(
-								mailCopyProjection(projected, viewOwner, input.folder),
-							),
-							recipients: listRecipients(latest.recipients),
-							deliveryOutcome:
-								deliveryByMessage.get(latest.rfcMessageId) ?? null,
-						},
+							: copyWhere,
+						orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+						select: { direction: true, userId: true },
 					},
-				];
-			}),
-			nextCursor:
-				groups.length > limit && last?._max.sentAt
-					? `${last._max.sentAt.toISOString()}|${last.id}`
-					: null,
-		};
-	};
-	const [total, result] = await Promise.all([totalPromise, loadPage()]);
-	const pages = total === null ? null : Math.max(1, Math.ceil(total / limit));
+					fromEmail: true,
+					fromName: true,
+					recipients: true,
+					snippet: true,
+					sentAt: true,
+					isRead: true,
+					starred: true,
+					personalStates: {
+						where: {
+							userId: input.mailOwnerIds ? { in: input.mailOwnerIds } : userId,
+						},
+						select: {
+							userId: true,
+							isRead: true,
+							starred: true,
+							pinned: true,
+						},
+						...(input.mailOwnerIds ? {} : { take: 1 }),
+					},
+				},
+			},
+		},
+	});
+	const [rows, threadFiles] = await Promise.all([
+		rowsQuery,
+		aggregate ? threadAttachmentGroups(db, visible, threadIds) : undefined,
+	]);
+	const messages = rows.flatMap((row) => row.messages);
+	if (!messages.length) return { threads: [], ...pagination };
+	const messageIds = messages.map((message) => message.id);
+	const [identities, starred, owned, attachments, deliveries, unread] =
+		await Promise.all([
+			userId && !input.correspondence
+				? correspondenceMessageIds(
+						db,
+						userId,
+						messageIds,
+						selection.authorization,
+					)
+				: identityByMessage,
+			aggregate
+				? db.emailMessage.groupBy({
+						by: ["threadId"],
+						where: {
+							AND: [...visible.AND, personal("starred")],
+							threadId: { in: threadIds },
+						},
+					})
+				: [],
+			input.mailOwnerIds
+				? []
+				: db.emailMessage.groupBy({
+						by: ["threadId"],
+						where: {
+							...ownMailMessages(userId),
+							threadId: { in: threadIds },
+						},
+					}),
+			mailListAttachments(db, visible, messageIds, threadFiles),
+			userId
+				? db.emailSendAttempt.findMany({
+						where: {
+							userId: input.mailOwnerIds ? { in: input.mailOwnerIds } : userId,
+							messageId: {
+								in: messages.map((message) => message.rfcMessageId),
+							},
+						},
+						select: { messageId: true, outcome: true },
+					})
+				: [],
+			aggregate && input.folder !== "sent"
+				? db.emailMessage.groupBy({
+						by: ["threadId"],
+						where: {
+							AND: [...visible.AND, personal("unread")],
+							threadId: { in: threadIds },
+						},
+					})
+				: [],
+		]);
+	const unreadIds = new Set(unread.map((row) => row.threadId));
+	const ownedIds = new Set(owned.map((row) => row.threadId));
+	const deliveryByMessage = new Map(
+		deliveries.map((delivery) => [delivery.messageId, delivery.outcome]),
+	);
+	const starredIds = new Set(starred.map((row) => row.threadId));
+	const byRowKey = new Map(
+		rows.flatMap((row) =>
+			row.messages.map(
+				(latest) => [aggregate ? row.id : latest.id, { row, latest }] as const,
+			),
+		),
+	);
 	return {
-		threads: result.threads,
-		total,
-		page: input.page ? Math.min(input.page, pages ?? 1) : 1,
-		pages,
-		nextCursor: result.nextCursor,
+		...pagination,
+		threads: page.flatMap((group) => {
+			const item = byRowKey.get(group.rowKey);
+			if (!item || item.row.id !== group.threadId) return [];
+			const { row, latest } = item;
+			const viewOwner = input.mailOwnerIds
+				? (latest.syncs[0]?.userId ?? latest.syncedByUserId ?? undefined)
+				: userId;
+			const projected = {
+				...latest,
+				attachments: attachments.preview(latest.id),
+				personalStates: input.mailOwnerIds
+					? latest.personalStates.filter((state) => state.userId === viewOwner)
+					: latest.personalStates,
+			};
+			return [
+				{
+					id: row.id,
+					rowKey: group.rowKey,
+					workVersion: row.work?.version ?? null,
+					correspondence: identities.get(latest.id) ?? "OTHER",
+					subject: latest.subject,
+					messageCount: group.messageCount,
+					attachmentCount: aggregate
+						? attachments.threadCount(row.id)
+						: attachments.messageCount(latest.id),
+					canManage: !input.mailOwnerIds && ownedIds.has(row.id),
+					subordinateId: input.mailOwnerIds
+						? (latest.syncs[0]?.userId ??
+							(latest.syncedByUserId &&
+							input.mailOwnerIds.includes(latest.syncedByUserId)
+								? latest.syncedByUserId
+								: null))
+						: null,
+					firstMessageAt: group.firstMessageAt.toISOString(),
+					lastMessageAt: group.lastMessageAt.toISOString(),
+					unread:
+						input.folder !== "sent" &&
+						(aggregate
+							? unreadIds.has(row.id)
+							: !personalProjection(projected).isRead),
+					starred: aggregate
+						? starredIds.has(row.id)
+						: personalProjection(projected).starred,
+					linked: Boolean(row.company || row.contact),
+					company: row.company,
+					contact: row.contact
+						? {
+								id: row.contact.id,
+								name: contactDisplayName(row.contact),
+							}
+						: null,
+					latest: {
+						_count: {
+							attachments: attachments.messageCount(latest.id),
+						},
+						...personalProjection(
+							mailCopyProjection(projected, viewOwner, input.folder),
+						),
+						recipients: listRecipients(latest.recipients),
+						deliveryOutcome: deliveryByMessage.get(latest.rfcMessageId) ?? null,
+					},
+				},
+			];
+		}),
 	};
 }
 

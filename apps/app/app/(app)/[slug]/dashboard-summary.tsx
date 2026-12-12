@@ -30,7 +30,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQueryState } from "nuqs";
 import { useState } from "react";
 import { toast } from "sonner";
 import { RecordLink } from "@/components/crm/record-sheet/record-link";
@@ -53,7 +52,6 @@ import {
 	LarkTeamReportCard,
 } from "./lark-cockpit";
 import { LarkWorkbenchColumns } from "./lark-workbench";
-import { overviewParsers } from "./overview-search-params";
 import { useWorkbenchSummary } from "./use-workbench-summary";
 import { WorkbenchAgenda } from "./workbench-agenda";
 import { WorkbenchCreateTask } from "./workbench-create-item";
@@ -80,7 +78,6 @@ export function DashboardSummary() {
 	const workspaceUrl = useWorkspaceUrl();
 	const router = useRouter();
 	const access = useAccess();
-	const [view] = useQueryState("workbench");
 	const [taskTab, setTaskTab] = useState("all");
 	const [orderTab, setOrderTab] = useState<"fulfillment" | "payments">(
 		"fulfillment",
@@ -88,20 +85,19 @@ export function DashboardSummary() {
 	const [period, setPeriod] = useState<InsightsPeriod>("month");
 	const { uiStyle } = useUiStyle();
 
-	const [scope] = useQueryState("scope", overviewParsers.scope);
+	const { scope, view, queries, summaryQuery } = useWorkbenchSummary(
+		uiStyle,
+		"dashboard",
+	);
 	const overviewHref =
 		workspaceUrl() + (scope === "everyone" ? "?scope=everyone" : "");
 	const tasksHref = `${overviewHref}${scope === "everyone" ? "&" : "?"}workbench=tasks`;
-	const summaryQuery = useWorkbenchSummary(
-		uiStyle === "lark" && view !== "tasks",
-	);
-
 	const insightsQuery = useQuery({
 		...trpc.dashboard.insights.queryOptions({
-			scope,
+			...queries.input,
 			period,
-			...(uiStyle === "lark" ? { actionHub: true } : {}),
 		}),
+		enabled: queries.insights,
 		placeholderData: (previous) => previous,
 		refetchInterval: 5 * 60000,
 		staleTime: 60000,
@@ -109,7 +105,7 @@ export function DashboardSummary() {
 	const mailSummaryQuery = useQuery({
 		...trpc.mailWork.summary.queryOptions(),
 		refetchInterval: 60000,
-		enabled: uiStyle === "lark",
+		enabled: queries.mail,
 	});
 	const insights =
 		insightsQuery.data?.scope === scope ? insightsQuery.data : undefined;

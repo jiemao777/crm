@@ -1,5 +1,8 @@
 import type { Db, Prisma } from "@crm/db";
-import { customerPoolRuleCandidates } from "./customer-pool-rule-candidates";
+import { customerPoolForecastWindows } from "./customer-pool-rule-candidates";
+
+const PAGE_SIZE = 200;
+const VISIBILITY_BATCH_SIZE = 1000;
 
 export async function customerPoolForecast(
 	db: Db,
@@ -17,53 +20,58 @@ export async function customerPoolForecast(
 		{ companyId: string; dueAt: string; ruleId: string }
 	>();
 	for (const rule of rules) {
-		for (let day = 0; day <= 7; day++) {
-			const forecastAt = new Date(now.getTime() + day * 86_400_000);
+		const windows = await customerPoolForecastWindows(
+			db,
+			rule.id,
+			now,
+			horizon,
+		);
+		for (const { dueAt, filters } of windows) {
 			let cursor: string | undefined;
 			do {
-				const page = await customerPoolRuleCandidates(
-					db,
-					rule.id,
-					now,
-					200,
-					cursor,
-					undefined,
-					forecastAt,
-				);
-				for (const row of page.candidates) {
-					const dueAt = forecastAt.toISOString();
+				const page: { id: string }[] = await db.company.findMany({
+					where: {
+						AND: [
+							...filters,
+							visible,
+							{ recycleEntry: null },
+							...(cursor ? [{ id: { gt: cursor } }] : []),
+						],
+					},
+					orderBy: { id: "asc" },
+					take: PAGE_SIZE,
+					select: { id: true },
+				});
+				for (const row of page) {
 					const existing = dates.get(row.id);
 					if (!existing || dueAt < existing.dueAt)
 						dates.set(row.id, { companyId: row.id, dueAt, ruleId: rule.id });
 				}
-				cursor = page.nextCursor ?? undefined;
+				cursor = page.length === PAGE_SIZE ? page.at(-1)?.id : undefined;
 			} while (cursor);
 		}
 	}
-	const readable = dates.size
-		? await db.company.findMany({
-				where: {
-					AND: [
-						visible,
-						{
-							id: { in: [...dates.keys()] },
-							poolState: "PRIVATE",
-							recycleEntry: null,
-						},
-					],
-				},
-				select: { id: true },
-			})
-		: [];
+	const ids = [...dates.keys()];
+	for (let i = 0; i < ids.length; i += VISIBILITY_BATCH_SIZE) {
+		const batch = ids.slice(i, i + VISIBILITY_BATCH_SIZE);
+		const readable = await db.company.findMany({
+			where: {
+				AND: [
+					visible,
+					{ id: { in: batch }, poolState: "PRIVATE", recycleEntry: null },
+				],
+			},
+			select: { id: true },
+		});
+		const remaining = new Set(readable.map((row) => row.id));
+		for (const id of batch) if (!remaining.has(id)) dates.delete(id);
+	}
 	return {
 		checkedAt: now.toISOString(),
-		rows: readable
-			.map(({ id }) => dates.get(id))
-			.filter((date) => date !== undefined)
-			.sort(
-				(a, b) =>
-					a.dueAt.localeCompare(b.dueAt) ||
-					a.companyId.localeCompare(b.companyId),
-			),
+		rows: [...dates.values()].sort(
+			(a, b) =>
+				a.dueAt.localeCompare(b.dueAt) ||
+				a.companyId.localeCompare(b.companyId),
+		),
 	};
 }

@@ -11,14 +11,13 @@ import {
 	pdfOcrInput,
 	pdfOcrLines,
 } from "@crm/db/pdf-tools-contracts";
-import { readWorkspaceAiEnabled } from "@crm/db/settings";
+import { readPdfOcrMode, readWorkspaceAiEnabled } from "@crm/db/settings";
 import { WORKSPACE_ID } from "@crm/db/workspace";
-import { collapsing } from "./pool";
-import { recognizeLocalPage, recognitionModel } from "./local-recognition";
+import { recognitionModel, recognizeLocalPage } from "./local-recognition";
 import { layoutModel } from "./pdf-layout";
-import { readPdfOcrMode } from "@crm/db/settings";
 import { recognizeLines, visionModel } from "./pdf-ocr-model";
 import { ocrRenderer, openOcrPages } from "./pdf-ocr-render";
+import { collapsing, waitForWorkers } from "./pool";
 import { claimDue, type LeasedTask, retireExhausted } from "./tasks";
 import { workspaceAiEnabled } from "./workspace-ai";
 
@@ -106,11 +105,12 @@ export async function recognizePages(
 }
 
 async function runTask(task: LeasedTask) {
+	const { userId } = task;
 	const where = {
 		id: task.id,
 		kind: PDF_OCR_KIND,
 		attempts: task.attempts,
-		userId: task.userId,
+		userId,
 		finishedAt: null,
 	};
 	const controller = new AbortController();
@@ -118,7 +118,7 @@ async function runTask(task: LeasedTask) {
 	try {
 		const recognize = await pageRecognizer();
 		if (
-			!task.userId ||
+			!userId ||
 			!recognize ||
 			!(await workspaceAiEnabled()) ||
 			!callbackBase() ||
@@ -143,7 +143,7 @@ async function runTask(task: LeasedTask) {
 			pdfFile: {
 				is: {
 					id: parsed.fileId,
-					ownerId: task.userId,
+					ownerId: userId,
 					organizationId: WORKSPACE_ID,
 					deletedAt: null,
 					sha256: parsed.baseSha256,
@@ -157,7 +157,7 @@ async function runTask(task: LeasedTask) {
 			"/" +
 			task.attempts;
 		const headers = {
-			authorization: "Bearer " + process.env.AGENT_BRIDGE_SECRET?.trim(),
+			authorization: `Bearer ${process.env.AGENT_BRIDGE_SECRET?.trim()}`,
 		};
 		const fetchApi = async (path: string, options: RequestInit) => {
 			const response = await fetch(url + path, {
@@ -200,7 +200,7 @@ async function runTask(task: LeasedTask) {
 				async (page) => {
 					await db.$transaction(async (tx) => {
 						if (
-							!(await activeAccessMember(tx as typeof db, task.userId!)) ||
+							!(await activeAccessMember(tx as typeof db, userId)) ||
 							!(await readWorkspaceAiEnabled(tx))
 						)
 							throw new Error("SOURCE_FORBIDDEN");
@@ -249,6 +249,6 @@ export const drainOcr = collapsing(async () => {
 			leaseMs,
 		);
 		if (!tasks.length) return;
-		await Promise.all(tasks.map(runTask));
+		await waitForWorkers(tasks.map(runTask));
 	}
 });

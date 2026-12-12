@@ -1,4 +1,5 @@
 import { customerMailReplyTaskEffectiveTime } from "./customer-mail-reply-task.contracts";
+import { zonedDateFormat } from "./zoned-date-format";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -27,7 +28,7 @@ export function customerMailReplyTiming(input: {
 	)
 		return { eligible: false as const, reason: "TIMING_INVALID" as const };
 	const schedule = parsed.data;
-	const parts = new Intl.DateTimeFormat("en-US", {
+	const parts = zonedDateFormat("en-US", {
 		timeZone: schedule.timeZone,
 		weekday: "short",
 		hour: "2-digit",

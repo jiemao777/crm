@@ -1,5 +1,6 @@
 "use client";
 
+import { zonedDateFormat } from "@crm/db/zoned-date-format";
 import { Empty, EmptyDescription, EmptyMedia } from "@crm/ui/components/empty";
 import {
 	EntityLogo,
@@ -1243,7 +1244,7 @@ function BuyerClock({
 	const now = new Date();
 	let time = "";
 	try {
-		time = new Intl.DateTimeFormat("zh-CN", {
+		time = zonedDateFormat("zh-CN", {
 			timeZone,
 			hour: "2-digit",
 			minute: "2-digit",

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Db } from "@crm/db";
 import { AccessService } from "../src/access/access.service";
+import { readableMailFolderContext } from "../src/mail/mail-folder-access";
 
 function fixture() {
 	let reads = 0;
@@ -79,4 +80,20 @@ test("batch reads share field policy only for one actor and request", async () =
 	);
 	expect(next?.fieldAccess?.workspaceHidden).toEqual(["city"]);
 	expect(reads()).toBe(3);
+});
+
+test("a mail folder cannot use another user's request authorization", async () => {
+	const db = {} as Db;
+	const batch = new AccessService(db).requestAuthorization("a");
+	const context = await readableMailFolderContext(
+		db,
+		"b",
+		{},
+		{ authorization: batch },
+	);
+	expect(context.access).toEqual({
+		account: { id: { in: [] } },
+		zohoMailbox: { id: { in: [] } },
+		copy: { id: { in: [] } },
+	});
 });
