@@ -12,7 +12,7 @@
 		"check-types": "turbo run check-types",
 		"test": "bun run test:unit && bun run test:integration",
 		"test:unit": "node tools/quality/run-units.mjs",
-		"test:integration": "node tools/quality/run-integrations.mjs",
+		"test:integration": "bun tools/quality/run-integrations.mjs",
 		"test:crm-assistant": "bun tools/local-runtime/crm-assistant-regression.ts",
 		"auth:generate": "turbo run auth:generate",
 		"db:deploy": "turbo run db:deploy",

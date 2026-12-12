@@ -298,23 +298,26 @@ export async function completeCustomerMonitorRun(runId: string) {
 	}
 }
 
-export async function enqueueCustomerMonitorRefreshes() {
-	const users = await db.customerMonitorRun.findMany({
-		distinct: ["userId"],
-		select: { userId: true },
+export async function enqueueCustomerMonitorRefreshes(database: Db = db) {
+	const cutoff = new Date(Date.now() - 12 * 60 * 60_000);
+	const users = await database.customerMonitorRun.groupBy({
+		by: ["userId"],
+		_max: { checkedAt: true },
+		having: { checkedAt: { _max: { lte: cutoff } } },
 	});
 	for (const { userId } of users) {
 		try {
-			await db.$transaction(async (tx) => {
+			await database.$transaction(async (tx) => {
 				await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`customer-monitor:${userId}`}))`;
 				const latest = await tx.customerMonitorRun.findFirst({
 					where: { userId },
-					orderBy: { checkedAt: "desc" },
+					orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
+					select: { checkedAt: true, status: true },
 				});
 				if (
-					latest &&
-					(["QUEUED", "RUNNING"].includes(latest.status) ||
-						Date.now() - latest.checkedAt.getTime() < 12 * 60 * 60_000)
+					!latest ||
+					["QUEUED", "RUNNING"].includes(latest.status) ||
+					latest.checkedAt > cutoff
 				)
 					return;
 				const access = await customerMonitorAccess(tx as Db, userId);

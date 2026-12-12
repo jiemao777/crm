@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Restricted root-owned Pangoo full release publisher for Ubuntu."""
 
+import fcntl
 import hashlib
 import json
 import os
@@ -27,6 +28,11 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MIN_FREE_BYTES = 25 * 1024 * 1024 * 1024  # 25 GiB
 MAX_USED_PCT = 85.0
 KEEP_RELEASES = 4  # active + 3 previous
+INSTALL_TIMEOUT_S = 300
+
+
+class InstallTimeout(TimeoutError):
+    pass
 
 
 def fail(message: str, code: int = 1) -> None:
@@ -58,7 +64,9 @@ def service_state(name: str) -> str:
     return (res.stdout or res.stderr).strip()
 
 
-def run_as_cs(cmd: list[str], cwd: Path, extra_env: dict[str, str] | None = None) -> None:
+def run_as_cs(
+    cmd: list[str], cwd: Path, extra_env: dict[str, str] | None = None, *, timeout_s: float | None = None
+) -> None:
     env = {
         "HOME": "/home/cs",
         "USER": "cs",
@@ -68,14 +76,22 @@ def run_as_cs(cmd: list[str], cwd: Path, extra_env: dict[str, str] | None = None
     }
     if extra_env:
         env.update(extra_env)
+    # Run timeout *inside* runuser. Killing just runuser can leave Bun and its
+    # postinstall children writing into the next attempt's directory.
+    prefix = ["/usr/bin/timeout", "--signal=KILL", f"{timeout_s}s"] if timeout_s else []
+    start = time.monotonic()
     res = subprocess.run(
-        ["/usr/sbin/runuser", "-u", "cs", "--", *cmd],
+        ["/usr/sbin/runuser", "-u", "cs", "--", *prefix, *cmd],
         cwd=str(cwd),
         env=env,
         capture_output=True,
         text=True,
         check=False,
     )
+    # GNU timeout kills its own process group as well (137 through runuser).
+    # An earlier SIGKILL, e.g. from memory pressure, is not a timeout.
+    if timeout_s and res.returncode in (-9, 137) and time.monotonic() - start >= timeout_s:
+        raise InstallTimeout(f"bun install timed out after {timeout_s}s")
     if res.returncode != 0:
         tail = (res.stderr or res.stdout or "")[-2000:]
         fail(f"Command {' '.join(cmd)} failed (exit {res.returncode}): {tail}")
@@ -183,6 +199,16 @@ def handle_status() -> None:
 
 
 def handle_publish(req: dict) -> None:
+    for attempt in (1, 2):
+        try:
+            return publish_once(req)
+        except InstallTimeout as err:
+            if attempt == 2:
+                fail(f"{err} on the second attempt. Current release unchanged.")
+            print(f"{err}. Retrying once from a clean release directory.", file=sys.stderr, flush=True)
+
+
+def publish_once(req: dict) -> None:
     release = str(req.get("release", ""))
     tarball = str(req.get("tarball", ""))
     expected_sha = str(req.get("sha256", "")).lower()
@@ -221,6 +247,7 @@ def handle_publish(req: dict) -> None:
         fail("Current release .env is missing.")
 
     target_dir.mkdir(mode=0o755, parents=False, exist_ok=False)
+    switched = False
     try:
         safe_extract(tar_path, target_dir)
         shutil.copy2(env_source, target_dir / ".env")
@@ -233,7 +260,7 @@ def handle_publish(req: dict) -> None:
 
         subprocess.run(["/usr/bin/chown", "-R", "cs:cs", str(target_dir)], check=True)
 
-        run_as_cs([BUN_BIN, "install", "--frozen-lockfile"], cwd=target_dir)
+        run_as_cs([BUN_BIN, "install", "--frozen-lockfile"], cwd=target_dir, timeout_s=INSTALL_TIMEOUT_S)
         run_as_cs([BUN_BIN, "run", "db:generate"], cwd=target_dir)
         run_as_cs(
             [NODE_BIN, "node_modules/next/dist/bin/next", "build"],
@@ -271,7 +298,10 @@ def handle_publish(req: dict) -> None:
                 os.chmod(new_workflow, 0o700)
             subprocess.run(["/usr/bin/chown", "-hR", "cs:cs", str(new_workflow)], check=True)
 
+        if CURRENT_LINK.resolve() != prev_target:
+            fail("Current release changed during build. Publish cancelled.")
         atomic_switch_current(target_dir)
+        switched = True
         try:
             health = restart_and_verify(restart_agent)
         except Exception as err:
@@ -299,11 +329,18 @@ def handle_publish(req: dict) -> None:
                 ensure_ascii=False,
             )
         )
-    except SystemExit:
+    except InstallTimeout:
         raise
     except Exception as err:
-        shutil.rmtree(target_dir, ignore_errors=True)
         fail(str(err))
+    finally:
+        # Include fail() / SystemExit before activation, but never delete the
+        # active version when housekeeping fails after a successful switch.
+        if not switched and CURRENT_LINK.resolve() != target_dir.resolve():
+            try:
+                shutil.rmtree(target_dir)
+            except OSError as err:
+                fail(f"Failed to clean up incomplete release {release}: {err}")
 
 
 def handle_rollback(req: dict) -> None:
@@ -342,10 +379,16 @@ def main() -> None:
     action = req.get("action")
     if action == "status":
         handle_status()
-    elif action == "publish":
-        handle_publish(req)
-    elif action == "rollback":
-        handle_rollback(req)
+    elif action in ("publish", "rollback"):
+        with (BASE_DIR / ".release.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                fail("Another Pangoo release or rollback is in progress.")
+            if action == "publish":
+                handle_publish(req)
+            else:
+                handle_rollback(req)
     else:
         fail(f"Unsupported action: {action}")
 

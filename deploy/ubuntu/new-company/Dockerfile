@@ -18,7 +18,8 @@ COPY apps/api/package.json apps/api/
 COPY apps/api/scripts/chmod-trpc-binary.mjs apps/api/scripts/
 COPY apps/agent/package.json apps/agent/
 COPY apps/agent/scripts/patch-eve-local-recovery.mjs apps/agent/scripts/
-RUN BUN_CONFIG_MAX_HTTP_REQUESTS=8 DATABASE_URL=postgresql://build@localhost/build bun install --network-concurrency 8 --concurrent-scripts 1 --frozen-lockfile && bun pm cache rm
+RUN BUN_CONFIG_MAX_HTTP_REQUESTS=8 DATABASE_URL=postgresql://build@localhost/build \
+    timeout --signal=KILL 900s bun install --network-concurrency 8 --concurrent-scripts 1 --frozen-lockfile && bun pm cache rm
 COPY . .
 ARG CRM_ORIGIN
 ARG CRM_TITLE

@@ -82,9 +82,6 @@ export function MailAutomationDialog({
 	async function refresh() {
 		await Promise.all([
 			queryClient.invalidateQueries({
-				queryKey: trpc.mailAutomation.jobsList.pathKey(),
-			}),
-			queryClient.invalidateQueries({
 				queryKey: trpc.mailAutomation.bulkItems.pathKey(),
 			}),
 			cache.mailDelivery(),

@@ -81,23 +81,6 @@ function useText() {
 	const { language } = useLanguage();
 	return (zh: UiText, en: string) => localizeUiText(language, zh, en);
 }
-function useRefreshAccounts() {
-	const trpc = useTRPC();
-	const queries = useQueryClient();
-	const cache = useCrmCache();
-	return async () => {
-		await Promise.all([
-			queries.invalidateQueries({ queryKey: trpc.mailAccounts.pathKey() }),
-			queries.invalidateQueries({ queryKey: trpc.mailSettings.pathKey() }),
-			queries.invalidateQueries({ queryKey: trpc.access.me.queryKey() }),
-			queries.invalidateQueries({ queryKey: trpc.google.status.queryKey() }),
-			queries.invalidateQueries({
-				queryKey: trpc.google.zohoStatus.queryKey(),
-			}),
-			cache.mailSharing(),
-		]);
-	};
-}
 export function MailAccountSettingsTitle() {
 	return useText()("邮箱账户", "Mailbox accounts");
 }
@@ -109,7 +92,7 @@ export function MailAccountSettings({
 	const txt = useText();
 	const trpc = useTRPC();
 	const access = useAccess();
-	const refresh = useRefreshAccounts();
+	const refresh = useCrmCache().mailAccounts;
 	const [connecting, setConnecting] = useState(false);
 	const [manageId, setManageId] = useQueryState("manage", parseAsString);
 	const workspaceUrl = useWorkspaceUrl();
@@ -490,7 +473,7 @@ function AccountEntry({
 	const txt = useText();
 	const trpc = useTRPC();
 	const access = useAccess();
-	const refresh = useRefreshAccounts();
+	const refresh = useCrmCache().mailAccounts;
 	const [sharing, setSharing] = useState(false);
 	const update = useMutation(
 		trpc.mailAccounts.update.mutationOptions({
@@ -783,7 +766,7 @@ function ConnectionDialog({
 }) {
 	const txt = useText();
 	const trpc = useTRPC();
-	const refresh = useRefreshAccounts();
+	const refresh = useCrmCache().mailAccounts;
 	const router = useRouter();
 	const workspaceUrl = useWorkspaceUrl();
 	const [mailboxType, setMailboxType] = useState<"ZOHO" | "MAIL_263" | "IMAP">(
@@ -1068,7 +1051,7 @@ function ManageAccountDialog({
 	const { t } = useLanguage();
 	const trpc = useTRPC();
 	const queries = useQueryClient();
-	const refresh = useRefreshAccounts();
+	const refresh = useCrmCache().mailAccounts;
 	const [label, setLabel] = useState(account.label);
 	const [autoCreate, setAutoCreate] = useState(account.autoCreate);
 	const autoCreateId = useId();
@@ -1195,7 +1178,7 @@ function ManageAccountDialog({
 function AliasManager({ account }: { account: Account }) {
 	const txt = useText();
 	const trpc = useTRPC();
-	const refresh = useRefreshAccounts();
+	const refresh = useCrmCache().mailAccounts;
 	const [email, setEmail] = useState("");
 	const [name, setName] = useState("");
 	const [codes, setCodes] = useState<Record<string, string>>({});
@@ -1384,7 +1367,7 @@ function GrantDialog({
 }) {
 	const txt = useText();
 	const trpc = useTRPC();
-	const refresh = useRefreshAccounts();
+	const refresh = useCrmCache().mailAccounts;
 	const [recipientId, setRecipientId] = useState("");
 	const [flags, setFlags] = useState({
 		canRead: true,

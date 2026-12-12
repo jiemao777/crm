@@ -803,35 +803,18 @@ export function Mailbox() {
 		}),
 	);
 
-	function invalidateMail() {
-		return Promise.all([
-			queryClient.invalidateQueries(trpc.dashboard.insights.pathFilter()),
-			queryClient.invalidateQueries(trpc.mailWork.pathFilter()),
-			queryClient.invalidateQueries({
-				queryKey: trpc.google.threads.pathKey(),
-			}),
-			queryClient.invalidateQueries({
-				queryKey: trpc.google.mailCounts.pathKey(),
-			}),
-			queryClient.invalidateQueries({ queryKey: trpc.google.thread.pathKey() }),
-		]);
-	}
+	const invalidateMail = cache.mailWork;
 
 	const refresh = useMutation(
 		trpc.google.refreshMail.mutationOptions({
 			onSuccess: async (result) => {
 				if (result.complete) toast.success(t("mail.refreshed"));
 				else toast.warning(t("mail.syncPending"));
-				await Promise.all([
-					invalidateMail(),
-					cache.google(),
-					cache.zoho(),
-					cache.mailDelivery(),
-				]);
+				await cache.mailRefresh("success");
 			},
 			onError: async (error) => {
 				toast.error(error.message);
-				await Promise.all([cache.google(), cache.zoho()]);
+				await cache.mailRefresh("error");
 			},
 		}),
 	);
@@ -888,7 +871,7 @@ export function Mailbox() {
 					advanceReading(mailPreferences.afterReport, [reporting.threadId]);
 				setReporting(null);
 				setSelection([]);
-				await Promise.all([invalidateMail(), cache.mailOrganization()]);
+				await cache.mailOrganization();
 				toast.success(
 					language !== "en"
 						? localizeUiText(language, "已处理个人垃圾邮件")
@@ -3163,10 +3146,7 @@ export function Mailbox() {
 												!thread.data.contact
 											}
 											reply={() => replyToThread("reply")}
-											refresh={async () => {
-												await invalidateMail();
-												await thread.refetch();
-											}}
+											refresh={invalidateMail}
 										/>
 									)}
 								<header data-slot="mail-reading-header">
@@ -3678,9 +3658,6 @@ export function Mailbox() {
 										}}
 										onSent={(threadId) => {
 											if (threadId) void setSelected(threadId);
-											void cache.mailWork();
-											void invalidateMail();
-											void drafts.refetch();
 										}}
 									/>
 								) : null}
@@ -3716,10 +3693,7 @@ export function Mailbox() {
 									threadId={thread.data.id}
 									name={correspondent.name || correspondent.email}
 									email={correspondent.email}
-									onCreated={async () => {
-										await invalidateMail();
-										await thread.refetch();
-									}}
+									onCreated={invalidateMail}
 								/>
 							) : undefined
 						}
@@ -3935,10 +3909,7 @@ export function Mailbox() {
 						...inlineCustomer,
 						onClose: () => setInlineCustomer(null),
 						onCloseAutoFocus: inlineCustomerFocus.restoreFocus,
-						onCreated: async () => {
-							await invalidateMail();
-							await thread.refetch();
-						},
+						onCreated: invalidateMail,
 					}}
 				/>
 			) : null}
@@ -3955,9 +3926,6 @@ export function Mailbox() {
 					}}
 					onSent={(threadId) => {
 						if (threadId) void setSelected(threadId);
-						void cache.mailWork();
-						void invalidateMail();
-						void drafts.refetch();
 					}}
 				/>
 			) : null}

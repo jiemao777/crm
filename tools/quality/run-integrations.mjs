@@ -1,7 +1,7 @@
-import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { resolveBunExecutable, root, testFiles } from "./test-files.mjs";
+import { SQL, spawn } from "bun";
+import { root, testFiles } from "./test-files.mjs";
 
 const base = new URL(process.env.DATABASE_URL ?? "");
 const template = base.pathname.slice(1);
@@ -23,22 +23,12 @@ if (
 		"A runner-owned isolated database and disabled mail and background jobs are required",
 	);
 
-const pg = {
-	...process.env,
-	PGHOST: base.hostname,
-	PGPORT: base.port,
-	PGUSER: decodeURIComponent(base.username),
-	PGPASSWORD: decodeURIComponent(base.password),
-	PGDATABASE: "postgres",
-};
-function executeSql(sql) {
-	execFileSync("psql", ["-X", "-q", "-v", "ON_ERROR_STOP=1", "-c", sql], {
-		env: pg,
-		stdio: "inherit",
-	});
-}
 const specs = testFiles(true);
-const wanted = new Set(process.argv.slice(2));
+const wanted = new Set(
+	process.argv
+		.slice(2)
+		.map((file) => path.posix.normalize(file.replaceAll("\\", "/"))),
+);
 const selected = specs.filter(
 	({ workspace, file }) =>
 		!wanted.size ||
@@ -46,35 +36,55 @@ const selected = specs.filter(
 );
 if (!selected.length || (wanted.size && wanted.size !== selected.length))
 	throw new Error("Unknown integration spec");
-const bun = resolveBunExecutable();
+const sql = new SQL({
+	url: new URL("/postgres", base).href,
+	database: "postgres",
+	max: 1,
+	prepare: false,
+});
 const failed = [];
-for (const { workspace, file } of selected.sort((a, b) =>
-	a.file.localeCompare(b.file),
-)) {
-	const name = `crm_main_products_test_${randomUUID().replaceAll("-", "")}`;
-	const connection = new URL(base);
-	connection.pathname = `/${name}`;
-	executeSql(`CREATE DATABASE "${name}" TEMPLATE "${template}"`);
-	try {
-		const useNode = workspace === "tools/local-runtime";
-		const result = spawnSync(
-			useNode ? process.execPath : bun,
-			[useNode ? "--test" : "test", file],
-			{
-				cwd: path.join(root, workspace),
-				env: {
-					...process.env,
-					DATABASE_URL: connection.href,
-					OWNED_TEST_DATABASE: name,
+try {
+	for (const { workspace, file } of selected.sort((a, b) =>
+		a.file.localeCompare(b.file),
+	)) {
+		const name = `crm_main_products_test_${randomUUID().replaceAll("-", "")}`;
+		const connection = new URL(base);
+		connection.pathname = `/${name}`;
+		await sql`CREATE DATABASE ${sql(name)} TEMPLATE ${sql(template)}`;
+		try {
+			const useNode = workspace === "tools/local-runtime";
+			const child = spawn(
+				[...(useNode ? ["node", "--test"] : [process.execPath, "test"]), file],
+				{
+					cwd: path.join(root, workspace),
+					env: {
+						...process.env,
+						DATABASE_URL: connection.href,
+						PGDATABASE: name,
+						OWNED_TEST_DATABASE: name,
+					},
+					stdin: "ignore",
+					stdout: "inherit",
+					stderr: "inherit",
 				},
-				stdio: "inherit",
-			},
-		);
-		if (result.error) throw result.error;
-		if (result.status !== 0) failed.push(path.join(workspace, file));
-	} finally {
-		executeSql(`DROP DATABASE "${name}" WITH (FORCE)`);
+			);
+			const timer = setTimeout(() => {
+				console.error(
+					`Integration test timed out after 10 minutes: ${workspace}/${file}`,
+				);
+				child.kill("SIGKILL");
+			}, 10 * 60_000);
+			try {
+				if ((await child.exited) !== 0) failed.push(path.join(workspace, file));
+			} finally {
+				clearTimeout(timer);
+			}
+		} finally {
+			await sql`DROP DATABASE ${sql(name)} WITH (FORCE)`;
+		}
 	}
+} finally {
+	await sql.close();
 }
 console.log(`${selected.length} integration files, ${failed.length} failed`);
 for (const file of failed) console.error(file);

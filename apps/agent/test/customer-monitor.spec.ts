@@ -1,5 +1,31 @@
 import { expect, test } from "bun:test";
-import { validateCustomerMonitorOutput } from "../agent/lib/customer-monitor";
+import type { Db } from "@crm/db";
+import {
+	enqueueCustomerMonitorRefreshes,
+	validateCustomerMonitorOutput,
+} from "../agent/lib/customer-monitor";
+
+test("a sweep opens no transactions while every user's latest check is recent", async () => {
+	const latest = Array.from({ length: 100 }, (_, i) => ({
+		userId: `user-${i}`,
+		checkedAt: new Date(),
+	}));
+	let transactions = 0;
+	const database = {
+		customerMonitorRun: {
+			groupBy: async ({
+				having,
+			}: {
+				having: { checkedAt: { _max: { lte: Date } } };
+			}) => latest.filter((row) => row.checkedAt <= having.checkedAt._max.lte),
+		},
+		$transaction: async () => {
+			transactions++;
+		},
+	} as unknown as Db;
+	await enqueueCustomerMonitorRefreshes(database);
+	expect(transactions).toBe(0);
+});
 
 const at = new Date("2026-10-20T00:00:00.000Z");
 const facts = {

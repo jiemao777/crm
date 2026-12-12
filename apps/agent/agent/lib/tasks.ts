@@ -1,6 +1,7 @@
-import { db, Prisma } from "@crm/db";
-import { withTaskKindLock } from "@crm/db/agent-tasks";
+import { type Db, db, Prisma } from "@crm/db";
+import { PRIORITY, withTaskKindLock } from "@crm/db/agent-tasks";
 import { customerTaskIsActive } from "@crm/db/customer-task-lifecycle";
+import { OPEN_INQUIRY_STAGES } from "@crm/db/deal-stage";
 import { PDF_OCR_KIND } from "@crm/db/pdf-tools-contracts";
 import { taskAccessAllowed } from "./access";
 
@@ -105,44 +106,36 @@ export async function retireExhausted(
 	`;
 }
 
+const subjectFields = {
+	id: true,
+	contactId: true,
+	companyId: true,
+	emailThreadId: true,
+	kind: true,
+} as const;
+
 export async function completeTask(
 	taskId: string,
 	outcome: string,
 	sessionId?: string,
 ): Promise<TaskSubject | null> {
-	const { count } = await db.agentTask.updateMany({
+	const [completed] = await db.agentTask.updateManyAndReturn({
 		where: { id: taskId, finishedAt: null },
 		data: {
 			finishedAt: new Date(),
 			outcome: outcome.slice(0, 500),
 			...(sessionId ? { sessionId } : {}),
 		},
+		select: subjectFields,
 	});
 
-	if (count === 0) return null;
-
-	return db.agentTask.findUnique({
-		where: { id: taskId },
-		select: {
-			id: true,
-			contactId: true,
-			companyId: true,
-			emailThreadId: true,
-			kind: true,
-		},
-	});
+	return completed ?? null;
 }
 
 export async function taskSubject(taskId: string): Promise<TaskSubject | null> {
 	return db.agentTask.findUnique({
 		where: { id: taskId },
-		select: {
-			id: true,
-			contactId: true,
-			companyId: true,
-			emailThreadId: true,
-			kind: true,
-		},
+		select: subjectFields,
 	});
 }
 
@@ -156,7 +149,7 @@ export async function noteSession(
 	});
 }
 
-export async function scheduleTask(input: {
+type TaskInput = {
 	contactId?: string | null;
 	companyId?: string | null;
 	dealId?: string | null;
@@ -168,10 +161,17 @@ export async function scheduleTask(input: {
 	dueAt: Date;
 	priority?: number;
 	budget?: number;
-}): Promise<{ id: string }> {
-	return withTaskKindLock(db, input.kind, async (tx) => {
-		if (!(await customerTaskIsActive(tx, input, true)))
-			throw new Error("Cannot schedule a task for a recycled customer.");
+};
+
+export async function scheduleTask(input: TaskInput): Promise<{ id: string }> {
+	const task = await scheduleIfActive(db, input);
+	if (!task) throw new Error("Cannot schedule a task for a recycled customer.");
+	return task;
+}
+
+async function scheduleIfActive(database: Db, input: TaskInput) {
+	return withTaskKindLock(database, input.kind, async (tx) => {
+		if (!(await customerTaskIsActive(tx, input, true))) return null;
 		const subject = {
 			contactId: input.contactId ?? null,
 			companyId: input.companyId ?? null,
@@ -209,6 +209,34 @@ export async function scheduleTask(input: {
 			select: { id: true },
 		});
 	});
+}
+
+export async function scheduleInquirySweep(database: Db = db) {
+	const pageSize = 200;
+	let after: string | undefined;
+	while (true) {
+		const open: { id: string }[] = await database.deal.findMany({
+			where: {
+				stage: { in: [...OPEN_INQUIRY_STAGES] },
+				...(after !== undefined ? { id: { gt: after } } : {}),
+			},
+			orderBy: { id: "asc" },
+			take: pageSize,
+			select: { id: true },
+		});
+		for (const inquiry of open) {
+			await scheduleIfActive(database, {
+				dealId: inquiry.id,
+				kind: "inquiry-intelligence",
+				reason: "Nightly intelligence sweep",
+				dueAt: new Date(),
+				priority: PRIORITY.sweep,
+				budget: 4,
+			});
+		}
+		if (open.length < pageSize) return;
+		after = open.at(-1)?.id;
+	}
 }
 
 export async function lastDecision(contactId: string) {

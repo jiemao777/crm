@@ -14,7 +14,7 @@ import {
 } from "@crm/ui/components/popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock3 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
 import { useTRPC } from "@/lib/trpc/client";
@@ -46,9 +46,7 @@ export function MailPendingMenu({
 	const [itemsAtOpen, setItemsAtOpen] = useState<PendingMailItem[]>([]);
 	const [custom, setCustom] = useState(false);
 	const [now, setNow] = useState(() => new Date());
-	const [date, setDate] = useState(
-		() => mailWallTime(new Date(), timeZone).date,
-	);
+	const [date, setDate] = useState("");
 	const [time, setTime] = useState("19:00");
 	const [error, setError] = useState("");
 	const detail = useQuery({
@@ -101,16 +99,24 @@ export function MailPendingMenu({
 	const busy = items ? batch.isPending : change.isPending;
 	const loading = !items && detail.isFetching;
 	const pending = items ? null : detail.data?.work?.snoozedUntil;
-	const formatter = new Intl.DateTimeFormat(
-		language === "en" ? "en-GB" : "zh-CN",
-		{
-			timeZone,
-			weekday: "long",
-			hour: "2-digit",
-			minute: "2-digit",
-			hourCycle: "h23",
-		},
+	const presets = useMemo(
+		() => (open && !custom ? mailPendingPresets(now, timeZone) : []),
+		[open, custom, now, timeZone],
 	);
+	let formatter: Intl.DateTimeFormat | undefined;
+	function formatTime(at: Date) {
+		formatter ??= new Intl.DateTimeFormat(
+			language === "en" ? "en-GB" : "zh-CN",
+			{
+				timeZone,
+				weekday: "long",
+				hour: "2-digit",
+				minute: "2-digit",
+				hourCycle: "h23",
+			},
+		);
+		return formatter.format(at);
+	}
 	function save(at: Date | null) {
 		if (!canEdit || busy) return;
 		if (at && at <= new Date()) {
@@ -158,7 +164,7 @@ export function MailPendingMenu({
 					showLabel
 						? undefined
 						: pending
-							? `${txt("待处理", "Pending")}: ${formatter.format(new Date(pending))}`
+							? `${txt("待处理", "Pending")}: ${formatTime(new Date(pending))}`
 							: txt("待处理", "Pending")
 				}
 				className={pending ? "text-amber-600" : undefined}
@@ -203,7 +209,7 @@ export function MailPendingMenu({
 				</p>
 				{pending ? (
 					<div className="flex items-center justify-between gap-2 border-b py-2 text-xs text-amber-700">
-						<span>{formatter.format(new Date(pending))}</span>
+						<span>{formatTime(new Date(pending))}</span>
 						<Button
 							size="xs"
 							variant="ghost"
@@ -279,7 +285,7 @@ export function MailPendingMenu({
 					</form>
 				) : (
 					<>
-						{mailPendingPresets(now, timeZone).map((preset) => (
+						{presets.map((preset) => (
 							<button
 								key={preset.key}
 								type="button"
@@ -289,9 +295,7 @@ export function MailPendingMenu({
 							>
 								<span>{txt(preset.label, preset.english)}</span>
 								<span className="text-muted-foreground">
-									{preset.key === "today"
-										? preset.time
-										: formatter.format(preset.at)}
+									{preset.key === "today" ? preset.time : formatTime(preset.at)}
 								</span>
 							</button>
 						))}

@@ -52,7 +52,15 @@ export class SalesOrderDocumentTemplatesService {
 		await new AccessService(tx as Db).effective(userId);
 		const revision = await tx.salesOrderDocumentTemplateVersion.findUnique({
 			where: { id: input.requestId },
-			include: { template: true },
+			select: {
+				id: true,
+				templateId: true,
+				version: true,
+				filename: true,
+				sha256: true,
+				bindings: true,
+				template: { select: { ownerId: true, kind: true, deletedAt: true } },
+			},
 		});
 		if (!revision) return null;
 		const audit = await tx.accessAudit.findFirst({
@@ -87,9 +95,18 @@ export class SalesOrderDocumentTemplatesService {
 	}
 
 	async save(userId: string, raw: unknown, bytes: Buffer) {
+		return this.saveRevision(userId, raw, { upload: bytes });
+	}
+
+	private async saveRevision(
+		userId: string,
+		raw: unknown,
+		source: { upload: Buffer } | { validatedEdit: Buffer },
+	) {
 		const input = salesOrderDocumentTemplateSaveInput.parse(raw);
-		await new AccessService(this.db).effective(userId);
-		const content = Buffer.from(bytes);
+		const content = Buffer.from(
+			"upload" in source ? source.upload : source.validatedEdit,
+		);
 		const sha256 = createHash("sha256").update(content).digest("hex");
 		const previous = await this.db.$transaction(
 			(tx) => this.receipt(tx, userId, input, sha256),
@@ -110,7 +127,8 @@ export class SalesOrderDocumentTemplatesService {
 			}))
 		)
 			throw new ConflictException("模板已变更或没有编辑权限，请刷新后重试");
-		await readSalesOrderDocumentTemplate(content, input.bindings);
+		if ("upload" in source)
+			await readSalesOrderDocumentTemplate(content, input.bindings);
 		try {
 			return await this.db.$transaction(
 				async (tx) => {
@@ -137,6 +155,7 @@ export class SalesOrderDocumentTemplatesService {
 						templateId = (
 							await tx.salesOrderDocumentTemplate.create({
 								data: { name: input.name, ownerId: userId, kind: input.kind },
+								select: { id: true },
 							})
 						).id;
 					}
@@ -152,6 +171,7 @@ export class SalesOrderDocumentTemplatesService {
 							bindings: input.bindings,
 							createdById: userId,
 						},
+						select: { id: true, version: true },
 					});
 					await tx.accessAudit.create({
 						data: {
@@ -224,7 +244,7 @@ export class SalesOrderDocumentTemplatesService {
 				message: "结构修改将删除字段映射，需要确认",
 				removedBindings: result.removed,
 			});
-		const saved = await this.save(
+		const saved = await this.saveRevision(
 			userId,
 			{
 				requestId: input.requestId,
@@ -237,7 +257,7 @@ export class SalesOrderDocumentTemplatesService {
 				filename: source.filename,
 				bindings: result.bindings,
 			},
-			result.content,
+			{ validatedEdit: result.content },
 		);
 		return { ...saved, removedBindings: result.removed };
 	}
@@ -257,7 +277,7 @@ export class SalesOrderDocumentTemplatesService {
 			bindings,
 			input.edits,
 		);
-		return this.save(
+		return this.saveRevision(
 			userId,
 			{
 				requestId: input.requestId,
@@ -270,7 +290,7 @@ export class SalesOrderDocumentTemplatesService {
 				filename: source.filename,
 				bindings,
 			},
-			content,
+			{ validatedEdit: content },
 		);
 	}
 

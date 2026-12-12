@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 import { db } from "@crm/db";
 import { WORKSPACE_ID } from "@crm/db/workspace";
 import { listFailedAttempts } from "../src/mail/mail-failed-attempts";
@@ -11,7 +11,7 @@ if (
 	!/^\/crm_main_products_test_[a-f0-9]{32}$/.test(address.pathname)
 )
 	throw Error("Owned database required");
-test("mixed-date conversations paginate without borrowing hidden mail", async () => {
+beforeAll(async () => {
 	await db.organization.create({
 		data: {
 			id: WORKSPACE_ID,
@@ -83,6 +83,9 @@ test("mixed-date conversations paginate without borrowing hidden mail", async ()
 			},
 		});
 	}
+});
+
+test("mixed-date conversations paginate without borrowing hidden mail", async () => {
 	const first = await listMailThreads(
 		db,
 		{ folder: "inbox", limit: 1 },
@@ -135,6 +138,27 @@ test("mixed-date conversations paginate without borrowing hidden mail", async ()
 			"boundary-owner",
 		),
 	).rejects.toThrow();
+});
+test("single-message pages split ties by id and stay within the visible mailbox", async () => {
+	const input = { folder: "inbox", aggregate: false, limit: 2 };
+	const list = (options: { cursor?: string; page?: number }) =>
+		listMailThreads(db, { ...input, ...options }, "boundary-owner");
+	const first = await list({ page: 1 });
+	expect(first).toMatchObject({
+		total: 5,
+		pages: 3,
+		nextCursor: "2026-10-13T08:00:00.000Z|a-new",
+	});
+	expect(first.threads.map((row) => row.rowKey)).toEqual(["b-new", "a-new"]);
+	const tied = await list({ cursor: "2026-10-13T08:00:00.000Z|b-new" });
+	expect(tied.threads.map((row) => row.rowKey)).toEqual(["a-new", "c-new"]);
+	const second = await list({ cursor: first.nextCursor ?? undefined });
+	expect(second.threads.map((row) => row.rowKey)).toEqual(["c-new", "b-old"]);
+	const last = await list({ page: 9 });
+	expect(last).toMatchObject({ page: 3, nextCursor: null });
+	expect(last.threads.map((row) => row.rowKey)).toEqual(["a-old"]);
+	expect(last.threads[0]?.messageCount).toBe(1);
+	expect(last.threads[0]?.firstMessageAt).toBe(last.threads[0]?.lastMessageAt);
 });
 test("failed snapshots search sender names, To and CC without including Bcc", async () => {
 	await db.emailSendAttempt.create({

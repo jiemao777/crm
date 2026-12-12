@@ -9,15 +9,16 @@ import {
 } from "@crm/db/customer-duplicate-check";
 import { customerTaskIsActive } from "@crm/db/customer-task-lifecycle";
 
+type TaskTarget = {
+	userId: string | null;
+	companyId?: string | null;
+	contactId?: string | null;
+	dealId?: string | null;
+	emailThreadId?: string | null;
+};
+
 export async function taskAccessAllowed(
-	task: {
-		id?: string;
-		userId: string | null;
-		companyId?: string | null;
-		contactId?: string | null;
-		dealId?: string | null;
-		emailThreadId?: string | null;
-	},
+	task: TaskTarget & { id?: string },
 	database: Db = db,
 ) {
 	if (task.id) {
@@ -80,20 +81,22 @@ export async function taskAccessAllowed(
 				throw error;
 			}
 		}
-		if (
-			!(await taskAccessAllowed(
-				{
-					userId: pending.userId,
-					companyId: pending.companyId,
-					contactId: pending.contactId,
-					dealId: pending.dealId,
-					emailThreadId: pending.emailThreadId,
-				},
-				database,
-			))
-		)
+		const sameTarget =
+			pending.userId === task.userId &&
+			pending.companyId === (task.companyId ?? null) &&
+			pending.contactId === (task.contactId ?? null) &&
+			pending.dealId === (task.dealId ?? null) &&
+			pending.emailThreadId === (task.emailThreadId ?? null);
+		if (!sameTarget && !(await targetAccessAllowed(pending, database)))
 			return false;
 	}
+	return targetAccessAllowed(task, database);
+}
+
+async function targetAccessAllowed(
+	task: TaskTarget,
+	database: Db,
+): Promise<boolean> {
 	if (!(await customerTaskIsActive(database, task))) return false;
 	if (!task.userId) return true;
 	if (!(await activeAccessMember(database, task.userId))) return false;
@@ -104,7 +107,7 @@ export async function taskAccessAllowed(
 		});
 		if (
 			!thread ||
-			!(await taskAccessAllowed({ ...thread, userId: task.userId }, database))
+			!(await targetAccessAllowed({ ...thread, userId: task.userId }, database))
 		)
 			return false;
 	}

@@ -311,9 +311,9 @@ short version:
 | --- | --- |
 | `bun run dev` | Everything, in watch mode |
 | `bun run build` | Build all apps and packages |
-| `bun run test` | Run the test suite. Specs that need Postgres are skipped with a note when it is unreachable. |
+| `bun run test` | Run unit tests, then integration tests against an isolated PostgreSQL template prepared as in [CI](.github/workflows/ci.yml). |
 | `bun run test:unit` | Only the specs that run without Postgres |
-| `bun run test:integration` | Only the specs that need Postgres (`docker compose up -d` first) |
+| `bun run test:integration` | Clone the migrated test template for each spec and drop the clone afterwards. Pass repository-relative spec paths to run a subset. The runner uses Bun SQL and limits each file to 10 minutes. |
 | `bun run check-types` | `tsc --noEmit` everywhere |
 | `bun run lint` / `format` | [Biome](https://biomejs.dev) |
 | `bun run db:migrate` | Create and apply a migration |
@@ -323,6 +323,10 @@ short version:
 | `bun run --filter=api dev:session` | Print a session cookie for a local user |
 
 Scope any of them with a Turborepo filter: `bun run dev --filter=api`.
+
+The integration runner requires a migrated `crm_main_products_test_<32 hex digits>` database on `127.0.0.1:55441` and a matching `OWNED_TEST_DATABASE`. Set `MAIL_SENDING_ENABLED`, `MAIL_SEND_QUEUE_ENABLED`, `MAIL_AUTO_SYNC_ENABLED` and `AGENT_BACKGROUND_TASKS_ENABLED` to `false` in the test process only. The caller owns the template and is responsible for removing it.
+
+On Windows, the access-control suite keeps a 10 ms timer active while testing XLSX round trips with PostgreSQL. Without it, those tests stalled under Bun 1.3.12 and 1.4.2. Recheck the workaround when updating Bun. It does not run in the application.
 
 `dev:session` writes development session rows and prints a cookie. It is not the
 only authentication path or a production login procedure, and refuses to run with

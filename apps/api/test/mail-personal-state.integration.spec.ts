@@ -397,6 +397,58 @@ test("inline images referenced by the body are not counted as attachments", asyn
 	expect(individual.threads.map((row) => row.attachmentCount)).toEqual([2, 1]);
 });
 
+test("attachment previews skip inline images before applying the five-file limit", async () => {
+	const id = "many-inline-images";
+	const logos = Array.from({ length: 25 }, (_, n) => `logo-${n}@mail`);
+	const files = Array.from({ length: 7 }, (_, n) => `quote-${n}.pdf`);
+	await db.emailThread.create({
+		data: {
+			id,
+			rootMessageId: id,
+			firstMessageAt: at,
+			lastMessageAt: at,
+			messages: {
+				create: {
+					id,
+					rfcMessageId: id,
+					fromEmail: "sender@test.invalid",
+					recipients: [],
+					subject: id,
+					direction: "INBOUND",
+					syncedByUserId: actor,
+					sentAt: at,
+					bodyHtml: logos.map((cid) => `<img src="cid:${cid}">`).join(""),
+					attachments: {
+						create: [
+							...logos.map((contentId) => ({
+								contentId,
+								filename: "logo.png",
+								createdAt: at,
+							})),
+							...files.map((filename, i) => ({
+								filename,
+								createdAt: new Date(at.getTime() + i + 1),
+							})),
+						],
+					},
+				},
+			},
+		},
+	});
+	for (const aggregate of [false, true]) {
+		const result = await readList({
+			folder: "all",
+			aggregate,
+			q: id,
+			keywordField: "subject",
+		});
+		expect(result.threads[0]?.attachmentCount).toBe(7);
+		expect(
+			result.threads[0]?.latest.attachments.map((row) => row.filename),
+		).toEqual(files.slice(0, 5));
+	}
+});
+
 afterAll(async () => {
 	await db.$disconnect();
 });

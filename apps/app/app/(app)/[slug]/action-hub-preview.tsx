@@ -18,7 +18,6 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { composeFromDraft } from "@/lib/mail-compose-draft";
 import { mailMessagePath } from "@/lib/mail-message-path";
-import { useCrmCache } from "@/lib/trpc/cache";
 import { useTRPC } from "@/lib/trpc/client";
 import { useAccess } from "@/lib/use-access";
 import { useWorkspaceUrl } from "@/lib/use-workspace-url";
@@ -47,7 +46,6 @@ export function HubPreview({
 	const trpc = useTRPC(),
 		url = useWorkspaceUrl(),
 		t = useHubText(),
-		cache = useCrmCache(),
 		access = useAccess();
 	const detail = useQuery(
 			trpc.google.thread.queryOptions({ threadId: mail.threadId }),
@@ -210,10 +208,7 @@ export function HubPreview({
 								onOpenChange={(open) => {
 									if (!open) setDraft(null);
 								}}
-								onSent={() => {
-									void cache.mailWork();
-									close();
-								}}
+								onSent={close}
 							/>
 						)}
 					</div>

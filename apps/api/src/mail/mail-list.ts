@@ -24,6 +24,7 @@ import {
 	correspondenceQuery,
 } from "./mail-correspondence";
 import { readableMailFolderContext } from "./mail-folder-access";
+import { mailListAttachments } from "./mail-list-attachments";
 import { ownerMailView } from "./mail-owner-view";
 import { personalMailWhere, personalProjection } from "./mail-personal-state";
 import {
@@ -528,7 +529,7 @@ export async function listMailThreads(
 		visible,
 	} = await mailListSelection(db, input, userId);
 	const aggregate = input.aggregate !== false;
-	let having: Prisma.EmailMessageScalarWhereWithAggregatesInput | undefined;
+	let cursor: { date: Date; id: string } | undefined;
 	if (input.cursor) {
 		const separator = input.cursor.lastIndexOf("|");
 		const date = new Date(input.cursor.slice(0, separator));
@@ -536,17 +537,7 @@ export async function listMailThreads(
 		if (separator < 1 || !id || !Number.isFinite(date.getTime())) {
 			throw new BadRequestException("Invalid mail cursor.");
 		}
-		having = {
-			OR: [
-				{ sentAt: { _max: { lt: date } } },
-				{
-					AND: [
-						{ sentAt: { _max: { equals: date } } },
-						{ [aggregate ? "threadId" : "id"]: { lt: id } },
-					],
-				},
-			],
-		};
+		cursor = { date, id };
 	}
 	const rowWhere: Prisma.EmailMessageWhereInput = {
 		AND: aggregate ? visible.AND : messageFilters,
@@ -575,9 +566,40 @@ export async function listMailThreads(
 		}
 		return undefined;
 	};
-	const loadGroups = (pageNumber: number, threadIds?: string[]) =>
-		db.emailMessage.groupBy({
-			by: aggregate ? ["threadId"] : ["threadId", "id"],
+	const loadGroups = async (pageNumber: number, threadIds?: string[]) => {
+		const pagination = {
+			skip: input.page ? (pageNumber - 1) * limit : undefined,
+			take: limit + 1,
+		};
+		if (!aggregate) {
+			const messages = await db.emailMessage.findMany({
+				where: cursor
+					? {
+							AND: [
+								rowWhere,
+								{
+									OR: [
+										{ sentAt: { lt: cursor.date } },
+										{ sentAt: cursor.date, id: { lt: cursor.id } },
+									],
+								},
+							],
+						}
+					: rowWhere,
+				select: { id: true, threadId: true, sentAt: true },
+				orderBy: [{ sentAt: "desc" }, { id: "desc" }],
+				...pagination,
+			});
+			return messages.map(({ id, threadId, sentAt }) => ({
+				id,
+				threadId,
+				_min: { sentAt },
+				_max: { sentAt },
+				_count: { _all: 1 },
+			}));
+		}
+		const groups = await db.emailMessage.groupBy({
+			by: ["threadId"],
 			where: {
 				...rowWhere,
 				...(threadIds ? { threadId: { in: threadIds } } : {}),
@@ -585,16 +607,24 @@ export async function listMailThreads(
 			_max: { sentAt: true },
 			_min: { sentAt: true },
 			_count: { _all: true },
-			having,
-			orderBy: [
-				{ _max: { sentAt: "desc" } },
-				...(aggregate
-					? [{ threadId: "desc" as const }]
-					: [{ id: "desc" as const }]),
-			],
-			skip: input.page ? (pageNumber - 1) * limit : undefined,
-			take: limit + 1,
+			having: cursor
+				? {
+						OR: [
+							{ sentAt: { _max: { lt: cursor.date } } },
+							{
+								AND: [
+									{ sentAt: { _max: { equals: cursor.date } } },
+									{ threadId: { lt: cursor.id } },
+								],
+							},
+						],
+					}
+				: undefined,
+			orderBy: [{ _max: { sentAt: "desc" } }, { threadId: "desc" }],
+			...pagination,
 		});
+		return groups.map((group) => ({ ...group, id: group.threadId }));
+	};
 	const totalPromise = Promise.resolve(totalQuery);
 	const loadPage = async () => {
 		const requestedGroups = await firstThreadIds().then((ids) =>
@@ -613,9 +643,11 @@ export async function listMailThreads(
 				? await loadGroups(pageNumber)
 				: requestedGroups;
 		const page = groups.slice(0, limit);
+		if (!page.length) return { threads: [], nextCursor: null };
+		const threadIds = [...new Set(page.map((row) => row.threadId))];
 		const rows = await db.emailThread.findMany({
 			where: {
-				id: { in: page.map((row) => row.threadId) },
+				id: { in: threadIds },
 				messages: { some: scope },
 			},
 			select: {
@@ -638,10 +670,6 @@ export async function listMailThreads(
 					orderBy: [{ sentAt: "desc" }, { id: "desc" }],
 					take: aggregate ? 1 : undefined,
 					select: {
-						attachments: {
-							select: { id: true, filename: true, size: true },
-							take: 20,
-						},
 						id: true,
 						rfcMessageId: true,
 						syncedByUserId: true,
@@ -689,21 +717,21 @@ export async function listMailThreads(
 				},
 			},
 		});
-		const [identities, starred, owned, attachmentMessages, deliveries, unread] =
+		const displayed = rows.flatMap((row) =>
+			row.messages.map(({ id }) => ({ id, threadId: row.id })),
+		);
+		const displayedIds = displayed.map(({ id }) => id);
+		const [identities, starred, owned, attachments, deliveries, unread] =
 			await Promise.all([
 				userId && !input.correspondence
-					? correspondenceMessageIds(
-							db,
-							userId,
-							rows.flatMap((row) => row.messages.map((message) => message.id)),
-						)
+					? correspondenceMessageIds(db, userId, displayedIds)
 					: identityByMessage,
 				aggregate
 					? db.emailMessage.groupBy({
 							by: ["threadId"],
 							where: {
 								AND: [...visible.AND, personal("starred")],
-								threadId: { in: page.map((row) => row.threadId) },
+								threadId: { in: threadIds },
 							},
 						})
 					: [],
@@ -711,17 +739,22 @@ export async function listMailThreads(
 					by: ["threadId"],
 					where: {
 						...ownMailMessages(userId),
-						threadId: { in: page.map((row) => row.threadId) },
+						threadId: { in: threadIds },
 					},
 				}),
-				db.emailMessage.findMany({
-					where: {
-						...visible,
-						threadId: { in: page.map((row) => row.threadId) },
-						attachments: { some: {} },
-					},
-					select: { id: true, threadId: true },
-				}),
+				(aggregate
+					? db.emailMessage.findMany({
+							where: {
+								...visible,
+								threadId: { in: threadIds },
+								attachments: { some: {} },
+							},
+							select: { id: true, threadId: true },
+						})
+					: Promise.resolve(displayed)
+				).then((messages) =>
+					mailListAttachments(db, messages, new Set(displayedIds)),
+				),
 				userId
 					? db.emailSendAttempt.findMany({
 							where: {
@@ -742,65 +775,13 @@ export async function listMailThreads(
 							by: ["threadId"],
 							where: {
 								AND: [...visible.AND, personal("unread")],
-								threadId: { in: page.map((row) => row.threadId) },
+								threadId: { in: threadIds },
 							},
 						})
 					: [],
 			]);
-		const fileAttachments = (
-			await Promise.all(
-				Array.from(
-					{ length: Math.ceil(attachmentMessages.length / 2000) },
-					(_, index) =>
-						db.$queryRaw<{ id: string; messageId: string }[]>(Prisma.sql`
-							SELECT file.id, grouped."messageId"
-							FROM (
-								SELECT
-									a."messageId",
-									array_agg(a.id) AS ids,
-									array_agg(a."contentId") AS cids
-								FROM "emailAttachment" a
-								WHERE a."messageId" = ANY(${attachmentMessages
-									.slice(index * 2000, (index + 1) * 2000)
-									.map((message) => message.id)}::text[])
-								GROUP BY a."messageId"
-							) grouped
-							JOIN "emailMessage" m ON m.id = grouped."messageId"
-							CROSS JOIN LATERAL (
-								SELECT CASE
-									WHEN array_remove(grouped.cids, NULL) <> '{}'
-									THEN lower(m."bodyHtml" COLLATE "C")
-								END AS html
-								OFFSET 0
-							) body
-							CROSS JOIN LATERAL unnest(grouped.ids, grouped.cids) AS file(id, cid)
-							WHERE file.cid IS NULL
-								OR body.html IS NULL
-								OR strpos(
-									body.html,
-									lower(('cid:' || btrim(file.cid, '<> ')) COLLATE "C")
-								) = 0
-						`),
-				),
-			)
-		).flat();
-		const fileAttachmentIds = new Set(fileAttachments.map((file) => file.id));
-		const messageAttachmentCounts = new Map<string, number>();
-		for (const file of fileAttachments)
-			messageAttachmentCounts.set(
-				file.messageId,
-				(messageAttachmentCounts.get(file.messageId) ?? 0) + 1,
-			);
 		const unreadIds = new Set(unread.map((row) => row.threadId));
 		const ownedIds = new Set(owned.map((row) => row.threadId));
-		const attachmentCounts = new Map<string, number>();
-		for (const message of attachmentMessages) {
-			attachmentCounts.set(
-				message.threadId,
-				(attachmentCounts.get(message.threadId) ?? 0) +
-					(messageAttachmentCounts.get(message.id) ?? 0),
-			);
-		}
 		const deliveryByMessage = new Map(
 			deliveries.map((delivery) => [delivery.messageId, delivery.outcome]),
 		);
@@ -820,9 +801,7 @@ export async function listMailThreads(
 					: userId;
 				const projected = {
 					...latest,
-					attachments: latest.attachments
-						.filter((file) => fileAttachmentIds.has(file.id))
-						.slice(0, 5),
+					attachments: attachments.previews.get(latest.id) ?? [],
 					personalStates: input.mailOwnerIds
 						? latest.personalStates.filter(
 								(state) => state.userId === viewOwner,
@@ -832,14 +811,14 @@ export async function listMailThreads(
 				return [
 					{
 						id: row.id,
-						rowKey: aggregate ? row.id : group.id,
+						rowKey: group.id,
 						workVersion: row.work?.version ?? null,
 						correspondence: identities.get(latest.id) ?? "OTHER",
 						subject: latest.subject,
 						messageCount: group._count._all,
 						attachmentCount: aggregate
-							? (attachmentCounts.get(row.id) ?? 0)
-							: (messageAttachmentCounts.get(latest.id) ?? 0),
+							? (attachments.threadCounts.get(row.id) ?? 0)
+							: (attachments.messageCounts.get(latest.id) ?? 0),
 						canManage: !input.mailOwnerIds && ownedIds.has(row.id),
 						subordinateId: input.mailOwnerIds
 							? (latest.syncs[0]?.userId ??
@@ -868,7 +847,7 @@ export async function listMailThreads(
 							: null,
 						latest: {
 							_count: {
-								attachments: messageAttachmentCounts.get(latest.id) ?? 0,
+								attachments: attachments.messageCounts.get(latest.id) ?? 0,
 							},
 							...personalProjection(
 								mailCopyProjection(projected, viewOwner, input.folder),
@@ -882,7 +861,7 @@ export async function listMailThreads(
 			}),
 			nextCursor:
 				groups.length > limit && last?._max.sentAt
-					? `${last._max.sentAt.toISOString()}|${aggregate ? last.threadId : last.id}`
+					? `${last._max.sentAt.toISOString()}|${last.id}`
 					: null,
 		};
 	};

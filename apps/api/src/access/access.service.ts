@@ -288,13 +288,26 @@ export class AccessService {
 	requestAuthorization(userId: string) {
 		let role: ReturnType<typeof requireWorkspaceRole> | undefined;
 		let effective: ReturnType<AccessService["effective"]> | undefined;
+		let fields: ReturnType<CustomerFieldAccessService["effective"]> | undefined;
 		const readRole = () => (role ??= requireWorkspaceRole(this.db, userId));
 		return {
+			userId,
 			role: readRole,
 			effective: () =>
 				(effective ??= readRole().then((systemRole) =>
 					AccessService.effectiveForRole(this.db, userId, systemRole),
 				)),
+			queryFields: async () => {
+				fields ??= readRole().then((systemRole) =>
+					new CustomerFieldAccessService(this.db).effective(
+						userId,
+						undefined,
+						systemRole,
+					),
+				);
+				const policy = await fields;
+				return policy && structuredClone(policy);
+			},
 		};
 	}
 
@@ -318,10 +331,15 @@ export class AccessService {
 			where: { id: WORKSPACE_ID },
 		});
 		const member = await db.accessMember.findUnique({ where: { userId } });
-		const roles = await db.accessRole.findMany({
+		const assigned = await db.accessRole.findMany({
 			where: { id: { in: member?.roleIds ?? [] } },
 		});
-		const grants = roles.flatMap((role) => parseGrants(role.grants));
+		const roles = assigned.map(({ id, name, grants }) => ({
+			id,
+			name,
+			grants: parseGrants(grants),
+		}));
+		const grants = roles.flatMap((role) => role.grants);
 		if (process.env.SUPPLIER_DIRECTORY_READ_FOR_MEMBERS === "true")
 			grants.push({ resource: "supplier", action: "read", scope: "all" });
 		if (systemRole === "owner" || systemRole === "admin") {
@@ -341,6 +359,7 @@ export class AccessService {
 			for (const action of RESOURCE_ACTIONS.mail)
 				grants.push({ resource: "mail", action, scope: "own" });
 		}
+		const seen = new Set<string>();
 		return {
 			userId,
 			systemRole,
@@ -349,20 +368,13 @@ export class AccessService {
 			memberVersion: member?.version ?? 0,
 			teamIds: member?.teamIds ?? [],
 			managedTeamIds: member?.managedTeamIds ?? [],
-			roles: roles.map((role) => ({
-				id: role.id,
-				name: role.name,
-				grants: parseGrants(role.grants),
-			})),
-			grants: grants.filter(
-				(grant, index, values) =>
-					values.findIndex(
-						(other) =>
-							other.resource === grant.resource &&
-							other.action === grant.action &&
-							other.scope === grant.scope,
-					) === index,
-			),
+			roles,
+			grants: grants.filter(({ resource, action, scope }) => {
+				const key = `${resource}:${action}:${scope}`;
+				if (seen.has(key)) return false;
+				seen.add(key);
+				return true;
+			}),
 		};
 	}
 
@@ -544,6 +556,8 @@ export class AccessService {
 		mutation: boolean,
 		authorization?: RequestAuthorization,
 	): Promise<AccessContext | null> {
+		if (authorization && authorization.userId !== userId)
+			throw new ForbiddenException("请求用户与授权用户不一致");
 		if (path === "settings.aiStatus" && !mutation) return null;
 		const effective = await (authorization?.effective() ??
 			this.effective(userId));
@@ -553,11 +567,14 @@ export class AccessService {
 			mutation,
 			effective,
 		);
-		const fieldAccess = await new CustomerFieldAccessService(this.db).effective(
-			userId,
-			undefined,
-			authorization ? effective.systemRole : undefined,
-		);
+		const fieldAccess =
+			authorization && !mutation
+				? await authorization.queryFields()
+				: await new CustomerFieldAccessService(this.db).effective(
+						userId,
+						undefined,
+						authorization ? effective.systemRole : undefined,
+					);
 		if (!fieldAccess) return context;
 		const alias = path.split(".")[0];
 		return {

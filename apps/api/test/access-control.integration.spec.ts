@@ -85,8 +85,11 @@ let beforePolicy:
 	| null
 	| undefined;
 let workspaceCreated = false;
+let windowsXlsxWakeup: ReturnType<typeof setInterval> | undefined;
 
 beforeAll(async () => {
+	if (process.platform === "win32")
+		windowsXlsxWakeup = setInterval(() => {}, 10);
 	await useEmptyCustomerFieldCatalog(db);
 	beforePolicy = await db.accessPolicy.findUnique({
 		where: { id: WORKSPACE_ID },
@@ -251,7 +254,7 @@ afterAll(async () => {
 				await db.accessPolicy.findUnique({ where: { id: WORKSPACE_ID } }),
 			).toEqual(beforePolicy);
 	} finally {
-		await db.$disconnect();
+		await db.$disconnect().finally(() => clearInterval(windowsXlsxWakeup));
 	}
 });
 

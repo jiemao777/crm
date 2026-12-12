@@ -1,6 +1,11 @@
 "use client";
 
-import { type QueryKey, useQueryClient } from "@tanstack/react-query";
+import {
+	partialMatchKey,
+	type QueryClient,
+	type QueryKey,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useTRPC } from "./client";
 
 type Settle = "all" | "record";
@@ -31,6 +36,7 @@ export type CrmCache = {
 	mailDelivery(): Promise<void>;
 	mailLibrary(): Promise<void>;
 	mailWork(): Promise<void>;
+	mailRefresh(outcome: "success" | "error"): Promise<void>;
 	zoho(options?: Options): Promise<void>;
 	settings(options?: Options): Promise<void>;
 	workspace(options?: Options): Promise<void>;
@@ -39,24 +45,26 @@ export type CrmCache = {
 };
 
 export function useCrmCache(): CrmCache {
-	const trpc = useTRPC();
-	const queryClient = useQueryClient();
+	return createCrmCache(useTRPC(), useQueryClient());
+}
 
+export function createCrmCache(
+	trpc: ReturnType<typeof useTRPC>,
+	queryClient: QueryClient,
+): CrmCache {
+	const invalidate = (keys: QueryKey[]) =>
+		queryClient.invalidateQueries({
+			predicate: ({ queryKey }) =>
+				keys.some((key) => partialMatchKey(queryKey, key)),
+		});
 	const run = (
 		record: QueryKey[],
-		rest: QueryKey[],
+		rest: QueryKey[] = [],
 		{ settle = "all" }: Options = {},
 	): Promise<void> => {
-		const awaited = settle === "all" ? [...record, ...rest] : record;
-		const behind = settle === "all" ? [] : rest;
-
-		for (const queryKey of behind) {
-			void queryClient.invalidateQueries({ queryKey });
-		}
-
-		return Promise.all(
-			awaited.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-		).then(() => undefined);
+		if (settle === "all") return invalidate([...record, ...rest]);
+		if (rest.length) void invalidate(rest);
+		return invalidate(record);
 	};
 
 	const activityKeys = () => [
@@ -71,6 +79,45 @@ export function useCrmCache(): CrmCache {
 		trpc.contacts.list.queryKey(),
 		trpc.deals.list.queryKey(),
 		trpc.search.quick.queryKey(),
+	];
+
+	const mailWorkKeys = () => [
+		trpc.dashboard.insights.pathKey(),
+		trpc.mailWork.pathKey(),
+		trpc.google.threads.pathKey(),
+		trpc.google.thread.pathKey(),
+		trpc.google.mailCounts.pathKey(),
+	];
+
+	const mailAccessKeys = () => [
+		trpc.mailAccounts.pathKey(),
+		...mailWorkKeys(),
+		...activityKeys(),
+		trpc.contacts.byId.pathKey(),
+		trpc.dashboard.summary.pathKey(),
+	];
+
+	const deliveryKeys = () => [
+		...mailWorkKeys(),
+		trpc.mailAutomation.jobsList.pathKey(),
+		trpc.mailAutomation.trackingList.pathKey(),
+		trpc.google.sendAttempts.pathKey(),
+		trpc.google.sendHistory.pathKey(),
+		trpc.google.sendAttempt.pathKey(),
+		trpc.google.drafts.pathKey(),
+		trpc.google.draft.pathKey(),
+		...activityKeys(),
+		...listKeys(),
+		trpc.contacts.byId.pathKey(),
+		trpc.dashboard.summary.pathKey(),
+	];
+
+	const connectionKeys = () => [
+		...activityKeys(),
+		...listKeys(),
+		trpc.companies.byId.queryKey(),
+		trpc.contacts.byId.queryKey(),
+		trpc.dashboard.summary.queryKey(),
 	];
 
 	return {
@@ -188,22 +235,15 @@ export function useCrmCache(): CrmCache {
 				options,
 			),
 
-		mailWork: () =>
-			run(
-				[
-					trpc.dashboard.insights.pathKey(),
-					trpc.mailWork.summary.pathKey(),
-					trpc.mailWork.list.pathKey(),
-					trpc.mailWork.detail.pathKey(),
-					trpc.mailWork.assignees.pathKey(),
-					trpc.mailWork.personalBaseline.pathKey(),
-				],
-				[
-					trpc.google.threads.pathKey(),
-					trpc.google.thread.pathKey(),
-					trpc.google.mailCounts.pathKey(),
-				],
-			),
+		mailRefresh: (outcome) =>
+			run([
+				trpc.google.status.queryKey(),
+				trpc.google.zohoStatus.queryKey(),
+				trpc.mailAccounts.pathKey(),
+				...connectionKeys(),
+				...(outcome === "success" ? deliveryKeys() : []),
+			]),
+		mailWork: () => run(mailWorkKeys()),
 		mailLibrary: () =>
 			run(
 				[
@@ -225,78 +265,25 @@ export function useCrmCache(): CrmCache {
 				[],
 			),
 
-		mailDelivery: () =>
-			run(
-				[
-					trpc.mailAutomation.jobsList.pathKey(),
-					trpc.mailAutomation.trackingList.pathKey(),
-					trpc.google.sendAttempts.pathKey(),
-					trpc.google.sendHistory.pathKey(),
-					trpc.mailWork.list.pathKey(),
-					trpc.mailWork.detail.pathKey(),
-					trpc.mailWork.pendingList.pathKey(),
-					trpc.mailWork.summary.pathKey(),
-					trpc.google.sendAttempt.pathKey(),
-					trpc.google.drafts.pathKey(),
-					trpc.google.draft.pathKey(),
-					trpc.google.threads.pathKey(),
-					trpc.google.thread.pathKey(),
-					trpc.google.mailCounts.pathKey(),
-				],
-				[
-					...activityKeys(),
-					...listKeys(),
-					trpc.contacts.byId.pathKey(),
-					trpc.dashboard.summary.pathKey(),
-				],
-			),
+		mailDelivery: () => run(deliveryKeys()),
 
 		mailSharing: () =>
-			run(
-				[
-					trpc.mailAccounts.pathKey(),
-					trpc.mailSharing.list.pathKey(),
-					trpc.mailWork.list.pathKey(),
-					trpc.mailWork.detail.pathKey(),
-					trpc.mailWork.assignees.pathKey(),
-				],
-				[
-					trpc.google.threads.pathKey(),
-					trpc.google.thread.pathKey(),
-					trpc.google.mailCounts.pathKey(),
-					...activityKeys(),
-					trpc.contacts.byId.pathKey(),
-					trpc.dashboard.summary.pathKey(),
-				],
-			),
+			run([...mailAccessKeys(), trpc.mailSharing.list.pathKey()]),
 
 		mailAccounts: () =>
-			run(
-				[
-					trpc.mailAccounts.pathKey(),
-					trpc.mailSettings.pathKey(),
-					trpc.google.status.pathKey(),
-					trpc.google.zohoStatus.pathKey(),
-				],
-				[
-					trpc.google.threads.pathKey(),
-					trpc.google.thread.pathKey(),
-					trpc.google.mailCounts.pathKey(),
-					trpc.google.draft.pathKey(),
-					trpc.mailAutomation.pathKey(),
-					trpc.mailSharing.pathKey(),
-				],
-			),
+			run([
+				...mailAccessKeys(),
+				trpc.access.me.queryKey(),
+				trpc.mailSettings.pathKey(),
+				trpc.google.status.pathKey(),
+				trpc.google.zohoStatus.pathKey(),
+				trpc.google.draft.pathKey(),
+				trpc.mailAutomation.pathKey(),
+				trpc.mailSharing.pathKey(),
+			]),
 		mailSettings: () => run([trpc.mailSettings.pathKey()], []),
 		mailOrganization: () =>
-			run(
-				[trpc.mailOrganization.pathKey()],
-				[
-					trpc.google.threads.pathKey(),
-					trpc.google.thread.pathKey(),
-					trpc.google.mailCounts.pathKey(),
-				],
-			),
+			run([trpc.mailOrganization.pathKey(), ...mailWorkKeys()]),
 		mailImport: () =>
 			run(
 				[trpc.mailImport.pathKey()],
@@ -311,26 +298,14 @@ export function useCrmCache(): CrmCache {
 		google: (options) =>
 			run(
 				[trpc.google.status.queryKey(), trpc.mailAccounts.pathKey()],
-				[
-					...activityKeys(),
-					...listKeys(),
-					trpc.companies.byId.queryKey(),
-					trpc.contacts.byId.queryKey(),
-					trpc.dashboard.summary.queryKey(),
-				],
+				connectionKeys(),
 				options,
 			),
 
 		zoho: (options) =>
 			run(
 				[trpc.google.zohoStatus.queryKey(), trpc.mailAccounts.pathKey()],
-				[
-					...activityKeys(),
-					...listKeys(),
-					trpc.companies.byId.queryKey(),
-					trpc.contacts.byId.queryKey(),
-					trpc.dashboard.summary.queryKey(),
-				],
+				connectionKeys(),
 				options,
 			),
 
