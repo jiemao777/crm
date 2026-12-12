@@ -72,3 +72,30 @@ test("a timed event crossing midnight shows both dates", () => {
 	expect(label).toContain("Oct 20");
 	expect(label).toContain("Oct 21");
 });
+
+test("a schedule entering a new year spells out both years in the chosen zone", () => {
+	const meeting = {
+		startsAt: "2026-12-31T15:30:00.000Z",
+		endsAt: "2026-12-31T16:30:00.000Z",
+		isAllDay: false,
+	};
+	const label = scheduleRangeLabel(meeting, {
+		...zh,
+		timeZone: "Asia/Shanghai",
+	});
+	expect(label).toContain("2026年12月31日");
+	expect(label).toContain("2027年1月1日");
+	expect(scheduleRangeLabel(meeting, zh)).not.toContain("2027");
+});
+
+test("an all-day schedule uses the last included day for the year boundary", () => {
+	const meeting = {
+		startsAt: "2026-12-31T00:00:00.000Z",
+		endsAt: "2027-01-01T00:00:00.000Z",
+		isAllDay: true,
+	};
+	expect(scheduleRangeLabel(meeting, en)).not.toContain("2027");
+	expect(
+		scheduleRangeLabel({ ...meeting, endsAt: "2027-01-02T00:00:00.000Z" }, en),
+	).toContain("2027");
+});

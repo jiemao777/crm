@@ -41,6 +41,10 @@ export function CustomerScheduleSummary({
 	const [expanded, setExpanded] = useState(false);
 	const visibleRows = expanded ? rows : rows.slice(0, 3);
 	const visible = rows.length > 0;
+	const reference = now ?? new Date();
+	const timeZone = visible
+		? Intl.DateTimeFormat().resolvedOptions().timeZone
+		: undefined;
 	return (
 		<CustomerSummary
 			title={title}
@@ -53,7 +57,8 @@ export function CustomerScheduleSummary({
 							const range = scheduleRangeLabel(row, {
 								locale,
 								language,
-								now: now ?? new Date(),
+								now: reference,
+								timeZone,
 							});
 							return {
 								id: `${row.source}:${row.id}`,

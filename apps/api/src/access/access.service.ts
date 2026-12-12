@@ -280,12 +280,15 @@ export class AccessService {
 		let role: ReturnType<typeof requireWorkspaceRole> | undefined;
 		let effective: ReturnType<AccessService["effective"]> | undefined;
 		const readRole = () => (role ??= requireWorkspaceRole(this.db, userId));
+		const readEffective = () =>
+			(effective ??= readRole().then((systemRole) =>
+				AccessService.effectiveForRole(this.db, userId, systemRole),
+			));
 		return {
 			role: readRole,
-			effective: () =>
-				(effective ??= readRole().then((systemRole) =>
-					AccessService.effectiveForRole(this.db, userId, systemRole),
-				)),
+			effective: readEffective,
+			companyReadScope: async () =>
+				this.scopeForEffective(await readEffective(), "company", "read"),
 		};
 	}
 
@@ -305,14 +308,20 @@ export class AccessService {
 		userId: string,
 		systemRole: Awaited<ReturnType<typeof requireWorkspaceRole>>,
 	) {
-		const policy = await db.accessPolicy.findUnique({
-			where: { id: WORKSPACE_ID },
-		});
-		const member = await db.accessMember.findUnique({ where: { userId } });
-		const roles = await db.accessRole.findMany({
+		const [policy, member] = await Promise.all([
+			db.accessPolicy.findUnique({ where: { id: WORKSPACE_ID } }),
+			db.accessMember.findUnique({ where: { userId } }),
+		]);
+		const assignedRoles = await db.accessRole.findMany({
 			where: { id: { in: member?.roleIds ?? [] } },
+			select: { id: true, name: true, grants: true },
 		});
-		const grants = roles.flatMap((role) => parseGrants(role.grants));
+		const roles = assignedRoles.map(({ id, name, grants }) => ({
+			id,
+			name,
+			grants: parseGrants(grants),
+		}));
+		const grants = roles.flatMap((role) => role.grants);
 		if (process.env.SUPPLIER_DIRECTORY_READ_FOR_MEMBERS === "true")
 			grants.push({ resource: "supplier", action: "read", scope: "all" });
 		if (systemRole === "owner" || systemRole === "admin") {
@@ -332,6 +341,7 @@ export class AccessService {
 			for (const action of RESOURCE_ACTIONS.mail)
 				grants.push({ resource: "mail", action, scope: "own" });
 		}
+		const seen = new Set<string>();
 		return {
 			userId,
 			systemRole,
@@ -340,20 +350,13 @@ export class AccessService {
 			memberVersion: member?.version ?? 0,
 			teamIds: member?.teamIds ?? [],
 			managedTeamIds: member?.managedTeamIds ?? [],
-			roles: roles.map((role) => ({
-				id: role.id,
-				name: role.name,
-				grants: parseGrants(role.grants),
-			})),
-			grants: grants.filter(
-				(grant, index, values) =>
-					values.findIndex(
-						(other) =>
-							other.resource === grant.resource &&
-							other.action === grant.action &&
-							other.scope === grant.scope,
-					) === index,
-			),
+			roles,
+			grants: grants.filter(({ resource, action, scope }) => {
+				const key = `${resource}:${action}:${scope}`;
+				if (seen.has(key)) return false;
+				seen.add(key);
+				return true;
+			}),
 		};
 	}
 
@@ -490,10 +493,14 @@ export class AccessService {
 	}
 
 	async duplicateSearchScopes(userId: string) {
-		const effective = await this.assert(userId, "company", "duplicate_search");
-		await this.assert(userId, "company", "read");
-		const company = await this.scope(userId, "company", "read");
-		const contact = await this.scope(userId, "contact", "read");
+		const effective = await this.assertActions(userId, "company", [
+			"duplicate_search",
+			"read",
+		]);
+		const [company, contact] = await Promise.all([
+			this.scopeForEffective(effective, "company", "read"),
+			this.scopeForEffective(effective, "contact", "read"),
+		]);
 		const poolReadable = grantScopes(
 			effective.grants,
 			"customer_pool",

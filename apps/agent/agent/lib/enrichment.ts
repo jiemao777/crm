@@ -14,21 +14,23 @@ export async function settle(
 	await write(subject, status, error ?? null, true);
 }
 
-export async function settlePendingTask(
-	subject: TaskSubject,
-	status: EnrichmentStatus,
-	error?: string,
+export async function failPendingTask(
+	taskId: string,
+	reason: string,
 ): Promise<boolean> {
 	return db.$transaction(async (tx) => {
-		await tx.$queryRaw`SELECT id FROM "agentTask" WHERE id=${subject.id} FOR UPDATE`;
+		const [subject] = await tx.$queryRaw<TaskSubject[]>`
+			SELECT id, kind, "companyId", "contactId", "emailThreadId"
+			FROM "agentTask"
+			WHERE id = ${taskId} AND "finishedAt" IS NULL
+			FOR UPDATE
+		`;
 		if (
-			!(await taskAccessAllowed(
-				{ id: subject.id, userId: null },
-				tx as typeof db,
-			))
+			!subject ||
+			!(await taskAccessAllowed({ id: taskId, userId: null }, tx as typeof db))
 		)
 			return false;
-		await write(subject, status, error ?? null, true, tx);
+		await write(subject, EnrichmentStatus.FAILED, reason, true, tx);
 		return true;
 	});
 }

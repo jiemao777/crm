@@ -4,7 +4,7 @@ import { db, EnrichmentStatus } from "@crm/db";
 import { WORKSPACE_ID } from "@crm/db/workspace";
 import { assertAgentWrite, taskAccessAllowed } from "../agent/lib/access";
 import { withBrandWrite } from "../agent/lib/brand";
-import { settlePendingTask } from "../agent/lib/enrichment";
+import { failPendingTask } from "../agent/lib/enrichment";
 import { fileMailThread } from "../agent/lib/mail-intake";
 import createTool from "../agent/tools/create_company";
 import { recordJobChange } from "../agent/tools/record_job_change";
@@ -246,9 +246,21 @@ test("job changes roll back together and terminal tasks cannot update inquiries 
 				where: { actorId: userId, action: "customer.mail_intake.create" },
 			}),
 		).toBe(1);
+		await db.company.update({
+			where: { id: oldCompanyId },
+			data: { enrichmentStatus: EnrichmentStatus.RUNNING },
+		});
+		expect(await failPendingTask(taskId, "Retryable failure")).toBe(true);
+		expect(
+			await db.company.findUniqueOrThrow({ where: { id: oldCompanyId } }),
+		).toMatchObject({
+			enrichmentStatus: EnrichmentStatus.FAILED,
+			enrichmentError: "Retryable failure",
+		});
 		await db.agentTask.update({
 			where: { id: taskId },
 			data: {
+				companyId: newCompanyId,
 				finishedAt: new Date(),
 				outcome: "Cancelled: customer recycled.",
 			},
@@ -258,19 +270,9 @@ test("job changes roll back together and terminal tasks cannot update inquiries 
 			where: { id: newCompanyId },
 			data: { enrichmentStatus: EnrichmentStatus.RUNNING },
 		});
-		expect(
-			await settlePendingTask(
-				{
-					id: taskId,
-					companyId: newCompanyId,
-					contactId: null,
-					emailThreadId: null,
-					kind: "fixture",
-				},
-				EnrichmentStatus.FAILED,
-				"Cancelled fixture failure",
-			),
-		).toBe(false);
+		expect(await failPendingTask(taskId, "Cancelled fixture failure")).toBe(
+			false,
+		);
 		let brandCallbackRan = false;
 		await expect(
 			withBrandWrite(newCompanyId, taskId, async (tx) => {

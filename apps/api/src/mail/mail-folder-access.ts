@@ -1,14 +1,17 @@
 import type { Db, Prisma } from "@crm/db";
 import { grantScopes } from "@crm/db/access-policy";
 import { WORKSPACE_ID } from "@crm/db/workspace";
-import { AccessService } from "../access/access.service";
+import {
+	AccessService,
+	type RequestAuthorization,
+} from "../access/access.service";
 import type { MailFolderContext } from "./mail-search";
 
 export async function readableMailFolderContext(
 	db: Db,
 	userId: string | undefined,
 	context: MailFolderContext = {},
-	options: { resolveIds?: boolean } = {},
+	options: { resolveIds?: boolean; authorization?: RequestAuthorization } = {},
 ): Promise<MailFolderContext> {
 	const denied = {
 		account: { id: { in: [] } },
@@ -16,7 +19,8 @@ export async function readableMailFolderContext(
 		copy: { id: { in: [] } },
 	};
 	if (!userId) return { ...context, access: denied };
-	const effective = await new AccessService(db).effective(userId);
+	const effective = await (options.authorization?.effective() ??
+		new AccessService(db).effective(userId));
 	if (
 		effective.enabled &&
 		!grantScopes(effective.grants, "mail", "read").length

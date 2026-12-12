@@ -1,3 +1,5 @@
+import { zonedDateFormat } from "@crm/db/zoned-date-format";
+
 export type ScheduleRange = {
 	startsAt: string | Date;
 	endsAt: string | Date;
@@ -11,16 +13,6 @@ export type ScheduleRangeOptions = {
 	timeZone?: string;
 };
 
-function sameDay(a: Date, b: Date, zone: { timeZone?: string }): boolean {
-	const format = new Intl.DateTimeFormat("en-CA", {
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-		...zone,
-	});
-	return format.format(a) === format.format(b);
-}
-
 export function scheduleRangeLabel(
 	range: ScheduleRange,
 	{ locale, language, now, timeZone }: ScheduleRangeOptions,
@@ -32,32 +24,32 @@ export function scheduleRangeLabel(
 		range.isAllDay ? rawEnd.getTime() - 1 : rawEnd.getTime(),
 	);
 	const zone = range.isAllDay
-		? ({ timeZone: "UTC" } as const)
-		: timeZone
-			? ({ timeZone } as const)
-			: {};
+		? "UTC"
+		: (timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+	const year = zonedDateFormat("en", { year: "numeric", timeZone: zone });
+	const thisYear = year.format(now);
 	const withYear =
-		new Intl.DateTimeFormat("en", { year: "numeric", ...zone }).format(
-			start,
-		) !==
-		new Intl.DateTimeFormat("en", { year: "numeric", ...zone }).format(now);
-	const day = new Intl.DateTimeFormat(locale, {
+		year.format(start) !== thisYear || year.format(end) !== thisYear;
+	const day = zonedDateFormat(locale, {
 		...(withYear ? { year: "numeric" } : {}),
 		month: "short",
 		day: "numeric",
-		...zone,
+		timeZone: zone,
 	});
-	const time = new Intl.DateTimeFormat(locale, {
+	const first = day.format(start);
+	const last = day.format(end);
+	if (range.isAllDay) {
+		const allDay = zh ? "全天" : "All day";
+		return first === last
+			? `${first} · ${allDay}`
+			: `${first} – ${last} · ${allDay}`;
+	}
+	const time = zonedDateFormat(locale, {
 		hour: "2-digit",
 		minute: "2-digit",
-		...zone,
+		timeZone: zone,
 	});
-	const allDay = zh ? "全天" : "All day";
-	if (range.isAllDay)
-		return sameDay(start, end, zone)
-			? `${day.format(start)} · ${allDay}`
-			: `${day.format(start)} – ${day.format(end)} · ${allDay}`;
-	if (sameDay(start, end, zone))
-		return `${day.format(start)} ${time.format(start)}–${time.format(end)}`;
-	return `${day.format(start)} ${time.format(start)} – ${day.format(end)} ${time.format(end)}`;
+	return first === last
+		? `${first} ${time.format(start)}–${time.format(end)}`
+		: `${first} ${time.format(start)} – ${last} ${time.format(end)}`;
 }

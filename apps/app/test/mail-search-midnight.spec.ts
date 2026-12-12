@@ -80,3 +80,17 @@ test("Los Angeles daylight-saving days use calendar boundaries instead of fixed 
 	expect(fall.upper.toISOString()).toBe("2026-11-02T08:00:00.000Z");
 	expect((fall.upper.getTime() - fall.lower.getTime()) / 3600000).toBe(25);
 });
+
+test("the mail search ignores impossible calendar dates in the URL", () => {
+	for (const invalid of ["2026-02-29", "2026-04-31", "2026-13-01"]) {
+		const input = mailSearchFilterInput(
+			{ ...emptyMailSearch, after: invalid, before: invalid },
+			"Asia/Shanghai",
+		);
+		expect(input.after).toBeUndefined();
+		expect(input.before).toBeUndefined();
+	}
+	expect(range("2024-02-29", "UTC").upper.toISOString()).toBe(
+		"2024-03-01T00:00:00.000Z",
+	);
+});

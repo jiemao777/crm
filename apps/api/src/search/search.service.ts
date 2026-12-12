@@ -39,7 +39,8 @@ export class SearchService {
 
 	private async trade(userId: string, term: string): Promise<SearchHit[]> {
 		const service = new AccessService(this.db);
-		const access = await service.effective(userId);
+		const authorization = service.requestAuthorization(userId);
+		const access = await authorization.effective();
 		const scopes = (resource: AccessResource) =>
 			grantScopes(access.grants, resource, "read");
 		const contains = { contains: term, mode: "insensitive" as const };
@@ -64,6 +65,7 @@ export class SearchService {
 				userId,
 				"deals.orderList",
 				false,
+				authorization,
 			);
 			const salesGrants = scopes("sales_order");
 			return withAccess(context, () =>
@@ -202,7 +204,7 @@ export class SearchService {
 						.findMany({
 							...query,
 							where: {
-								company: { is: await service.scope(userId, "company") },
+								company: { is: await authorization.companyReadScope() },
 								OR: [{ receiptNumber: contains }, { bankReference: contains }],
 							},
 							select: { id: true, receiptNumber: true },

@@ -1,5 +1,7 @@
+import { zonedDateFormat } from "./zoned-date-format";
+
 export function mailWallTime(at: Date, timeZone: string) {
-	const parts = new Intl.DateTimeFormat("en-CA", {
+	const parts = zonedDateFormat("en-CA", {
 		timeZone,
 		year: "numeric",
 		month: "2-digit",

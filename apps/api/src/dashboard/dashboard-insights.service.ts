@@ -4,7 +4,7 @@ import { grantScopes } from "@crm/db/access-policy";
 import { customerTimeZone } from "@crm/db/customer-time-zone";
 import { readableMailMessages } from "@crm/db/mail-access";
 import { WORKSPACE_ID } from "@crm/db/workspace";
-import { ForbiddenException, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
 import { customerPoolForecast } from "../companies/customer-pool-forecast";
 import { toCents } from "../crm/values";
@@ -71,21 +71,11 @@ const SHIPMENT_STATUS_LABELS: Record<string, string> = {
 	HISTORICAL: "历史",
 };
 
-const shanghaiMonthKey = new Intl.DateTimeFormat("en-CA", {
-	timeZone: BUSINESS_TIME_ZONE,
-	year: "numeric",
-	month: "2-digit",
-});
-
 const shanghaiDayFmt = new Intl.DateTimeFormat("zh-CN", {
 	timeZone: BUSINESS_TIME_ZONE,
 	month: "2-digit",
 	day: "2-digit",
 });
-
-function monthKeyOf(date: Date): string {
-	return shanghaiMonthKey.format(date).slice(0, 7);
-}
 
 function monthKeyFromUtcDate(date: Date): string {
 	return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -95,6 +85,7 @@ function buildSixMonthBuckets(now: Date) {
 	const today = businessDay(now);
 	const y = today.getUTCFullYear();
 	const m = today.getUTCMonth();
+	const starts: number[] = [];
 	const buckets: {
 		key: string;
 		label: string;
@@ -107,6 +98,7 @@ function buildSixMonthBuckets(now: Date) {
 	}[] = [];
 	for (let offset = 5; offset >= 0; offset -= 1) {
 		const d = new Date(Date.UTC(y, m - offset, 1));
+		starts.push(d.getTime() - BUSINESS_OFFSET_MS);
 		const key = monthKeyFromUtcDate(d);
 		buckets.push({
 			key,
@@ -124,18 +116,24 @@ function buildSixMonthBuckets(now: Date) {
 		buckets,
 		firstDate,
 		firstInstant: new Date(firstDate.getTime() - BUSINESS_OFFSET_MS),
+		forInstant(instant: Date) {
+			const timestamp = instant.getTime();
+			for (let i = starts.length - 1; i >= 0; i--) {
+				const start = starts[i];
+				if (start !== undefined && timestamp >= start) return buckets[i];
+			}
+		},
 	};
 }
 
 function buildThirtyDayBuckets(now: Date) {
 	const endMs = now.getTime();
+	const dateEnd = new Date(+businessDay(now) + DAY_MS);
 	const bucketSpanMs = 5 * DAY_MS;
 	const startMs = endMs - 6 * bucketSpanMs;
 	const buckets: {
 		key: string;
 		label: string;
-		startMs: number;
-		endMs: number;
 		followUps: number;
 		mailThreads: number;
 		newCustomers: number;
@@ -149,8 +147,6 @@ function buildThirtyDayBuckets(now: Date) {
 		buckets.push({
 			key: `d${i}`,
 			label: shanghaiDayFmt.format(new Date(bEnd)),
-			startMs: bStart,
-			endMs: bEnd,
 			followUps: 0,
 			mailThreads: 0,
 			newCustomers: 0,
@@ -159,7 +155,19 @@ function buildThirtyDayBuckets(now: Date) {
 			receivedCents: 0,
 		});
 	}
-	return { buckets, startMs };
+	return {
+		buckets,
+		dateEnd,
+		forInstant(instant: Date) {
+			const ts = instant.getTime();
+			if (ts < startMs || ts > endMs) return;
+			return buckets[Math.max(0, Math.ceil((ts - startMs) / bucketSpanMs) - 1)];
+		},
+		forCalendarDate(date: Date) {
+			const fromEnd = Math.ceil((+dateEnd - date.getTime()) / bucketSpanMs);
+			return buckets[buckets.length - fromEnd];
+		},
+	};
 }
 
 const ACTIVE_ORDER: Prisma.SalesOrderWhereInput = {
@@ -173,6 +181,20 @@ function periodStart(period: DashboardInsightsInput["period"], now: Date) {
 	return new Date(now.getTime() - (period === "week" ? 7 : 30) * DAY_MS);
 }
 
+function ordersInPeriod(start: Date, now: Date): Prisma.SalesOrderWhereInput {
+	return {
+		OR: [
+			{
+				orderDate: {
+					gte: businessDay(start),
+					lt: new Date(+businessDay(now) + DAY_MS),
+				},
+			},
+			{ orderDate: null, createdAt: { gte: start, lte: now } },
+		],
+	};
+}
+
 @Injectable()
 export class DashboardInsightsService {
 	constructor(@InjectDatabase() private readonly db: Db) {}
@@ -183,9 +205,15 @@ export class DashboardInsightsService {
 		now = new Date(),
 	) {
 		const mine = input.scope === "me";
-		const access = new AccessService(this.db);
-		const effective = await access.effective(userId);
-		const visibleCompany = await this.visibleCompanyScope(access, userId);
+		const authorization = new AccessService(this.db).requestAuthorization(
+			userId,
+		);
+		const effective = await authorization.effective();
+		const visibleCompany =
+			effective.enabled &&
+			!grantScopes(effective.grants, "company", "read").length
+				? null
+				: await authorization.companyReadScope();
 		const mailAllowed =
 			grantScopes(effective.grants, "mail", "read").length > 0;
 		const orderScope = workbenchSalesOrderScope(effective.grants, userId, mine);
@@ -304,23 +332,6 @@ export class DashboardInsightsService {
 		};
 	}
 
-	private async visibleCompanyScope(
-		access: AccessService,
-		userId: string,
-	): Promise<Prisma.CompanyWhereInput | null> {
-		try {
-			await access.assert(userId, "company", "read");
-			return (await access.scope(
-				userId,
-				"company",
-				"read",
-			)) as Prisma.CompanyWhereInput;
-		} catch (error) {
-			if (error instanceof ForbiddenException) return null;
-			throw error;
-		}
-	}
-
 	private async customerStats(
 		visible: Prisma.CompanyWhereInput | null,
 		userId: string,
@@ -369,7 +380,6 @@ export class DashboardInsightsService {
 		const six = buildSixMonthBuckets(now);
 		const thirty = buildThirtyDayBuckets(now);
 		const monthMap = new Map(six.buckets.map((b) => [b.key, b]));
-		const currentMonthKey = monthKeyOf(now);
 		const ownedOrders: Prisma.SalesOrderWhereInput = {
 			AND: [ACTIVE_ORDER, orderScope],
 		};
@@ -412,18 +422,7 @@ export class DashboardInsightsService {
 					: Promise.resolve([]),
 				this.db.salesOrder.findMany({
 					where: {
-						AND: [
-							ownedOrders,
-							{
-								OR: [
-									{ orderDate: { gte: six.firstDate } },
-									{
-										orderDate: null,
-										createdAt: { gte: six.firstInstant, lte: now },
-									},
-								],
-							},
-						],
+						AND: [ownedOrders, ordersInPeriod(six.firstInstant, now)],
 					},
 					select: {
 						currency: true,
@@ -435,7 +434,7 @@ export class DashboardInsightsService {
 				}),
 				this.db.payment.findMany({
 					where: {
-						receivedAt: { gte: six.firstDate, lte: now },
+						receivedAt: { gte: six.firstDate, lt: thirty.dateEnd },
 						order: { is: ownedOrders },
 					},
 					select: {
@@ -446,62 +445,45 @@ export class DashboardInsightsService {
 				}),
 			]);
 
-		const addToDayBucket = (
-			ts: number,
-			apply: (b: (typeof thirty.buckets)[number]) => void,
-		) => {
-			if (ts < thirty.startMs || ts > now.getTime()) return;
-			for (const b of thirty.buckets) {
-				if (ts >= b.startMs && ts <= b.endMs) {
-					apply(b);
-					break;
-				}
-			}
-		};
-
 		for (const row of followUps) {
-			const mb = monthMap.get(monthKeyOf(row.createdAt));
+			const mb = six.forInstant(row.createdAt);
 			if (mb) mb.followUps += 1;
-			addToDayBucket(row.createdAt.getTime(), (b) => {
-				b.followUps += 1;
-			});
+			const day = thirty.forInstant(row.createdAt);
+			if (day) day.followUps += 1;
 		}
 
 		for (const row of mailThreads) {
-			const mb = monthMap.get(monthKeyOf(row.lastMessageAt));
+			const mb = six.forInstant(row.lastMessageAt);
 			if (mb) mb.mailThreads += 1;
-			addToDayBucket(row.lastMessageAt.getTime(), (b) => {
-				b.mailThreads += 1;
-			});
+			const day = thirty.forInstant(row.lastMessageAt);
+			if (day) day.mailThreads += 1;
 		}
 
 		for (const row of newCompanies) {
-			const mb = monthMap.get(monthKeyOf(row.createdAt));
+			const mb = six.forInstant(row.createdAt);
 			if (mb) mb.newCustomers += 1;
-			addToDayBucket(row.createdAt.getTime(), (b) => {
-				b.newCustomers += 1;
-			});
+			const day = thirty.forInstant(row.createdAt);
+			if (day) day.newCustomers += 1;
 		}
 
 		for (const order of orders) {
 			const cents =
 				orderAmountCny(order.currency, order.totalAmount, order.exchangeRate) ??
 				0;
-			const mKey = order.orderDate
-				? monthKeyFromUtcDate(order.orderDate)
-				: monthKeyOf(order.createdAt);
-			const mb = monthMap.get(mKey);
+			const mb = order.orderDate
+				? monthMap.get(monthKeyFromUtcDate(order.orderDate))
+				: six.forInstant(order.createdAt);
 			if (mb) {
 				mb.orderCents += cents;
 				mb.orderCount += 1;
 			}
-			const ts = order.orderDate
-				? order.orderDate.getTime()
-				: order.createdAt.getTime();
-			addToDayBucket(ts, (b) => {
-				b.orderCents += cents;
-				b.orderCount += 1;
-			});
+			const day = order.orderDate
+				? thirty.forCalendarDate(order.orderDate)
+				: thirty.forInstant(order.createdAt);
+			if (day) {
+				day.orderCents += cents;
+				day.orderCount += 1;
+			}
 		}
 
 		for (const payment of payments) {
@@ -514,15 +496,14 @@ export class DashboardInsightsService {
 				) ?? 0;
 			const mb = monthMap.get(monthKeyFromUtcDate(payment.receivedAt));
 			if (mb) mb.receivedCents += cents;
-			addToDayBucket(payment.receivedAt.getTime(), (b) => {
-				b.receivedCents += cents;
-			});
+			const day = thirty.forCalendarDate(payment.receivedAt);
+			if (day) day.receivedCents += cents;
 		}
 
-		const thisMonthBucket = monthMap.get(currentMonthKey);
+		const thisMonthBucket = six.buckets.at(-1);
 		return {
 			months6: six.buckets,
-			days30: thirty.buckets.map(({ startMs, endMs, ...rest }) => rest),
+			days30: thirty.buckets,
 			thisMonth: {
 				orderCents: thisMonthBucket?.orderCents ?? 0,
 				orderCount: thisMonthBucket?.orderCount ?? 0,
@@ -788,7 +769,7 @@ export class DashboardInsightsService {
 		const month = businessMonth(now);
 		const today = businessDay(now);
 		const horizon = new Date(now.getTime() + UPCOMING_DAYS * DAY_MS);
-		const [orders, receivedThisMonth, upcoming, overdueCount, overdueOrders] =
+		const [orders, receivedThisMonth, upcoming, overdueOrders] =
 			await Promise.all([
 				this.db.salesOrder.findMany({
 					where,
@@ -838,13 +819,6 @@ export class DashboardInsightsService {
 						},
 					},
 				}),
-				this.db.payment.count({
-					where: {
-						receivedAt: null,
-						expectedAt: { lt: today },
-						order: { is: where },
-					},
-				}),
 				this.db.payment.groupBy({
 					by: ["orderId"],
 					where: {
@@ -853,6 +827,7 @@ export class DashboardInsightsService {
 						order: { is: where },
 					},
 					_min: { expectedAt: true },
+					_count: { _all: true },
 					orderBy: [{ _min: { expectedAt: "asc" } }, { orderId: "asc" }],
 				}),
 			]);
@@ -861,12 +836,14 @@ export class DashboardInsightsService {
 			orders.map((order) => [order.id, order.companyId]),
 		);
 		const overdueDates = new Map<string, string>();
+		let overdueCount = 0;
 		for (const order of overdueOrders) {
+			overdueCount += order._count._all;
+			if (overdueDates.size === UPCOMING_LIMIT) continue;
 			const companyId = companyByOrder.get(order.orderId);
 			const date = order._min.expectedAt;
 			if (companyId && date && !overdueDates.has(companyId))
 				overdueDates.set(companyId, date.toISOString());
-			if (overdueDates.size === UPCOMING_LIMIT) break;
 		}
 		let receivedCents = 0;
 		let unconvertedPayments = 0;
@@ -994,8 +971,6 @@ export class DashboardInsightsService {
 	) {
 		const ids = team.users.map((user) => user.id);
 		const start = periodStart(period, now);
-		const firstDay = businessDay(start);
-		const lastDay = businessDay(now);
 		const timelinessWhere = {
 			executorId: { in: ids },
 			dueAt: { gt: start, lte: now },
@@ -1037,13 +1012,13 @@ export class DashboardInsightsService {
 					_count: { _all: true },
 				}),
 				this.db.salesOrder.findMany({
-					where: { AND: [ACTIVE_ORDER, ownedOrders] },
+					where: {
+						AND: [ACTIVE_ORDER, ownedOrders, ordersInPeriod(start, now)],
+					},
 					select: {
 						currency: true,
 						totalAmount: true,
 						exchangeRate: true,
-						orderDate: true,
-						createdAt: true,
 						deal: { select: { ownerId: true } },
 						company: { select: { ownerId: true } },
 					},
@@ -1067,43 +1042,46 @@ export class DashboardInsightsService {
 		for (const row of poolRows)
 			if (row.owner)
 				poolCount.set(row.owner.id, (poolCount.get(row.owner.id) ?? 0) + 1);
-		const rows = team.users.map((user) => {
-			const mineOrders = orders.filter(
-				(order) => (order.deal?.ownerId ?? order.company.ownerId) === user.id,
+		const followByExecutor = Map.groupBy(follow, (row) => row.executorId);
+		const replyByExecutor = Map.groupBy(mailReply, (row) => row.executorId);
+		const receivablesByOwner = Map.groupBy(
+			receivables,
+			(order) => order.deal?.ownerId ?? order.company.ownerId,
+		);
+		const orderCentsByOwner = new Map<string, number>();
+		for (const order of orders) {
+			const owner = order.deal?.ownerId ?? order.company.ownerId;
+			if (!owner) continue;
+			const cents = orderAmountCny(
+				order.currency,
+				order.totalAmount,
+				order.exchangeRate,
 			);
-			let orderCents = 0;
-			for (const order of mineOrders) {
-				const outside = order.orderDate
-					? order.orderDate < firstDay || order.orderDate > lastDay
-					: order.createdAt < start || order.createdAt > now;
-				if (outside) continue;
-				const cents = orderAmountCny(
-					order.currency,
-					order.totalAmount,
-					order.exchangeRate,
+			if (cents !== null)
+				orderCentsByOwner.set(
+					owner,
+					(orderCentsByOwner.get(owner) ?? 0) + cents,
 				);
-				if (cents !== null) orderCents += cents;
-			}
+		}
+		const rows = team.users.map((user) => {
 			const outstanding = summarizeReceivables(
-				receivables.filter(
-					(order) => (order.deal?.ownerId ?? order.company.ownerId) === user.id,
-				),
+				receivablesByOwner.get(user.id) ?? [],
 			);
 			return {
 				user,
 				followUp: timelinessRates(
-					follow.filter((row) => row.executorId === user.id),
+					followByExecutor.get(user.id) ?? [],
 					start,
 					now,
 				),
 				mailReply: timelinessRates(
-					mailReply.filter((row) => row.executorId === user.id),
+					replyByExecutor.get(user.id) ?? [],
 					start,
 					now,
 				),
 				newCustomers: customerCount.get(user.id) ?? 0,
 				newFollowUps: followUpCount.get(user.id) ?? 0,
-				orderCents,
+				orderCents: orderCentsByOwner.get(user.id) ?? 0,
 				unconvertedOrders: outstanding.unconvertedCount,
 				outstandingCents: outstanding.outstandingCents,
 				poolSoon: poolCount.get(user.id) ?? 0,

@@ -4,6 +4,7 @@ import { db, Prisma } from "@crm/db";
 import { z } from "zod";
 import { CompaniesRouter } from "../../src/companies/companies.router";
 import { CompaniesService } from "../../src/companies/companies.service";
+import { CustomerAnalysisService } from "../../src/companies/customer-analysis.service";
 import { CustomerBulkFieldsService } from "../../src/companies/customer-bulk-fields.service";
 import { CustomerBulkFollowUpService } from "../../src/companies/customer-bulk-follow-up.service";
 import { CustomerCommunicationAnalyticsService } from "../../src/companies/customer-communication-analytics.service";
@@ -31,6 +32,7 @@ export const customerScheduleHttpProviders = [
 	CustomerScheduleEditorPreferencesService,
 	...[
 		CompaniesService,
+		CustomerAnalysisService,
 		CustomerFollowsService,
 		CustomerFollowingMembersService,
 		CustomerSegmentsService,

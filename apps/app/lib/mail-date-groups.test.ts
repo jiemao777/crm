@@ -105,3 +105,37 @@ test("group headings count the listed conversations once per group", () => {
 		)[0]?.heading,
 	).toBe("July 2026 (1 conversation)");
 });
+
+test("day bounds start at the first available instant when midnight is skipped or repeated", () => {
+	for (const [day, zone, instant] of [
+		["2018-11-04", "America/Sao_Paulo", "2018-11-04T03:00:00.000Z"],
+		["2026-09-06", "America/Santiago", "2026-09-06T04:00:00.000Z"],
+		["2026-11-01", "America/Havana", "2026-11-01T04:00:00.000Z"],
+		["2026-04-05", "Australia/Lord_Howe", "2026-04-04T13:00:00.000Z"],
+	] as const) {
+		const start = mailDayStart(day, zone);
+		expect(start.toISOString()).toBe(instant);
+		expect(mailCalendarDay(start, zone).key).toBe(day);
+		expect(mailCalendarDay(new Date(+start - 1), zone).key).toBe(
+			shiftMailCalendarDay(day, -1),
+		);
+	}
+});
+
+test("pinned threads can split the same calendar month into multiple runs", () => {
+	const groups = mailDateGroups(
+		["2026-07-04", "2026-10-13", "2026-07-03", "2026-07-02"].map(
+			(day) => new Date(day),
+		),
+		now,
+		"en",
+		shanghai,
+	);
+	expect(groups.map(({ first }) => first)).toEqual([true, true, true, false]);
+	expect(groups.map(({ heading }) => heading)).toEqual([
+		"July 2026 (3 conversations)",
+		"Today (1 conversation)",
+		"July 2026 (3 conversations)",
+		"July 2026 (3 conversations)",
+	]);
+});

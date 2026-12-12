@@ -4,36 +4,45 @@ export function collapsing<A extends unknown[]>(
 	let active: Promise<void> | null = null;
 	let trailing: A | null = null;
 
-	const invoke = async (...args: A): Promise<void> => {
+	async function drain(first: A) {
+		let next: A | null = first;
+		let failure: { error: unknown } | null = null;
+
+		while (next) {
+			try {
+				await run(...next);
+			} catch (error) {
+				failure ??= { error };
+			}
+			next = trailing;
+			trailing = null;
+		}
+		active = null;
+		if (failure) throw failure.error;
+	}
+
+	return (...args) => {
 		if (active) {
 			trailing = args;
 			return active;
 		}
 
-		active = run(...args);
-
-		let failure: { error: unknown } | null = null;
-
-		try {
-			await active;
-		} catch (error) {
-			failure = { error };
-		} finally {
-			active = null;
-		}
-
-		const next = trailing;
-		trailing = null;
-
-		if (next) {
-			const catchUp = invoke(...next);
-			await (failure ? catchUp.catch(() => {}) : catchUp);
-		}
-
-		if (failure) throw failure.error;
+		let resolveBatch!: (work: Promise<void>) => void;
+		const batch = new Promise<void>((resolve) => {
+			resolveBatch = resolve;
+		});
+		active = batch;
+		resolveBatch(drain(args));
+		return batch;
 	};
+}
 
-	return invoke;
+export async function waitForWorkers(
+	workers: Promise<unknown>[],
+): Promise<void> {
+	for (const result of await Promise.allSettled(workers)) {
+		if (result.status === "rejected") throw result.reason;
+	}
 }
 
 export async function runLimited<T>(
@@ -48,5 +57,5 @@ export async function runLimited<T>(
 		for (const item of queue) await run(item);
 	});
 
-	await Promise.all(workers);
+	await waitForWorkers(workers);
 }

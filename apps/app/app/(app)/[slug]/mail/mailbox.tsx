@@ -11,6 +11,7 @@ import {
 	defaultMailPreferences,
 	type MailPreferences,
 } from "@crm/db/mail-preferences";
+import { zonedDateFormat } from "@crm/db/zoned-date-format";
 import { Alert, AlertDescription } from "@crm/ui/components/alert";
 import { Badge } from "@crm/ui/components/badge";
 import { Button } from "@crm/ui/components/button";
@@ -547,7 +548,7 @@ export function Mailbox() {
 	);
 	const mailPreferences =
 		preferences.data?.effective ?? defaultMailPreferences();
-	const timeFormat = new Intl.DateTimeFormat(locale, {
+	const timeFormat = zonedDateFormat(locale, {
 		month: "short",
 		day: "numeric",
 		hour: "numeric",

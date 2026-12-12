@@ -1,7 +1,9 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { db } from "@crm/db";
 import crmChannel from "../agent/channels/crm";
+import { taskAccessAllowed } from "../agent/lib/access";
 import { APP_AUTH } from "../agent/lib/app-auth";
+import { failPendingTask } from "../agent/lib/enrichment";
 import { sessionContext } from "../agent/lib/session-context";
 import * as tasks from "../agent/lib/tasks";
 import enrichCompany from "../agent/tools/enrich_company";
@@ -40,6 +42,95 @@ function mockMembership() {
 	} as never);
 	spyOnPrisma(db.member, "findUnique").mockResolvedValue(member as never);
 }
+
+const pending = {
+	id: "task",
+	userId: "rep",
+	kind: "identify",
+	contactId: "contact",
+	companyId: null,
+	dealId: null,
+	emailThreadId: null,
+	finishedAt: null,
+};
+
+test("a matching task checks its record once, then rechecks on the next call", async () => {
+	mockMembership();
+	spyOnPrisma(db.agentTask, "findUnique").mockResolvedValue(pending as never);
+	const lifecycle = spyOnPrisma(db, "$queryRaw").mockResolvedValue([
+		{ available: false },
+	]);
+	spyOnPrisma(db.accessPolicy, "findUnique").mockResolvedValue(null);
+	const record = spyOnPrisma(db.contact, "findUnique").mockResolvedValue({
+		ownerId: "rep",
+	} as never);
+
+	const task = { id: "task", userId: "rep", contactId: "contact" };
+	expect(await taskAccessAllowed(task)).toBe(true);
+	expect(record).toHaveBeenCalledTimes(1);
+	expect(lifecycle).toHaveBeenCalledTimes(1);
+	record.mockResolvedValue(null);
+	expect(await taskAccessAllowed(task)).toBe(false);
+	expect(record).toHaveBeenCalledTimes(2);
+});
+
+test("a changed target or actor cannot reuse a task's authorization", async () => {
+	mockMembership();
+	spyOnPrisma(db.agentTask, "findUnique").mockResolvedValue(pending as never);
+	spyOnPrisma(db, "$queryRaw").mockResolvedValue([{ available: false }]);
+	spyOnPrisma(db.accessPolicy, "findUnique").mockResolvedValue(null);
+	const record = spyOnPrisma(db.contact, "findUnique").mockImplementation(
+		({ where }) =>
+			Promise.resolve(
+				where.id === "contact" ? { ownerId: "rep" } : null,
+			) as never,
+	);
+	expect(await taskAccessAllowed({ ...pending, contactId: "other" })).toBe(
+		false,
+	);
+	expect(record.mock.calls.map(([query]) => query.where.id)).toEqual([
+		"contact",
+		"other",
+	]);
+	record.mockResolvedValue(null);
+	expect(await taskAccessAllowed({ ...pending, userId: null })).toBe(false);
+});
+
+test("task completion returns only the row won by the guarded update", async () => {
+	const update = spyOnPrisma(db.agentTask, "updateManyAndReturn")
+		.mockResolvedValueOnce([pending] as never)
+		.mockResolvedValue([]);
+	spyOnPrisma(db.agentTask, "updateMany").mockResolvedValue({ count: 1 });
+	const read = spyOnPrisma(db.agentTask, "findUnique").mockResolvedValue(null);
+	const outcome = "x".repeat(510);
+	expect(await tasks.completeTask("task", outcome, "session")).toEqual(pending);
+	expect(update.mock.calls[0]?.[0]).toMatchObject({
+		where: { id: "task", finishedAt: null },
+		data: {
+			finishedAt: expect.any(Date),
+			outcome: outcome.slice(0, 500),
+			sessionId: "session",
+		},
+	});
+	expect(await tasks.completeTask("task", "late")).toBeNull();
+	expect(read).not.toHaveBeenCalled();
+});
+
+test("late failure events cannot mark a record after its task disappears", async () => {
+	spyOnPrisma(db.agentTask, "findUnique")
+		.mockResolvedValueOnce(pending as never)
+		.mockResolvedValue(null);
+	const lock = mock(async () => []);
+	spyOnPrisma(db, "$transaction").mockImplementation((run) =>
+		run({ $queryRaw: lock }),
+	);
+	const write = spyOnPrisma(db.contact, "updateMany").mockResolvedValue({
+		count: 1,
+	});
+	expect(await failPendingTask("task", "failed")).toBe(false);
+	expect(write).not.toHaveBeenCalled();
+	expect(lock).toHaveBeenCalledTimes(1);
+});
 
 test("user preambles pass contact, company and deal queries through the record read scopes", async () => {
 	mockMembership();

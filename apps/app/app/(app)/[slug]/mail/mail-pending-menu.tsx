@@ -5,6 +5,7 @@ import {
 	mailPendingPresets,
 	mailWallTime,
 } from "@crm/db/mail-pending";
+import { zonedDateFormat } from "@crm/db/zoned-date-format";
 import { Button } from "@crm/ui/components/button";
 import { Input } from "@crm/ui/components/input";
 import {
@@ -46,9 +47,7 @@ export function MailPendingMenu({
 	const [itemsAtOpen, setItemsAtOpen] = useState<PendingMailItem[]>([]);
 	const [custom, setCustom] = useState(false);
 	const [now, setNow] = useState(() => new Date());
-	const [date, setDate] = useState(
-		() => mailWallTime(new Date(), timeZone).date,
-	);
+	const [date, setDate] = useState("");
 	const [time, setTime] = useState("19:00");
 	const [error, setError] = useState("");
 	const detail = useQuery({
@@ -101,16 +100,13 @@ export function MailPendingMenu({
 	const busy = items ? batch.isPending : change.isPending;
 	const loading = !items && detail.isFetching;
 	const pending = items ? null : detail.data?.work?.snoozedUntil;
-	const formatter = new Intl.DateTimeFormat(
-		language === "en" ? "en-GB" : "zh-CN",
-		{
-			timeZone,
-			weekday: "long",
-			hour: "2-digit",
-			minute: "2-digit",
-			hourCycle: "h23",
-		},
-	);
+	const formatter = zonedDateFormat(language === "en" ? "en-GB" : "zh-CN", {
+		timeZone,
+		weekday: "long",
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+	});
 	function save(at: Date | null) {
 		if (!canEdit || busy) return;
 		if (at && at <= new Date()) {
@@ -279,7 +275,7 @@ export function MailPendingMenu({
 					</form>
 				) : (
 					<>
-						{mailPendingPresets(now, timeZone).map((preset) => (
+						{(open ? mailPendingPresets(now, timeZone) : []).map((preset) => (
 							<button
 								key={preset.key}
 								type="button"
@@ -360,7 +356,7 @@ export function MailPendingTime({
 			? `${localizeUiText(language, "今天", "Today")} ${wall.time}`
 			: wall.date === tomorrow
 				? `${localizeUiText(language, "明天", "Tomorrow")} ${wall.time}`
-				: new Intl.DateTimeFormat(language === "en" ? "en-GB" : "zh-CN", {
+				: zonedDateFormat(language === "en" ? "en-GB" : "zh-CN", {
 						timeZone,
 						month: "2-digit",
 						day: "2-digit",

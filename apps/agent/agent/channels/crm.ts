@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { db, EnrichmentStatus } from "@crm/db";
+import { EnrichmentStatus } from "@crm/db";
 import {
 	AGENT_PROVIDER_KINDS,
 	AGENT_PROVIDER_PROTOCOLS,
@@ -10,13 +10,10 @@ import { defineChannel, GET, POST } from "eve/channels";
 import { z } from "zod";
 import { customerAnalysisRoute } from "../lib/customer-analysis";
 import { completeCustomerMonitorRun } from "../lib/customer-monitor";
-import { recognizeLineRoute } from "../lib/local-recognition";
-import { layoutRoute } from "../lib/pdf-layout";
-import { verifyOcrModel } from "../lib/pdf-ocr-model";
-import { ocrAvailable, drainOcr } from "../lib/pdf-ocr";
 import { brief, drainAll, taskAuth } from "../lib/dispatch";
-import { settle } from "../lib/enrichment";
+import { failPendingTask, settle } from "../lib/enrichment";
 import { extractLead } from "../lib/lead-extract";
+import { recognizeLineRoute } from "../lib/local-recognition";
 import { assistMail, mailAssistSchema } from "../lib/mail-assist";
 import { mailResearchFields, researchMailSource } from "../lib/mail-research";
 import {
@@ -28,9 +25,12 @@ import {
 	configuredAgentModel,
 	verifyModelProvider,
 } from "../lib/model-provider";
+import { layoutRoute } from "../lib/pdf-layout";
+import { drainOcr, ocrAvailable } from "../lib/pdf-ocr";
+import { verifyOcrModel } from "../lib/pdf-ocr-model";
 import { quotationExtractionRoute } from "../lib/quotation-extract";
 import { verifyResearchProvider } from "../lib/research-provider";
-import { completeTask, taskSubject } from "../lib/tasks";
+import { completeTask } from "../lib/tasks";
 import { workspaceAiEnabled } from "../lib/workspace-ai";
 
 const TASK_MARKER = "task:";
@@ -292,7 +292,7 @@ export default defineChannel({
 			}
 
 			if (event.data.outcome === "failed")
-				await failTask(
+				await failPendingTask(
 					taskId,
 					event.data.error?.message ?? "The research turn failed.",
 				);
@@ -301,7 +301,7 @@ export default defineChannel({
 		async "session.ended"(event, ctx) {
 			const taskId = taskFromToken(ctx.channel.continuation?.token);
 			if (!taskId || event.data.outcome !== "failed") return;
-			await failTask(
+			await failPendingTask(
 				taskId,
 				event.data.error?.message ?? "The research session failed.",
 			);
@@ -317,14 +317,3 @@ export default defineChannel({
 		).send(message, options);
 	},
 });
-
-async function failTask(taskId: string, reason: string): Promise<void> {
-	const subject = await taskSubject(taskId);
-	if (!subject) return;
-	const task = await db.agentTask.findUnique({
-		where: { id: taskId },
-		select: { finishedAt: true },
-	});
-	if (task?.finishedAt) return;
-	await settle(subject, EnrichmentStatus.FAILED, reason);
-}

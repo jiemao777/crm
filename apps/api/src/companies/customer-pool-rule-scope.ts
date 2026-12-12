@@ -18,7 +18,8 @@ export async function customerPoolAuthorizedRuleScope(
 	now = new Date(),
 ): Promise<Prisma.CompanyWhereInput> {
 	const access = new AccessService(db);
-	const permission = await access.effective(configuredById);
+	const authorization = access.requestAuthorization(configuredById);
+	const permission = await authorization.effective();
 	if (
 		permission.enabled
 			? !grantScopes(permission.grants, "settings", "manage_customer").includes(
@@ -31,6 +32,7 @@ export async function customerPoolAuthorizedRuleScope(
 		configuredById,
 		"companies.list",
 		false,
+		authorization,
 	);
 	const resolve = async () => ({
 		AND: [

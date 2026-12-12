@@ -1,7 +1,11 @@
 import { type Db, Prisma } from "@crm/db";
 import { activeCustomerScope } from "@crm/db/customer-lifecycle-scopes";
 import { WORKSPACE_ID } from "@crm/db/workspace";
-import { AccessService } from "../access/access.service";
+import {
+	AccessService,
+	type RequestAuthorization,
+} from "../access/access.service";
+import { currentAccess } from "../access/access-context";
 
 export type CorrespondenceIdentity =
 	| "CUSTOMER"
@@ -14,12 +18,20 @@ export async function correspondenceQuery(
 	userId: string,
 	source = Prisma.empty,
 	where = Prisma.empty,
+	authorization?: RequestAuthorization,
 ) {
-	const context = await new AccessService(db).requestContext(
-		userId,
-		"google.threads",
-		false,
-	);
+	const active = currentAccess();
+	const context =
+		active?.userId === userId &&
+		active.resource === "mail" &&
+		active.action === "read"
+			? active
+			: await new AccessService(db).requestContext(
+					userId,
+					"google.threads",
+					false,
+					authorization,
+				);
 	const companyScope = context
 		? (context.readScopes?.Company ??
 			context.scopes.Company ?? { id: { in: [] } })
@@ -43,7 +55,7 @@ export async function correspondenceQuery(
 			where: contactScope,
 			select: {
 				email: true,
-				company: { select: { id: true, customerType: true } },
+				company: { select: { id: true } },
 			},
 		}),
 		db.user.findMany({
@@ -58,41 +70,22 @@ export async function correspondenceQuery(
 		}),
 	]);
 	const readableCustomers = new Set(companies.map((row) => row.id));
-	const customer = [
-		...new Set(
-			[
-				...companies.map((row) => row.email),
-				...contacts
-					.filter((row) => row.company && readableCustomers.has(row.company.id))
-					.map((row) => row.email),
-			]
-				.filter((email): email is string => !!email)
-				.map((email) => email.trim().toLowerCase()),
-		),
-	];
-	const colleague = [
-		...new Set(
-			colleagues
-				.flatMap((row) => [
-					row.email,
-					...row.mailboxAccounts.map((account) => account.email),
-				])
-				.map((email) => email.trim().toLowerCase()),
-		),
-	];
-	const addressBook = [
-		...new Set(
-			contacts
-				.filter((row) => !row.company)
-				.map((row) => row.email)
-				.filter((email): email is string => !!email)
-				.map((email) => email.trim().toLowerCase()),
-		),
-	];
 	const priorities = new Map<string, number>();
-	for (const email of addressBook) priorities.set(email, 3);
-	for (const email of colleague) priorities.set(email, 2);
-	for (const email of customer) priorities.set(email, 1);
+	function register(email: string | null, priority: number) {
+		if (!email) return;
+		const key = email.trim().toLowerCase();
+		priorities.set(key, Math.min(priority, priorities.get(key) ?? priority));
+	}
+	for (const company of companies) register(company.email, 1);
+	for (const contact of contacts) {
+		if (!contact.company) register(contact.email, 3);
+		else if (readableCustomers.has(contact.company.id))
+			register(contact.email, 1);
+	}
+	for (const colleague of colleagues) {
+		register(colleague.email, 2);
+		for (const account of colleague.mailboxAccounts) register(account.email, 2);
+	}
 	return Prisma.sql`
 		WITH addresses AS MATERIALIZED (
 			SELECT key AS email, value::integer AS priority
@@ -120,6 +113,7 @@ export async function correspondenceMessageIds(
 	db: Db,
 	userId: string,
 	messageIds?: string[],
+	authorization?: RequestAuthorization,
 ) {
 	if (messageIds?.length === 0)
 		return new Map<string, CorrespondenceIdentity>();
@@ -135,6 +129,7 @@ export async function correspondenceMessageIds(
 					SELECT jsonb_array_elements_text(${JSON.stringify(messageIds)}::jsonb)
 				)`
 				: Prisma.empty,
+			authorization,
 		),
 	);
 	return new Map(rows.map((row) => [row.id, row.identity]));

@@ -1,10 +1,10 @@
-import { PDF_OCR_KIND } from "@crm/db/pdf-tools-contracts";
 import { EnrichmentStatus } from "@crm/db";
+import { PDF_OCR_KIND } from "@crm/db/pdf-tools-contracts";
 import { APP_AUTH, type AppAuth } from "./app-auth";
 import { backgroundTasksEnabled } from "./background-tasks";
 import { brandOutcome, runBrand } from "./brand";
-import { markRunning, settle, settlePendingTask } from "./enrichment";
-import { collapsing, runLimited } from "./pool";
+import { failPendingTask, markRunning, settle } from "./enrichment";
+import { collapsing, runLimited, waitForWorkers } from "./pool";
 import { runPortrait } from "./portrait";
 import {
 	claimDue,
@@ -93,9 +93,7 @@ async function runDirect(task: LeasedTask): Promise<void> {
 		await completeTask(task.id, "The record this names is gone.");
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
-		await settlePendingTask(task, EnrichmentStatus.FAILED, reason).catch(
-			() => {},
-		);
+		await failPendingTask(task.id, reason).catch(() => {});
 	}
 }
 
@@ -109,7 +107,7 @@ export async function runResearchLane(
 	);
 	if (tasks.length === 0) return 0;
 
-	await Promise.all(
+	await waitForWorkers(
 		tasks.map(async (task) => {
 			try {
 				await markRunning(task);
@@ -117,9 +115,7 @@ export async function runResearchLane(
 				await noteSession(task.id, session.id);
 			} catch (error) {
 				const reason = error instanceof Error ? error.message : String(error);
-				await settlePendingTask(task, EnrichmentStatus.FAILED, reason).catch(
-					() => {},
-				);
+				await failPendingTask(task.id, reason).catch(() => {});
 			}
 		}),
 	);
@@ -149,7 +145,7 @@ export const drainAll = collapsing(
 	async (start: (task: LeasedTask) => Promise<{ id: string }>) => {
 		if (!backgroundTasksEnabled() || !(await workspaceAiEnabled())) return;
 		await retireAbandoned();
-		await Promise.all([runVisibleLane(), runResearchLane(start)]);
+		await waitForWorkers([runVisibleLane(), runResearchLane(start)]);
 	},
 );
 

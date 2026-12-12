@@ -110,19 +110,13 @@ export async function completeTask(
 	outcome: string,
 	sessionId?: string,
 ): Promise<TaskSubject | null> {
-	const { count } = await db.agentTask.updateMany({
+	const [completed] = await db.agentTask.updateManyAndReturn({
 		where: { id: taskId, finishedAt: null },
 		data: {
 			finishedAt: new Date(),
 			outcome: outcome.slice(0, 500),
 			...(sessionId ? { sessionId } : {}),
 		},
-	});
-
-	if (count === 0) return null;
-
-	return db.agentTask.findUnique({
-		where: { id: taskId },
 		select: {
 			id: true,
 			contactId: true,
@@ -131,19 +125,7 @@ export async function completeTask(
 			kind: true,
 		},
 	});
-}
-
-export async function taskSubject(taskId: string): Promise<TaskSubject | null> {
-	return db.agentTask.findUnique({
-		where: { id: taskId },
-		select: {
-			id: true,
-			contactId: true,
-			companyId: true,
-			emailThreadId: true,
-			kind: true,
-		},
-	});
+	return completed ?? null;
 }
 
 export async function noteSession(

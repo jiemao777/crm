@@ -22,7 +22,7 @@ import {
 	RefreshCw,
 	Search,
 } from "lucide-react";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
 import { mailDateGroups } from "@/lib/mail-date-groups";
@@ -94,9 +94,9 @@ export function MailPendingList({
 	const txt = (zh: string, en: string) => localizeUiText(language, zh, en);
 	const [showSearch, setShowSearch] = useState(!!search);
 	const rows = error ? [] : (data?.rows ?? []);
-	const chosen =
-		allChosen ?? rows.filter((row) => selection.includes(row.threadId));
-	const pageChosen = rows.filter((row) => selection.includes(row.threadId));
+	const selectedIds = useMemo(() => new Set(selection), [selection]);
+	const pageChosen = rows.filter((row) => selectedIds.has(row.threadId));
+	const chosen = allChosen ?? pageChosen;
 	const pin = useMutation(
 		trpc.google.setMessagePinned.mutationOptions({
 			onSuccess: async () => {
@@ -122,15 +122,19 @@ export function MailPendingList({
 			},
 		}),
 	);
-	const groups = mailDateGroups(
-		rows.map((row) => new Date(row.message.sentAt)),
-		new Date(),
-		language,
-		timeZone,
-	);
+	const now = new Date();
+	const groups =
+		view === "done"
+			? mailDateGroups(
+					rows.map((row) => new Date(row.updatedAt)),
+					now,
+					language,
+					timeZone,
+				)
+			: [];
+	const today = rows.length ? mailWallTime(now, timeZone).date : "";
 	const time = (value: string) => {
 		const wall = mailWallTime(new Date(value), timeZone);
-		const today = mailWallTime(new Date(), timeZone).date;
 		return wall.date === today
 			? wall.time
 			: `${wall.date.slice(0, 4) === today.slice(0, 4) ? wall.date.slice(5) : wall.date} ${wall.time}`;
@@ -381,7 +385,7 @@ export function MailPendingList({
 					rows.map((row, index) => {
 						const group = groups[index];
 						const unread = !row.message.isRead;
-						const checked = selection.includes(row.threadId);
+						const checked = selectedIds.has(row.threadId);
 						return (
 							<Fragment key={row.threadId}>
 								{view === "done" && group?.first ? (
@@ -410,8 +414,7 @@ export function MailPendingList({
 																.map((item) => item.threadId)
 																.filter(
 																	(id) =>
-																		id !== row.threadId &&
-																		selection.includes(id),
+																		id !== row.threadId && selectedIds.has(id),
 																),
 												)
 											}

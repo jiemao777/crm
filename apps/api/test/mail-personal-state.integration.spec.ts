@@ -339,6 +339,62 @@ test("page attachment and unread totals exclude hidden and personally deleted me
 	]);
 });
 
+test("attachment previews skip inline images before applying the five-file limit", async () => {
+	const id = "page-inline-images";
+	const inline = Array.from({ length: 24 }, (_, i) => `image-${i}@test`);
+	await db.emailThread.create({
+		data: {
+			id,
+			rootMessageId: id,
+			firstMessageAt: at,
+			lastMessageAt: at,
+			messages: {
+				create: {
+					id,
+					rfcMessageId: id,
+					syncedByUserId: actor,
+					fromEmail: "sender@test.invalid",
+					recipients: [],
+					subject: id,
+					direction: "INBOUND",
+					sentAt: at,
+					bodyHtml: inline.map((cid) => `<img src="cid:${cid}">`).join(""),
+					attachments: {
+						create: inline.map((cid) => ({
+							filename: `${cid}.png`,
+							contentId: `<${cid}>`,
+						})),
+					},
+				},
+			},
+		},
+	});
+	await db.emailAttachment.createMany({
+		data: Array.from({ length: 6 }, (_, i) => ({
+			id: `preview-${i}`,
+			messageId: id,
+			filename: `file-${i}.pdf`,
+			size: i + 1,
+		})),
+	});
+	for (const aggregate of [false, true]) {
+		const page = await readList({
+			folder: "all",
+			aggregate,
+			q: id,
+			keywordField: "subject",
+		});
+		expect(page.threads[0]?.attachmentCount).toBe(6);
+		expect(page.threads[0]?.latest.attachments).toEqual(
+			Array.from({ length: 5 }, (_, i) => ({
+				id: `preview-${i}`,
+				filename: `file-${i}.pdf`,
+				size: i + 1,
+			})),
+		);
+	}
+});
+
 afterAll(async () => {
 	await db.$disconnect();
 });

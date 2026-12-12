@@ -2,6 +2,26 @@ import { describe, expect, it } from "bun:test";
 import { collapsing, runLimited } from "../agent/lib/pool";
 
 describe("runLimited", () => {
+	it("does not signal failure while another worker still holds a lease", async () => {
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let settled = false;
+		const work = runLimited(2, [1, 2], async (n) => {
+			if (n === 1) throw new Error("first worker failed");
+			await gate;
+		}).catch((error) => {
+			settled = true;
+			return error;
+		});
+		await new Promise<void>((resolve) => setImmediate(resolve));
+		const premature = settled;
+		release();
+		expect(await work).toEqual(new Error("first worker failed"));
+		expect(premature).toBe(false);
+	});
+
 	it("runs every item", async () => {
 		const seen: number[] = [];
 
@@ -67,6 +87,35 @@ describe("runLimited", () => {
 });
 
 describe("collapsing", () => {
+	it("keeps every caller alive through the catch-up and propagates its error", async () => {
+		const seen: number[] = [];
+		const drain = collapsing(async (n: number) => {
+			seen.push(n);
+			if (n === 3) throw new Error("catch-up failed");
+		});
+		const results = await Promise.allSettled([drain(1), drain(2), drain(3)]);
+		expect(seen).toEqual([1, 3]);
+		for (const result of results) {
+			expect(result).toEqual({
+				status: "rejected",
+				reason: new Error("catch-up failed"),
+			});
+		}
+		await drain(4);
+		expect(seen).toEqual([1, 3, 4]);
+	});
+
+	it("queues a synchronous re-entry without overlapping the first run", async () => {
+		const seen: string[] = [];
+		const drain = collapsing(async (n: number) => {
+			seen.push(`start ${n}`);
+			if (n === 1) void drain(2);
+			seen.push(`end ${n}`);
+		});
+		await drain(1);
+		expect(seen).toEqual(["start 1", "end 1", "start 2", "end 2"]);
+	});
+
 	it("still runs a poke that arrived during a failed drain", async () => {
 		const runs: number[] = [];
 		let release = () => {};

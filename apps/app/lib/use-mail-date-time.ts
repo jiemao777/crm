@@ -1,6 +1,7 @@
 "use client";
 
 import { DEFAULT_MAIL_TIME_ZONE } from "@crm/db/mail-preferences";
+import { zonedDateFormat } from "@crm/db/zoned-date-format";
 import { useQuery } from "@tanstack/react-query";
 import { useLanguage } from "./i18n";
 import { localeFor } from "./i18n-core";
@@ -20,7 +21,7 @@ export function useMailTimeZone() {
 export function useMailDateTime() {
 	const { language } = useLanguage();
 	const timeZone = useMailTimeZone();
-	const format = new Intl.DateTimeFormat(localeFor(language), {
+	const format = zonedDateFormat(localeFor(language), {
 		dateStyle: "medium",
 		timeStyle: "short",
 		timeZone,
